@@ -1,7 +1,7 @@
 # Blender 4.4.1
 # www.blender.org
 mtllib OhirayamaTerrain.mtl
-o OhirayamaTerrain.001
+o __OhirayamaTerrainLocalExport
 v 11.220703 2.359512 8.466799
 v 11.162109 2.359512 8.525393
 v 11.220703 2.359512 8.525393
