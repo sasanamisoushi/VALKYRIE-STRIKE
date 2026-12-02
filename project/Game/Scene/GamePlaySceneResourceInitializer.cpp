@@ -102,7 +102,8 @@ void GamePlaySceneResourceInitializer::InitializeParticleGroups(ParticleManager*
 	// 歌の最中だけプレイヤーの後方へ流す、黄色いスラスター状の残光。
 	particleManager->CreateParticleGroup(songParticleGroup, "resources/circle.png");
 	// 低空高速時にカメラ近傍を横切る、細い大気・ダストの流れ。
-	particleManager->CreateParticleGroup(speedRushParticleGroup, "resources/warp_speedline_particle.png");
+	// 白いグラデーションを細長く描画する。ワープ用の青い発光面は使わない。
+	particleManager->CreateParticleGroup(speedRushParticleGroup, "resources/circle.png");
 	// 地面すれすれの飛行時にだけ、機体真下から舞い上がる土埃（ジェット風圧・巨大砂煙トレイル・砂礫デブリ）。
 	particleManager->CreateParticleGroup("lowAltitudeDownwash", "resources/low_altitude_dust_puff.png");
 	particleManager->SetParticleGroupAlphaBlend("lowAltitudeDownwash", true);

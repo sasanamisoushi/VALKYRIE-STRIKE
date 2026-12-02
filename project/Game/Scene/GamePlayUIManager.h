@@ -33,6 +33,7 @@ public:
 	const char* GetBlenderEnemyName() const { return blenderEnemyName_; }
 	const float* GetBlenderEnemyRotationDegrees() const { return blenderEnemyRotationDegrees_; }
 	void SetSimulationSaveMessage(const std::string& message) { simulationSaveMessage_ = message; }
+	void SetBossTuningMessage(const std::string& message) { bossTuningMessage_ = message; }
 	bool IsBossEditorTargetSelected() const { return currentEngineSettingsTarget_ == 8; }
 	int GetSelectedBossEditorPart() const { return selectedBossEditorPart_; }
 	void SetSelectedBossEditorPart(int partIndex) { selectedBossEditorPart_ = partIndex; }
@@ -47,6 +48,7 @@ public:
 	Vector3 GetBossBattlePosition() const { return { bossBattlePosition_[0], bossBattlePosition_[1], bossBattlePosition_[2] }; }
 	const Boss::Tuning& GetBossTuning() const { return bossTuning_; }
 	int GetCurrentSimulationTarget() const { return currentSimulationTarget_; }
+	void SetCurrentSimulationTarget(int target) { currentSimulationTarget_ = target; }
 
 private:
 	void DrawEditorToolbar();

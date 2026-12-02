@@ -20,6 +20,8 @@ public:
 	void Initialize();
 
 	void DrawTitleBackgroundLockOn(const Enemy* lockedEnemy, const Camera* activeCamera) const;
+	// 停止中のデバッグプレビュー専用。ロックオンや武器の対象状態は変更しない。
+	void DrawDebugPreviewTargetCircle(const Enemy* target, const Camera* activeCamera) const;
 
 	void DrawLockAndAimCursor(
 		const Player* player,

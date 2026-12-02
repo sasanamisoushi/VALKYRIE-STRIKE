@@ -43,11 +43,33 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 			changed |= ImGui::Checkbox("ガード可能", &params.canGuard); saveAfterEdit |= ImGui::IsItemDeactivatedAfterEdit();
 			changed |= ImGui::Checkbox("近接攻撃可能", &params.canMelee); saveAfterEdit |= ImGui::IsItemDeactivatedAfterEdit();
 			editInt("同時ロック数", &params.maxMultiLock, 1, 12);
+			editFloat("通常弾威力倍率", &params.normalDamageMultiplier, 0.1f, 3.0f, "%.2f x");
+			editFloat("通常弾連射倍率", &params.normalFireRateMultiplier, 0.1f, 4.0f, "%.2f x");
+			editFloat("ロック取得速度倍率", &params.multiLockAcquireRateMultiplier, 0.1f, 8.0f, "%.2f x");
+			editFloat("ミサイル再装填速度倍率", &params.missileReloadRateMultiplier, 0.1f, 4.0f, "%.2f x");
 			editFloat("ロック角度", &params.lockOnAngleDot, -1.0f, 1.0f, "%.2f");
 			editFloat("ロック距離", &params.maxLockOnDistance, 1.0f, 1000.0f, "%.0f");
 			ImGui::PopID();
 			ImGui::TreePop();
 		}
+	}
+	if (ImGui::TreeNode("変形トランジション")) {
+		TransformPhysicsParams& transform = balance.transformPhysics;
+		ImGui::TextDisabled("F→G: 急制動と旋回補助 / G→F: 前方へ緊急離脱ブースト");
+		editFloat("F→G 急制動時間", &transform.fgBrakeDuration, 0.01f, 2.0f, "%.2f 秒");
+		editFloat("F→G 急制動減衰", &transform.fgBrakeDamping, 0.001f, 1.0f, "%.3f");
+		editFloat("F→G 旋回倍率", &transform.fgTurnBoostMult, 1.0f, 8.0f, "%.2f x");
+		editFloat("G→F 自動加速・直進時間", &transform.gfBoostDuration, 0.01f, 2.0f, "%.2f 秒");
+		ImGui::TextDisabled("加速入力なしでも加速速度を維持し、期間中は旋回・横回避を抑制します。");
+		editFloat("G→F 溜め時間", &transform.gfChargeDuration, 0.01f, 0.5f, "%.2f 秒");
+		editFloat("変形カメラ補間時間", &transform.cameraBlendDuration, 0.1f, 1.0f, "%.2f 秒");
+		editFloat("G→F FOV追加角度", &transform.gfCameraFovDegrees, 0.0f, 25.0f, "%.1f 度");
+		editFloat("G→F カメラ後退距離", &transform.gfCameraExtraBack, 0.0f, 8.0f, "%.2f");
+		editFloat("G→F カメラ追従速度", &transform.gfCameraFollowSpeed, 1.0f, 12.0f, "%.2f");
+		editFloat("G→F 初速倍率", &transform.gfInitialSpeedMul, 1.0f, 4.0f, "%.2f x");
+		editFloat("G→F 誘導切り時間", &transform.gfHomingCutTime, 0.0f, 2.0f, "%.2f 秒");
+		editFloat("再変形クールダウン", &transform.transformCooldown, 0.0f, 2.0f, "%.2f 秒");
+		ImGui::TreePop();
 	}
 
 	if (ImGui::TreeNode("通常弾")) {

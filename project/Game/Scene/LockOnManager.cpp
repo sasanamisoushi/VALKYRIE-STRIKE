@@ -486,20 +486,7 @@ int LockOnManager::GetLockedBossTurretIndex() const {
 }
 
 bool LockOnManager::IsPlayerJammed(Camera* activeCamera) const {
-	if (!context_.player || context_.player->IsDead()) return false;
-	const Vector3 playerPos = context_.player->GetPosition();
-	for (const auto& enemy : (*context_.enemies)) {
-		if (enemy && !enemy->IsDead()) {
-			const float jammerRadius = enemy->GetJammingRadius();
-			if (jammerRadius > 0.0f) {
-				const float distSq = LengthSqVector3(SubtractVector3(playerPos, enemy->GetPosition()));
-				if (distSq <= jammerRadius * jammerRadius) {
-					return true;
-				}
-			}
-		}
-	}
-	return false;
+	return context_.player && context_.player->IsJammed();
 }
 
 Enemy *LockOnManager::FindAimAssistTarget(Camera *activeCamera) {

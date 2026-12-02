@@ -288,7 +288,32 @@ void ParticleManager::Update(Camera *camera) {
 			}
 			const float currentScale =
 				it->initialScale + (it->finalScale - it->initialScale) * lifeProgress;
-			it->transform.scale = { currentScale, currentScale, 1.0f };
+			it->transform.scale = { currentScale * it->aspectScale.x, currentScale * it->aspectScale.y, 1.0f };
+			float cameraFade = 1.0f;
+			if (it->alignToVelocity || it->cameraFadeDistance > 0.0f) {
+				const Matrix4x4& cameraWorld = camera->GetWorldMatrix();
+				const Vector3 right = { cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] };
+				const Vector3 up = { cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] };
+				const Vector3 forward = { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
+				const Vector3 relative = MyMath::Subtract(it->transform.translate, camera->GetTranslate());
+				const float depth = MyMath::Dot(relative, forward);
+				if (it->alignToVelocity) {
+					// 透視投影の移動方向。視線と平行に飛ぶ場合も画面の外側へ伸びる線になる。
+					const float velocityDepth = MyMath::Dot(it->velocity, forward);
+					const float screenX = MyMath::Dot(it->velocity, right) * depth - MyMath::Dot(relative, right) * velocityDepth;
+					const float screenY = MyMath::Dot(it->velocity, up) * depth - MyMath::Dot(relative, up) * velocityDepth;
+					if (screenX * screenX + screenY * screenY > 0.000001f) {
+						it->transform.rotate.z = std::atan2(-screenX, screenY);
+					}
+				}
+				if (it->cameraFadeDistance > 0.0f) {
+					cameraFade = std::clamp((depth - 0.75f) / it->cameraFadeDistance, 0.0f, 1.0f);
+					// 近距離で画面いっぱいに膨らむことも抑える。
+					const float perspectiveScale = std::clamp(depth / (it->cameraFadeDistance * 2.0f), 0.01f, 1.0f);
+					it->transform.scale.x *= perspectiveScale;
+					it->transform.scale.y *= perspectiveScale;
+				}
+			}
 			if (it->useColorTransition) {
 				const float transitionRange = (std::max)(0.001f, 1.0f - it->colorTransitionStart);
 				const float transition = (std::clamp)(
@@ -344,7 +369,7 @@ void ParticleManager::Update(Camera *camera) {
 					}
 				}
 				// 粒子固有の不透明度を保ったまま寿命でフェードさせる。
-				group.instancingDataPtr[numInstance].color.w = it->color.w * alpha;
+				group.instancingDataPtr[numInstance].color.w = it->color.w * alpha * cameraFade;
 
 				numInstance++; // 書き込んだ件数をカウント
 			}

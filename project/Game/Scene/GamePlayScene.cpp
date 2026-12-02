@@ -9,6 +9,7 @@
 #include "3D/ModelManager.h"
 #include <Windows.h>
 #include "engine/Graphics/DirectXCommon.h"
+#include "engine/base/WinApp.h"
 #include "2D/SpriteCommon.h"
 #include "3D/Object3dCommon.h"
 #include "engine/Input/Input.h"
@@ -141,6 +142,11 @@ void GamePlayScene::ActivateFromWarp() {
 }
 
 bool GamePlayScene::TryConsumeAmmo(MissileType type) {
+	// シールド判定を何度でも確認できるよう、テストアリーナでは弾倉・再装填を無効化する。
+	// 通常プレイの弾数設定には一切影響しない。
+	if (IsDebugTestArenaMode()) {
+		return true;
+	}
 	// 歌が有効な間は、全武器の弾倉を消費せず発射を許可する。
 	// 弾倉を毎フレーム補充する方式ではリロード中の武器が撃てないため、
 	// 消費処理そのものを通さないことで本当の無限弾にする。
@@ -165,6 +171,78 @@ bool GamePlayScene::TryConsumeAmmo(MissileType type) {
 
 void GamePlayScene::UpdateAutoReload() {
 	if (ammoManager_) ammoManager_->UpdateAutoReload();
+}
+
+bool GamePlayScene::TryFireShieldCollisionTestAtGameViewClick(Camera* activeCamera) {
+#ifdef ENABLE_IMGUI
+	if (!IsDebugTestArenaMode() || !debugTestEnableShieldCollisionProjectileTest_ ||
+		!activeCamera || !missilePresetManager_ || !player_) {
+		return false;
+	}
+
+	Vector2 gameViewMousePosition{};
+	float gameViewWidth = 0.0f;
+	float gameViewHeight = 0.0f;
+	const bool isImGuiGameView = ImGuiManager::IsVisible() && ImGui::GetCurrentContext() != nullptr;
+	if (isImGuiGameView) {
+		if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+			!FlyCamera::GetGameViewMousePos(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y, gameViewMousePosition)) {
+			return false;
+		}
+		FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
+	} else {
+		// ImGuiを閉じた実行画面でも、ウィンドウ内の左クリックで同じ検証弾を撃てる。
+		if (!Input::GetInstance()->TriggerMouseButton(0)) {
+			return false;
+		}
+		POINT mousePosition{};
+		if (!Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
+			return false;
+		}
+		gameViewMousePosition = { static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y) };
+		gameViewWidth = static_cast<float>(WinApp::GetClientWidth());
+		gameViewHeight = static_cast<float>(WinApp::GetClientHeight());
+	}
+	if (gameViewWidth <= 0.0f || gameViewHeight <= 0.0f) {
+		return true;
+	}
+
+	Boss* boss = nullptr;
+	for (const auto& enemy : enemies_) {
+		if (auto* candidate = dynamic_cast<Boss*>(enemy.get()); candidate && !candidate->IsDead()) {
+			boss = candidate;
+			break;
+		}
+	}
+	if (!boss) {
+		if (uiManager_) uiManager_->SetBossTuningMessage("ボスがいないため、プレイヤー弾を発射できません。");
+		return true;
+	}
+
+	const Ray ray = MyMath::ScreenToRay(gameViewMousePosition, gameViewWidth, gameViewHeight,
+		MyMath::Inverse(activeCamera->GetViewProjectionMatrix()));
+	// クリックした画面上の場所がボスを通る時は、最初に交差する面を狙う。
+	// 外した場合も、ボスまでの距離にある同じレイ上の点へ発射するため、狙いを確認しやすい。
+	Sphere bossSphere{};
+	bossSphere.center = boss->GetBodyLockOnPosition();
+	bossSphere.radius = boss->GetCollisionRadius();
+	float targetDistance = 0.0f;
+	if (!MyMath::IntersectRaySphere(ray, bossSphere, &targetDistance)) {
+		const Vector3 offset = MyMath::Subtract(boss->GetBodyLockOnPosition(), ray.origin);
+		targetDistance = (std::max)(8.0f, MyMath::Length(offset));
+	}
+	const Vector3 targetPoint = MyMath::Add(ray.origin, MyMath::Multiply(targetDistance, ray.direction));
+	const bool fired = missilePresetManager_->FirePlayerMissile(MissileType::Normal, nullptr, 0.0f, false, &targetPoint);
+	if (uiManager_) {
+		uiManager_->SetBossTuningMessage(fired
+			? "クリック位置へプレイヤー通常弾を発射しました。選択中のシールド判定を確認してください。"
+			: "プレイヤー通常弾を発射できませんでした。");
+	}
+	return true;
+#else
+	(void)activeCamera;
+	return false;
+#endif
 }
 
 void GamePlayScene::ClearEnemyReferences(Enemy* enemy) {
@@ -328,6 +406,10 @@ void GamePlayScene::Initialize() {
 
 	warpExitPresentation_.InitializeGateObjects();
 	GamePlaySceneResourceInitializer::PrimeStageStart(player_.get(), camera.get(), obstacles_);
+	if (IsDebugTestArenaMode() && simulationManager_) {
+		// タイトルの開発用シーン切替から入った時だけ、初期化済みの通常ステージ上へ検証構成を作る。
+		simulationManager_->StartDebugTestArena();
+	}
 }
 
 void GamePlayScene::SetDebugCameraActive(bool isActive) {
@@ -411,6 +493,9 @@ MissileTuning GamePlayScene::MakeMissileTuning(MissileType type) const {
 		tuning.collisionRadius = missileNormalCollisionRadius;
 		tuning.trailWidth = 0.0f;
 		tuning.lifeTime = missileNormalLifeTime;
+		if (player_) {
+			tuning.damageMultiplier = player_->GetModeParams(player_->GetCurrentMode()).normalDamageMultiplier;
+		}
 		return tuning;
 	}
 
@@ -592,9 +677,12 @@ void GamePlayScene::Update() {
 		canUsePlayerInput,
 	});
 	const bool updateSelectedPlayer = framePolicy.updateSelectedPlayer;
-	const bool updateSelectedMissiles = framePolicy.updateSelectedMissiles;
+	// 停止したテストアリーナでは、ボスAIを再生せずに発射済みプレイヤー弾だけ進める。
+	const bool updateShieldCollisionTestProjectiles = IsDebugTestArenaMode() &&
+		debugTestEnableShieldCollisionProjectileTest_;
+	const bool updateSelectedMissiles = framePolicy.updateSelectedMissiles || updateShieldCollisionTestProjectiles;
 	const bool updateSelectedEnemies = framePolicy.updateSelectedEnemies;
-	const bool updateSelectedParticles = framePolicy.updateSelectedParticles;
+	const bool updateSelectedParticles = framePolicy.updateSelectedParticles || updateShieldCollisionTestProjectiles;
 	const bool allowWeaponInput = framePolicy.allowWeaponInput;
 	const bool allowLockOnBehavior = framePolicy.allowLockOnBehavior;
 	const bool updateAnimationPreview = framePolicy.updateAnimationPreview;
@@ -642,9 +730,11 @@ void GamePlayScene::Update() {
 		return;
 	}
 
-	debugEditorController_.UpdateBossEditorPartSelection(
-		isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get(),
-		isEditorPreviewPlaying_, uiManager_.get(), enemies_);
+	if (!(IsDebugTestArenaMode() && debugTestEnableShieldCollisionProjectileTest_)) {
+		debugEditorController_.UpdateBossEditorPartSelection(
+			isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get(),
+			isEditorPreviewPlaying_, uiManager_.get(), enemies_);
+	}
 
 	updateCoordinator_.UpdateSceneCamera({
 		isDebugCameraActive_, canUseKeyboardInput, IsAutoFlightMode(),
@@ -655,6 +745,8 @@ void GamePlayScene::Update() {
 		&warpExitPresentation_, cameraManager_.get(), &debugEditorController_,
 		uiManager_.get(), simulationManager_.get(),
 	});
+	TryFireShieldCollisionTestAtGameViewClick(
+		isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get());
 
 	playerFlightEffectController_.UpdateAfterPlayerMovement({
 		shouldUpdateGame, gameOverSequence_.IsActive(), IsTitleBackgroundMode(), gameplayElapsedFrames_,
@@ -683,10 +775,11 @@ void GamePlayScene::Update() {
 	});
 
 	debugColliderRenderer_.Update({
-		showDebugColliders, true, true,
+		showDebugColliders, true, true, showSideShieldCollisionComparison_,
 		uiManager_ ? uiManager_->GetCurrentSimulationTarget() : 0,
 		player_.get(), &obstacles_, &enemies_, targetSelection_.GetLockedEnemy(),
 		missileManager_.get(), enemyBulletManager_.get(),
+		IsDebugTestArenaMode() && debugTestEnableShieldCollisionProjectileTest_,
 	});
 
 	if (environmentRenderer_) {
@@ -695,6 +788,14 @@ void GamePlayScene::Update() {
 			(gameOverSequence_.IsActive() && gameOverSequence_.GetFrame() % 5 == 0) ||
 			(uiManager_ && uiManager_->IsDestructionEffectPreviewActive());
 		environmentRenderer_->Update(activeCamera, updateEnvironment);
+	}
+	// テストアリーナを停止していても、手動展開中のシールド膜だけは揺らぎを確認できるようにする。
+	if (IsDebugTestArenaMode() && !shouldUpdateGame) {
+		for (const auto& enemy : enemies_) {
+			if (auto* boss = dynamic_cast<Boss*>(enemy.get())) {
+				boss->AdvanceSideShieldPreviewVisual();
+			}
+		}
 	}
 
 	UpdateTutorial();
@@ -725,13 +826,20 @@ void GamePlayScene::Draw() {
 		&tutorialGoalMarker_, &boundaryShieldRenderer_, &boundaryShieldSettings_.Get(),
 		skeletonLinesObject.get(), &debugColliderRenderer_, &warpExitPresentation_,
 		&songFlightTrailRenderer_, explosionManager_.get(),
+		!IsDebugTestArenaMode() || debugTestShowStage_,
+		!IsDebugTestArenaMode() || debugTestShowPlayer_,
+		!IsDebugTestArenaMode() || debugTestShowBoss_,
+		!IsDebugTestArenaMode() || debugTestShowProjectiles_,
+		!IsDebugTestArenaMode() || debugTestShowParticles_,
 	});
 
 	SpriteCommon::GetInstance()->SetCommonPipelineState();
 	if (showSprite) {
 		sprite->Draw();
 	}
-	DrawOverlay();
+	if (!IsDebugTestArenaMode() || debugTestShowHud_) {
+		DrawOverlay();
+	}
 }
 
 void GamePlayScene::UpdateTutorial() {
@@ -758,6 +866,7 @@ void GamePlayScene::DrawOverlay() {
 
 	overlayCoordinator_.Draw({
 		activeCamera, IsTitleBackgroundMode(), IsAttractDemoMode(),
+		IsDebugTestArenaMode() && debugTestShowHud_,
 		warpFadeInAlpha_, gameplayBalanceSettings_.Get().songDurationFrames, gameplayElapsedFrames_,
 		player_.get(), &enemies_, ammoManager_.get(), missileManager_.get(), lockOnManager_.get(),
 		&warpExitPresentation_, &introBoostState_, &returnToTitleTransition_,

@@ -7,6 +7,7 @@
 #include <memory>
 #include "BoosterEffect.h"
 #include "PlayerPresentationController.h"
+#include "Game/combat/JammingState.h"
 #include <string>
 #include <list>
 #include <map>
@@ -31,8 +32,29 @@ struct PlayerModeParams {
     bool canGuard = false;
     bool canMelee = false;
     int maxMultiLock = 4;
+    float normalDamageMultiplier = 1.0f;
+    float normalFireRateMultiplier = 1.0f;
+    float multiLockAcquireRateMultiplier = 1.0f;
+    float missileReloadRateMultiplier = 1.0f;
     float lockOnAngleDot = 0.0f;
     float maxLockOnDistance = 1000.0f;
+};
+
+// 形態切替を位置取りアクションとして調整するための値。
+// 秒ベースの値は 60 FPS のゲームループ内でフレーム数へ換算して使用する。
+struct TransformPhysicsParams {
+    float fgBrakeDuration = 0.25f;
+    float fgBrakeDamping = 0.05f;
+    float fgTurnBoostMult = 2.5f;
+    float gfChargeDuration = 0.15f;
+    float gfBoostDuration = 0.80f;
+    float gfInitialSpeedMul = 1.7f;
+    float cameraBlendDuration = 0.30f;
+    float gfCameraFovDegrees = 12.0f;
+    float gfCameraExtraBack = 4.0f;
+    float gfCameraFollowSpeed = 4.0f;
+    float gfHomingCutTime = 0.30f;
+    float transformCooldown = 0.35f;
 };
 
 class Player {
@@ -59,7 +81,8 @@ public:
     // カメラへの追従（Debug用のカメラではなく、本番用カメラをプレイヤーの後ろに置く処理）
 
     
-    void UpdateCamera(Camera *camera, const Vector3 *targetPos = nullptr, bool allowInput = true);
+    void UpdateCamera(Camera *camera, const Vector3 *targetPos = nullptr, bool allowInput = true,
+        const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr);
     void SyncRotationToLastCameraDirection();
 
     Vector3 GetPosition() const { return position_; }
@@ -138,7 +161,13 @@ public:
     void SetSongActive(bool active);
     bool IsSongActive() const { return isSongActive_; }
     bool IsDodging() const { return dodgeTimer_ > 0; }
+    bool IsHomingCutActive() const { return homingCutFramesRemaining_ > 0; }
+    bool IsTransformBoostActive() const { return transformBoostFramesRemaining_ > 0; }
+    bool IsTransformCameraActive() const { return transformCameraFramesRemaining_ > 0 || transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0; }
     bool IsGuarding() const { return isGuarding_; }
+    void ApplyJamming() { if (!isDead_) jammingStatus_.Apply(); }
+    bool IsJammed() const { return !isDead_ && jammingStatus_.IsActive(); }
+    int GetJammingRemainingFrames() const { return jammingStatus_.GetRemainingFrames(); }
     
     bool IsMeleeAttacking() const { return isMeleeAttacking_; }
     OBB GetMeleeHitbox() const;
@@ -149,6 +178,8 @@ public:
     PlayerMode GetCurrentMode() const { return currentMode_; }
     const PlayerModeParams& GetModeParams(PlayerMode mode) const { return modeParams_[static_cast<int>(mode)]; }
     void SetModeParams(PlayerMode mode, const PlayerModeParams& params);
+    const TransformPhysicsParams& GetTransformPhysicsParams() const { return transformPhysicsParams_; }
+    void SetTransformPhysicsParams(const TransformPhysicsParams& params);
 
     // アニメーション関連デバッグ用ゲッターセッター
     float GetAnimationTime() const { return animationTime_; }
@@ -188,6 +219,20 @@ private:
 
     PlayerMode currentMode_ = PlayerMode::Fighter;
     PlayerModeParams modeParams_[3];
+    TransformPhysicsParams transformPhysicsParams_{};
+    int transformBrakeFramesRemaining_ = 0;
+    int transformTurnBoostFramesRemaining_ = 0;
+    int transformBoostFramesRemaining_ = 0;
+    int transformChargeFramesRemaining_ = 0;
+    Vector3 transformLaunchDirection_ = { 0.0f, 0.0f, 1.0f };
+    float transformLaunchCruiseSpeed_ = 0.0f;
+    int transformCameraFramesRemaining_ = 0;
+    int transformCameraTotalFrames_ = 1;
+    Vector3 transformCameraStartOffset_{};
+    Quaternion transformCameraStartRotation_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+    Quaternion cameraFollowRotation_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+    int homingCutFramesRemaining_ = 0;
+    int transformCooldownFramesRemaining_ = 0;
 
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 velocity_ = { 0.0f, 0.0f, 0.0f };
@@ -204,6 +249,7 @@ private:
     Vector3 cameraLockReleaseFocusOffset_ = { 0.0f, 0.0f, 0.0f };
 
     bool isDead_ = false;
+    JammingStatus jammingStatus_;
     int hp_ = kMaxHP;
     bool isSpecialAttackActive_ = false;
     float specialAttackCameraYaw_ = 0.0f;

@@ -86,6 +86,13 @@ void Player::Move(bool rotationLocked) {
 	}
 
 	PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
+	const bool isTransformAutoFlight = transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0;
+	rotationLocked = rotationLocked || isTransformAutoFlight;
+	const float transformTurnMultiplier = transformTurnBoostFramesRemaining_ > 0
+		? transformPhysicsParams_.fgTurnBoostMult : 1.0f;
+	const float pitchSpeed = p.pitchSpeed * transformTurnMultiplier;
+	const float yawSpeed = p.yawSpeed * transformTurnMultiplier;
+	const float rollSpeed = p.rollSpeed * transformTurnMultiplier;
 
 	const bool moveForward = input->PushAction(PlayerAction::MoveForward);
 	const bool moveBackward = input->PushAction(PlayerAction::MoveBackward);
@@ -108,7 +115,7 @@ void Player::Move(bool rotationLocked) {
 	const bool usesDetachedCameraPitch = currentMode_ != PlayerMode::Fighter;
 
 	// 回避はファイター形態専用。TriggerKeyなので1入力につき1回だけ回転する。
-	if (currentMode_ == PlayerMode::Fighter && dodgeCooldownTimer_ <= 0 && dodgeTimer_ <= 0) {
+	if (currentMode_ == PlayerMode::Fighter && !isTransformAutoFlight && dodgeCooldownTimer_ <= 0 && dodgeTimer_ <= 0) {
 		if (input->TriggerAction(PlayerAction::DodgeLeft)) {
 			dodgeTimer_ = Player::kDodgeDurationFrames;
 			dodgeDirection_ = -1.0f;
@@ -121,13 +128,13 @@ void Player::Move(bool rotationLocked) {
 	// 右スティック：カメラ操作・視点移動（全形態共通で視点・旋回操作）
 	if (!rotationLocked) {
 		if (std::abs(rightStick.x) > 0.0001f) {
-			yaw += rightStick.x * p.yawSpeed * 1.5f;
+			yaw += rightStick.x * yawSpeed * 1.5f;
 		}
 		if (std::abs(rightStick.y) > 0.0001f) {
 			if (usesDetachedCameraPitch) {
-				cameraPitchDelta -= rightStick.y * p.pitchSpeed * 1.5f;
+				cameraPitchDelta -= rightStick.y * pitchSpeed * 1.5f;
 			} else {
-				pitch -= rightStick.y * p.pitchSpeed * 0.75f;
+				pitch -= rightStick.y * pitchSpeed * 0.75f;
 			}
 		}
 	}
@@ -135,38 +142,34 @@ void Player::Move(bool rotationLocked) {
 	// 姿勢制御（共通）
 	if (!rotationLocked && input->PushAction(PlayerAction::PitchUp)) {
 		if (usesDetachedCameraPitch) {
-			cameraPitchDelta -= p.pitchSpeed;
+			cameraPitchDelta -= pitchSpeed;
 		} else {
-			pitch -= p.pitchSpeed;
+			pitch -= pitchSpeed;
 		}
 	}
 	if (!rotationLocked && input->PushAction(PlayerAction::PitchDown)) {
 		if (usesDetachedCameraPitch) {
-			cameraPitchDelta += p.pitchSpeed;
+			cameraPitchDelta += pitchSpeed;
 		} else {
-			pitch += p.pitchSpeed;
+			pitch += pitchSpeed;
 		}
 	}
-	if (!rotationLocked && input->PushAction(PlayerAction::TurnRight)) yaw += p.yawSpeed;
-	if (!rotationLocked && input->PushAction(PlayerAction::TurnLeft)) yaw -= p.yawSpeed;
-	// ファイターでは A / D を機体の旋回入力としても使う。ガウォークでは同じ
-	// 入力が横移動になるため、形態を切り替えた時に操作目的がはっきり変わる。
-	if (!rotationLocked && currentMode_ == PlayerMode::Fighter) {
-		if (input->PushAction(PlayerAction::DodgeLeft)) yaw -= p.yawSpeed;
-		if (input->PushAction(PlayerAction::DodgeRight)) yaw += p.yawSpeed;
-	}
+	if (!rotationLocked && input->PushAction(PlayerAction::TurnRight)) yaw += yawSpeed;
+	if (!rotationLocked && input->PushAction(PlayerAction::TurnLeft)) yaw -= yawSpeed;
+	// ファイターの A / D は押下時の回避専用。長押しを継続旋回へ流用すると、
+	// 回避終了後も機首と前進推力が曲がり続けるため、旋回は視点入力に任せる。
 	if (!usesDetachedCameraPitch) {
-		if (!rotationLocked && input->PushAction(PlayerAction::RollRight)) roll -= p.rollSpeed;
-		if (!rotationLocked && input->PushAction(PlayerAction::RollLeft)) roll += p.rollSpeed;
+		if (!rotationLocked && input->PushAction(PlayerAction::RollRight)) roll -= rollSpeed;
+		if (!rotationLocked && input->PushAction(PlayerAction::RollLeft)) roll += rollSpeed;
 	}
 
 	// 左スティック（ファイター時）：ピッチ（Y軸）およびロール（X軸）
 	if (!rotationLocked && currentMode_ == PlayerMode::Fighter) {
 		if (std::abs(leftStick.y) > 0.0001f) {
-			pitch -= leftStick.y * p.pitchSpeed;
+			pitch -= leftStick.y * pitchSpeed;
 		}
 		if (std::abs(leftStick.x) > 0.0001f) {
-			roll -= leftStick.x * p.rollSpeed;
+			roll -= leftStick.x * rollSpeed;
 		}
 	}
 
@@ -277,7 +280,9 @@ void Player::Move(bool rotationLocked) {
 	}
 	// ==================================
 
-	if (LengthSq(localMove) > 0.0001f) {
+	if (transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0) {
+		// 速度は下の変形タイムラインで決定する。通常推力を二重に加算しない。
+	} else if (LengthSq(localMove) > 0.0001f) {
 		localMove = NormalizeOrZero(localMove);
 		Vector3 worldMove = MyMath::RotateVector(localMove, quaternion_);
 
@@ -320,6 +325,25 @@ void Player::Move(bool rotationLocked) {
 	if (currentMode_ == PlayerMode::Battroid && !moveUp) {
 		velocity_.y = (std::max)(velocity_.y - kBattroidGravity, -kBattroidMaxFallSpeed);
 	}
+	if (transformBrakeFramesRemaining_ > 0) {
+		const float durationFrames = (std::max)(1.0f, transformPhysicsParams_.fgBrakeDuration * 60.0f);
+		const float frameDamping = std::pow(transformPhysicsParams_.fgBrakeDamping, 1.0f / durationFrames);
+		velocity_ = Scale(velocity_, frameDamping);
+	}
+
+	// 通常移動の速度上限処理の後に適用し、バーストが即座に打ち消されるのを防ぐ。
+	if (transformChargeFramesRemaining_ > 0) {
+		const Quaternion launchRotation = MakeNoRollLookQuaternion(transformLaunchDirection_);
+		quaternion_ = MyMath::Normalize(MyMath::Slerp(quaternion_, launchRotation, 1.0f - std::exp(-18.0f / 60.0f)));
+		const Vector3 chargeVelocity = Scale(transformLaunchDirection_, transformLaunchCruiseSpeed_ * 0.6f);
+		velocity_ = Add(Scale(velocity_, 1.0f - 8.0f / 60.0f), Scale(chargeVelocity, 8.0f / 60.0f));
+	} else if (transformBoostFramesRemaining_ > 0) {
+		const float burstFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.gfBoostDuration * 60.0f));
+		const float t = std::clamp(1.0f - static_cast<float>(transformBoostFramesRemaining_ - 1) / burstFrames, 0.0f, 1.0f);
+		const float speedMultiplier = transformPhysicsParams_.gfInitialSpeedMul + (1.0f - transformPhysicsParams_.gfInitialSpeedMul) * t * t;
+		velocity_ = Scale(transformLaunchDirection_, transformLaunchCruiseSpeed_ * speedMultiplier);
+		quaternion_ = MakeNoRollLookQuaternion(transformLaunchDirection_);
+	}
 
 	position_ = Add(position_, velocity_);
 	if (dodgeTimer_ > 0) {
@@ -359,6 +383,19 @@ void Player::Move(bool rotationLocked) {
 	} else if (dodgeCooldownTimer_ > 0) {
 		--dodgeCooldownTimer_;
 	}
+	if (transformBrakeFramesRemaining_ > 0) --transformBrakeFramesRemaining_;
+	if (transformTurnBoostFramesRemaining_ > 0) --transformTurnBoostFramesRemaining_;
+	if (homingCutFramesRemaining_ > 0) --homingCutFramesRemaining_;
+	if (transformChargeFramesRemaining_ > 0) {
+		if (--transformChargeFramesRemaining_ == 0) {
+			transformBoostFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.gfBoostDuration * 60.0f)));
+			homingCutFramesRemaining_ = static_cast<int>(std::ceil(transformPhysicsParams_.gfHomingCutTime * 60.0f));
+		}
+	} else if (transformBoostFramesRemaining_ > 0) {
+		--transformBoostFramesRemaining_;
+	}
+	if (transformCameraFramesRemaining_ > 0) --transformCameraFramesRemaining_;
+	if (transformCooldownFramesRemaining_ > 0) --transformCooldownFramesRemaining_;
 }
 
 void Player::UpdateLockOnRotation(const Vector3& targetPos) {

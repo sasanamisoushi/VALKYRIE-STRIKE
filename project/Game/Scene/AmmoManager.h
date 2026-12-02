@@ -14,7 +14,7 @@ public:
 
     void Initialize();
     bool TryConsume(MissileType type);
-    void UpdateAutoReload();
+    void UpdateAutoReload(float reloadRateMultiplier = 1.0f);
     bool SaveSettings(const std::string& filePath) const;
     bool LoadSettings(const std::string& filePath);
     void SetMagazineCapacities(int normalCapacity, int homingCapacity);
@@ -26,8 +26,8 @@ public:
     int GetHomingMagazineCapacity() const { return homingMagazineCapacity_; }
     bool IsNormalReloading() const { return isNormalReloading_; }
     bool IsHomingReloading() const { return isHomingReloading_; }
-    int GetNormalReloadFrame() const { return normalReloadFrame_; }
-    int GetHomingReloadFrame() const { return homingReloadFrame_; }
+    int GetNormalReloadFrame() const { return static_cast<int>(normalReloadProgress_); }
+    int GetHomingReloadFrame() const { return static_cast<int>(homingReloadProgress_); }
 
 private:
     int normalMagazineCapacity_ = kDefaultNormalMagazineCapacity;
@@ -36,6 +36,6 @@ private:
     int homingMagazine_ = kDefaultHomingMagazineCapacity;
     bool isNormalReloading_ = false;
     bool isHomingReloading_ = false;
-    int normalReloadFrame_ = 0;
-    int homingReloadFrame_ = 0;
+    float normalReloadProgress_ = 0.0f;
+    float homingReloadProgress_ = 0.0f;
 };

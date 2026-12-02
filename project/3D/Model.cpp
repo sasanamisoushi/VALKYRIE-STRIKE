@@ -251,6 +251,15 @@ void Model::CreateMaterialData() {
 
 	materialData->shininess = 40.0f;
 	materialData->alphaReference = modelData.material.alphaReference;
+	materialData->fresnelExponent = 0.0f;
+	materialData->fresnelIntensity = 0.0f;
+	materialData->proceduralEnergyTime = 0.0f;
+	materialData->proceduralEnergyIntensity = 0.0f;
+	materialData->proceduralEnergyCellScale = 0.0f;
+	materialData->proceduralEnergyEffects = 0;
+	materialData->proceduralEnergyScanStyle = 0;
+	materialData->proceduralEnergyCenter = { 0.0f, 0.0f, 0.0f };
+	materialData->proceduralEnergyPadding = 0.0f;
 }
 
 MaterialData Model::LoadMaterialTemplateFile(const std::string &directoryPath, const std::string &filename) {

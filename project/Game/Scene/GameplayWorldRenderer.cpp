@@ -18,6 +18,7 @@
 #include "engine/Camera/Camera.h"
 #include "engine/Particle/ExplosionManager.h"
 #include "engine/math/MyMath.h"
+#include <algorithm>
 
 void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	if (!context.renderCamera) {
@@ -26,12 +27,12 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	Object3dCommon::GetInstance()->SetDefaultCamera(context.renderCamera);
 
 	// 深度を書き込まない炎やパーティクルを、背景で上書きしない。
-	if (context.environmentRenderer) {
+	if (context.showTestStage && context.environmentRenderer) {
 		context.environmentRenderer->DrawBackground();
 	}
 	Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
-	const bool shouldDrawPlayer = context.player && context.player->GetPresentationAlpha() > 0.001f;
+	const bool shouldDrawPlayer = context.showTestPlayer && context.player && context.player->GetPresentationAlpha() > 0.001f;
 	if (shouldDrawPlayer) {
 		// 機体・ノズルは不透明パス。炎は地形の深度が完成してから描く。
 		if (context.isEditorPreviewPlaying && context.player->GetBoosterEffect()) {
@@ -41,18 +42,18 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 		context.player->Draw(context.renderCamera, false);
 	}
 
-	if (context.missileManager) {
-		context.missileManager->Draw();
+	if (context.showTestProjectiles && context.missileManager) {
+		context.missileManager->Draw(context.renderCamera);
 	}
 
-	if (context.enemyBulletManager && !context.hideEnemyBulletsForIntro) {
+	if (context.showTestProjectiles && context.enemyBulletManager && !context.hideEnemyBulletsForIntro) {
 		context.enemyBulletManager->Draw(context.renderCamera);
 	}
 
 	Vector4 frustumPlanes[6];
 	MyMath::ExtractFrustumPlanes(context.renderCamera->GetViewProjectionMatrix(), frustumPlanes);
 
-	if (context.enemies) {
+	if (context.showTestBoss && context.enemies) {
 		for (const auto& enemy : *context.enemies) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
@@ -64,12 +65,12 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 		}
 	}
 
-	if (context.enemyDefeatEffectController) {
+	if (context.showTestParticles && context.enemyDefeatEffectController) {
 		context.enemyDefeatEffectController->Draw(frustumPlanes);
 	}
 	Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
-	if (context.obstacles) {
+	if (context.showTestStage && context.obstacles) {
 		for (const auto& obstacle : *context.obstacles) {
 			Sphere obsSphere;
 			obsSphere.center = obstacle->GetPosition();
@@ -94,16 +95,17 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	}
 
 	// ゴールリングは地面・障害物などの不透明モデルが深度を書き終えた後に描く。
-	if (context.tutorialGoalMarker) {
+	if (context.showTestStage && context.tutorialGoalMarker) {
 		context.tutorialGoalMarker->Draw(context.tutorialPhaseFrames);
 	}
 
 	// 地形・障害物を含む不透明物の深度を書き終えてから、敵の半透明部位を描く。
-	if (context.enemies) {
+	if (context.showTestBoss && context.enemies) {
 		for (const auto& enemy : *context.enemies) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
-			enemySphere.radius = enemy->GetCollisionRadius();
+			// 本体が画面外でも、展開した磁場の一部が画面内なら描画する。
+			enemySphere.radius = (std::max)(enemy->GetCollisionRadius(), enemy->GetJammingRadius());
 			if (MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
 				enemy->DrawTransparent();
 			}
@@ -112,7 +114,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	// 訓練中は敵も危険地帯も存在しないため、境界シールドを出さない。
-	if (context.boundaryShieldRenderer && context.boundaryShieldSettings) {
+	if (context.showTestStage && context.boundaryShieldRenderer && context.boundaryShieldSettings) {
 		context.boundaryShieldRenderer->Draw(!context.isTutorialEnabled, context.player, *context.boundaryShieldSettings);
 	}
 
@@ -128,25 +130,29 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	}
 
 	Object3dCommon::GetInstance()->SetEffectDrawSettings();
-	if (context.environmentRenderer) {
+	if (context.showTestProjectiles && context.missileManager) {
+		// 地形の深度が完成してからビームの外側の光を加算する。
+		context.missileManager->DrawEffects(context.renderCamera);
+	}
+	if (context.showTestParticles && context.environmentRenderer) {
 		context.environmentRenderer->Draw();
 	}
-	if (context.warpExitPresentation) {
+	if (context.showTestParticles && context.warpExitPresentation) {
 		context.warpExitPresentation->DrawGate();
 	}
 
 	// 歌の発動中だけ、ノズルではなく胴体・翼端が通った軌跡をリボンとして描く。
-	if (context.isSongActive && context.player && context.songFlightTrailRenderer) {
+	if (context.showTestParticles && context.isSongActive && context.player && context.songFlightTrailRenderer) {
 		context.songFlightTrailRenderer->Draw(context.renderCamera, *context.player, context.songFrame);
 	}
 
 	// すべての不透明オブジェクトの後に、実際の噴射を加算する。
-	if (shouldDrawPlayer) {
+	if (context.showTestParticles && shouldDrawPlayer) {
 		context.player->DrawEffects(context.renderCamera);
 	}
 
 	Object3dCommon::GetInstance()->SetEffectDrawSettings();
-	if (context.explosionManager) {
+	if (context.showTestParticles && context.explosionManager) {
 		context.explosionManager->Draw();
 	}
 }

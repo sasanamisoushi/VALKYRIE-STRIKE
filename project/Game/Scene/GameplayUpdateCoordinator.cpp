@@ -389,10 +389,11 @@ void GameplayUpdateCoordinator::UpdateSceneCamera(const GameplayCameraUpdateCont
 					enemyPos = context.lockOnManager->GetLockedTargetPosition();
 					targetPos = &enemyPos;
 				}
-				context.player->UpdateCamera(context.camera, targetPos);
+				context.player->UpdateCamera(context.camera, targetPos, true, context.obstacles);
 				if (context.warpExitPresentation && context.warpExitPresentation->IsActive() && !context.isDebugCameraActive) {
 					context.warpExitPresentation->UpdateCamera(context.camera, context.player);
 				} else if (context.cameraManager && context.cameraManager->IsCinematicLockOnEnabled() &&
+					!context.player->IsTransformCameraActive() &&
 					context.targetSelection && context.targetSelection->HasAliveLockedEnemy()) {
 					context.cameraManager->UpdateCinematicLockOnCamera(
 						context.camera, context.targetSelection->GetLockedEnemy(), context.player->GetPosition());

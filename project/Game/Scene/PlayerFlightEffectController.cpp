@@ -9,6 +9,7 @@
 #include "Game/obstacle/Obstacle.h"
 #include "engine/Camera/Camera.h"
 #include "engine/Graphics/PostEffect.h"
+#include "engine/Input/Input.h"
 #include "engine/Particle/ParticleManager.h"
 #include "engine/math/MyMath.h"
 
@@ -121,51 +122,121 @@ void PlayerFlightEffectController::UpdatePostEffect(const Player* player, Damage
 	}
 }
 
-void PlayerFlightEffectController::EmitLowAltitudeSpeedRush(const PlayerFlightEffectContext& context) const {
-	// ファイターで地表すれすれを高速飛行している時だけ、カメラの少し前から
-	// 後方へ流れる細い大気・ダストを発生させる。
+void PlayerFlightEffectController::EmitLowAltitudeSpeedRush(const PlayerFlightEffectContext& context) {
+	// 巡航は数本、加速初動は短時間だけ密度を上げる。秒間レートで生成し、
+	// フレームごとの切り上げによって常時60本/秒以上になることを防ぐ。
 	if (!context.shouldUpdateGame || context.isGameOverActive || context.isTitleBackgroundMode ||
-		!context.player || !context.activeCamera || !context.particleManager || !context.balanceSettings ||
-		context.player->GetCurrentMode() != PlayerMode::Fighter) {
+		!context.player || !context.activeCamera || !context.particleManager || !context.balanceSettings) {
 		return;
 	}
+	const auto resetRush = [&]() {
+		speedRushBoostBlend_ = 0.0f;
+		speedRushEmissionRemainder_ = 0.0f;
+		speedRushSurgeRemaining_ = 0.0f;
+		wasSpeedRushBoosting_ = false;
+		context.particleManager->ClearParticleGroup(kSpeedRushParticleGroup);
+	};
+	if (context.gameplayElapsedFrames < lastSpeedRushFrame_) resetRush();
+	lastSpeedRushFrame_ = context.gameplayElapsedFrames;
 
 	const GameplayBalanceSettings& rush = *context.balanceSettings;
-	if (!rush.speedRushEnabled) {
+	if (!rush.speedRushEnabled || context.player->GetCurrentMode() != PlayerMode::Fighter ||
+		context.player->IsDead() || context.player->IsSpecialAttackActive()) {
+		// ガウォークでは残存粒子も即座に消して、停止中の気流を残さない。
+		resetRush();
 		return;
 	}
 
 	const float fighterMaxSpeed = (std::max)(0.01f, context.player->GetModeParams(PlayerMode::Fighter).maxMoveSpeed);
 	const float speedRatio = MyMath::Length(context.player->GetVelocity()) / fighterMaxSpeed;
+	const bool isFighter = context.player->GetCurrentMode() == PlayerMode::Fighter;
+	const bool manualBoost = Input::GetInstance()->PushAction(PlayerAction::MoveForward) && speedRatio > 1.0f;
+	const bool isBoosting = isFighter && !context.player->IsDead() && !context.player->IsSpecialAttackActive() &&
+		(context.player->IsTransformBoostActive() || manualBoost);
+	constexpr float kDeltaTime = 1.0f / 60.0f;
+	if (isBoosting && !wasSpeedRushBoosting_) {
+		speedRushSurgeRemaining_ = 0.50f;
+		speedRushEmissionRemainder_ += 15.0f; // 初動だけ先行発生。1フレーム上限内で放出する。
+	}
+	wasSpeedRushBoosting_ = isBoosting;
+	speedRushSurgeRemaining_ = (std::max)(0.0f, speedRushSurgeRemaining_ - kDeltaTime);
+	const float boostTarget = isBoosting ? 1.0f : 0.0f;
+	// 立ち上がり約0.08秒、解除後は0.4秒かけて巡航へ戻す。停止中は進めない。
+	const float blendStep = 1.0f / (60.0f * (isBoosting ? 0.08f : 0.40f));
+	speedRushBoostBlend_ += std::clamp(boostTarget - speedRushBoostBlend_, -blendStep, blendStep);
+	if (!isFighter || context.player->IsDead() || context.player->IsSpecialAttackActive()) return;
+	const float boost = speedRushBoostBlend_;
 	const float altitudeFactor = std::clamp(1.0f - context.player->GetPosition().y / rush.speedRushMaxAltitude, 0.0f, 1.0f);
 	const float speedRange = (std::max)(0.05f, 1.20f - rush.speedRushMinSpeedRatio);
 	const float speedFactor = std::clamp((speedRatio - rush.speedRushMinSpeedRatio) / speedRange, 0.0f, 1.0f);
-	const float intensity = altitudeFactor * speedFactor;
+	// 巡航は従来の低空条件を維持。ブースト時だけ高度に関係なく気流を補う。
+	const float intensity = (std::max)(altitudeFactor * speedFactor, boost * speedFactor * 0.65f);
 	if (intensity <= 0.01f) {
+		speedRushEmissionRemainder_ = 0.0f;
 		return;
 	}
+	// 実際の巡航は maxMoveSpeed * 0.8。半分未満では生成しない。
+	const float cruiseSpeedRatio = 0.8f;
+	if (speedRatio < cruiseSpeedRatio * 0.5f) {
+		speedRushEmissionRemainder_ = 0.0f;
+		context.particleManager->ClearParticleGroup(kSpeedRushParticleGroup);
+		return;
+	}
+	const float surge = std::clamp(speedRushSurgeRemaining_ / 0.10f, 0.0f, 1.0f);
+	const float densityBoost = boost * (0.35f + 0.65f * surge);
+	const float cruiseCount = 3.0f + 3.0f * speedFactor;
+	const float targetCount = cruiseCount + (20.0f - cruiseCount) * densityBoost;
+	const float particleLifetime = rush.speedRushParticleLifetime + (0.20f - rush.speedRushParticleLifetime) * boost;
+	// 寿命が短い分だけ発生を増やす。同時生存数は巡航6本、加速25本を上限にする。
+	const float spawnRate = targetCount / (std::max)(0.05f, particleLifetime);
+	speedRushEmissionRemainder_ += spawnRate * kDeltaTime;
+	const int liveCount = static_cast<int>(context.particleManager->GetParticleCount(kSpeedRushParticleGroup));
+	const int limit = boost > 0.01f ? 25 : 6;
+	const int desiredCount = (std::min)(limit, static_cast<int>(std::ceil(targetCount)));
+	const int available = (std::max)(0, desiredCount - liveCount);
+	const int particleCount = (std::min)({static_cast<int>(speedRushEmissionRemainder_), available,
+		(std::max)(1, rush.speedRushMaxParticlesPerFrame)});
+	speedRushEmissionRemainder_ -= static_cast<float>(particleCount);
+	if (available == 0) speedRushEmissionRemainder_ = (std::min)(speedRushEmissionRemainder_, 1.0f);
 
-	const OBB playerObb = context.player->GetOBB();
-	const Vector3 forward = NormalizeOrVector3(playerObb.orientations[2], { 0.0f, 0.0f, 1.0f });
-	const Vector3 right = NormalizeOrVector3(playerObb.orientations[0], { 1.0f, 0.0f, 0.0f });
-	const Vector3 up = NormalizeOrVector3(playerObb.orientations[1], { 0.0f, 1.0f, 0.0f });
-	const Vector3 backward = { -forward.x, -forward.y, -forward.z };
-	const int particleCount = (std::max)(1, static_cast<int>(std::ceil(
-		static_cast<float>(rush.speedRushMaxParticlesPerFrame) * intensity)));
+	const Matrix4x4& cameraWorld = context.activeCamera->GetWorldMatrix();
+	const Vector3 forward = { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
+	const Vector3 right = { cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] };
+	const Vector3 up = { cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] };
+	const Vector3 backward = ScaleVector3(NormalizeOrVector3(context.player->GetVelocity(), forward), -1.0f);
 	const float frameSeed = static_cast<float>(context.gameplayElapsedFrames);
 	for (int index = 0; index < particleCount; ++index) {
 		const float seed = frameSeed * 1.731f + static_cast<float>(index) * 13.217f;
-		const float side = std::sin(seed * 2.13f) * rush.speedRushSpawnHalfWidth;
-		const float height = std::sin(seed * 5.71f + 0.8f) * rush.speedRushSpawnHalfHeight;
+		const float sideSeed = std::sin(seed * 2.13f);
+		const float heightSeed = std::sin(seed * 5.71f + 0.8f);
+		float side = sideSeed * rush.speedRushSpawnHalfWidth;
+		float height = heightSeed * rush.speedRushSpawnHalfHeight;
 		const float depth = rush.speedRushSpawnDistance + std::sin(seed * 3.47f) * 1.8f;
+		if (boost > 0.0f) {
+			// 現在のFOV・画面比率に合わせた四隅～外周へ寄せ、照準付近を空ける。
+			const Matrix4x4& projection = context.activeCamera->GetProjectionMatrix();
+			const float halfWidth = (std::max)(0.1f, depth) / (std::max)(0.001f, projection.m[0][0]);
+			const float halfHeight = (std::max)(0.1f, depth) / (std::max)(0.001f, projection.m[1][1]);
+			const float radius = (std::max)(0.001f, (std::max)(std::abs(sideSeed), std::abs(heightSeed)));
+			const float edge = 0.68f + 0.20f * std::abs(std::sin(seed * 0.73f));
+			side += (sideSeed / radius * edge * halfWidth - side) * boost;
+			height += (heightSeed / radius * edge * halfHeight - height) * boost;
+		}
 		const Vector3 spawnPosition = AddVector3(context.activeCamera->GetTranslate(), AddVector3(
 			ScaleVector3(forward, depth), AddVector3(ScaleVector3(right, side), ScaleVector3(up, height))));
-		context.particleManager->EmitDirectionalBurst(
-			kSpeedRushParticleGroup, spawnPosition, backward, 1,
-			{ 0.86f, 0.78f, 0.62f, 0.38f + intensity * 0.42f }, 0.12f,
-			rush.speedRushParticleSpeed * (0.75f + intensity * 0.55f), 0.12f,
-			rush.speedRushParticleScale * (0.70f + intensity * 0.45f), rush.speedRushParticleScale * 0.32f,
-			rush.speedRushParticleLifetime * 0.72f, rush.speedRushParticleLifetime * 1.18f, 0.18f);
+		ParticleManager::CustomParticleParams streak{};
+		streak.position = spawnPosition;
+		streak.velocity = ScaleVector3(backward, rush.speedRushParticleSpeed * (0.75f + intensity * 0.55f) * (1.0f + 0.45f * boost));
+		streak.color = { 0.80f - 0.08f * boost, 0.88f + 0.10f * boost, 1.0f,
+			std::clamp((0.20f + intensity * 0.30f) * (1.0f + 0.35f * boost) * RandomRange(0.75f, 1.25f), 0.0f, 1.0f) };
+		streak.initialScale = rush.speedRushParticleScale * (0.8f + 0.2f * std::abs(std::sin(seed)));
+		streak.finalScale = streak.initialScale * 0.65f;
+		streak.aspectScale = { 0.08f * RandomRange(0.8f, 1.2f),
+			4.0f * (1.0f + 0.8f * boost) * RandomRange(0.75f, 1.25f) };
+		streak.alignToVelocity = true;
+		streak.cameraFadeDistance = 3.0f;
+		streak.lifeTime = (std::max)(0.05f, particleLifetime + RandomRange(-0.05f, 0.05f) * boost);
+		context.particleManager->EmitCustom(kSpeedRushParticleGroup, streak);
 	}
 }
 
@@ -354,7 +425,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 	}
 }
 
-void PlayerFlightEffectController::UpdateAfterPlayerMovement(const PlayerFlightEffectContext& context) const {
+void PlayerFlightEffectController::UpdateAfterPlayerMovement(const PlayerFlightEffectContext& context) {
 	EmitLowAltitudeSpeedRush(context);
 	EmitLowAltitudeDownwash(context);
 

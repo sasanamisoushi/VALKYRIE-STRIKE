@@ -12,7 +12,10 @@
 #include <fstream>
 #include "engine/Input/Input.h"
 #include "engine/math/MyMath.h"
+#include "engine/Camera/FlyCamera.h"
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <Windows.h>
 #include <shellapi.h>
@@ -103,6 +106,14 @@ bool IsCurrentExecutableReleaseBuild() {
 	const std::filesystem::path releaseExe = projectRoot / "generated" / "outputs" / "Release" / "ValkyrieStrike.exe";
 	return std::filesystem::path(modulePath).lexically_normal() == releaseExe.lexically_normal();
 }
+
+void FocusDebugCamera(FlyCamera* camera, const Vector3& target, float distance) {
+	if (!camera) return;
+	const Vector3 position = { target.x, target.y + distance * 0.24f, target.z - distance };
+	camera->SetTranslate(position);
+	camera->SetQuaternion(MakeLookQuaternion(SubtractVector3(target, position)));
+	camera->Camera::Update();
+}
 }
 
 SimulationManager::SimulationManager(GamePlayScene* scene) : scene_(scene) {
@@ -144,8 +155,60 @@ SimulationBossEditorContext SimulationManager::MakeBossEditorContext() const {
 		&scene_->gameOverSequence_, &scene_->isEditorPreviewPlaying_,
 		scene_->uiManager_->bossBattlePosition_, &scene_->uiManager_->bossTuning_,
 		&scene_->uiManager_->bossTuningMessage_,
+		&scene_->showDebugColliders, &scene_->showSideShieldCollisionComparison_,
+		&scene_->debugTestEnableShieldCollisionProjectileTest_,
+		&scene_->debugTestShowStage_, &scene_->debugTestShowPlayer_, &scene_->debugTestShowBoss_,
+		&scene_->debugTestShowProjectiles_, &scene_->debugTestShowParticles_, &scene_->debugTestShowHud_,
 		[this]() { scene_->ClearAllEnemyReferences(); },
+		[this]() { StartDebugTestArena(); },
+		[this](int face) {
+			Boss* boss = nullptr;
+			for (const auto& enemy : scene_->enemies_) {
+				if (auto* candidate = dynamic_cast<Boss*>(enemy.get()); candidate && !candidate->IsDead()) { boss = candidate; break; }
+			}
+			if (!boss) return;
+			scene_->SetDebugCameraActive(true);
+			const Vector3 target = face >= 0 ?
+				boss->GetLockOnPartPosition(boss->GetTurretCount() + static_cast<size_t>(face)) : boss->GetBodyLockOnPosition();
+			FocusDebugCamera(scene_->debugFlyCamera_.get(), target, face >= 0 ? 12.0f : 22.0f);
+		},
+		[this](int category) { scene_->uiManager_->SetCurrentSimulationTarget(category); },
 	};
+}
+
+void SimulationManager::StartDebugTestArena() const {
+	if (!scene_ || !scene_->uiManager_) return;
+	scene_->ClearAllEnemyReferences();
+	scene_->enemies_.clear();
+	// 通常ステージの保存データには触れず、実行中の敵だけを検証用ボスに置き換える。
+	scene_->uiManager_->bossBattlePosition_[0] = 0.0f;
+	scene_->uiManager_->bossBattlePosition_[1] = 4.0f;
+	scene_->uiManager_->bossBattlePosition_[2] = 30.0f;
+	BossSpawnController spawner;
+	spawner.Spawn({ 0.0f, 4.0f, 30.0f }, &scene_->uiManager_->bossTuning_, scene_->obstacles_, scene_->enemies_);
+	scene_->bossEncounterState_.MarkBossSpawned();
+	scene_->gameOverSequence_.Reset();
+	// テストアリーナは停止状態から開始する。必要なものだけ表示し、再生は利用者が明示的に開始する。
+	scene_->isEditorPreviewPlaying_ = false;
+	scene_->debugTestShowStage_ = true;
+	scene_->debugTestShowPlayer_ = true;
+	scene_->debugTestShowBoss_ = true;
+	scene_->debugTestShowProjectiles_ = true;
+	scene_->debugTestShowParticles_ = true;
+	scene_->debugTestShowHud_ = true;
+	scene_->showDebugColliders = true;
+	scene_->showSideShieldCollisionComparison_ = true;
+	scene_->debugTestEnableShieldCollisionProjectileTest_ = true;
+	scene_->SetDebugCameraActive(true);
+	FocusDebugCamera(scene_->debugFlyCamera_.get(), { 0.0f, 5.0f, 30.0f }, 22.0f);
+	for (const auto& enemy : scene_->enemies_) {
+		if (auto* boss = dynamic_cast<Boss*>(enemy.get())) {
+			boss->SetSideShieldManualPreview(true);
+			boss->SetSideShieldPreviewDeployProgress(1.0f);
+			break;
+		}
+	}
+	scene_->uiManager_->bossTuningMessage_ = "テストアリーナを停止状態で開始しました。ボスは攻撃せず、プレイヤー弾だけで旧・新シールド判定を比較できます。";
 }
 
 bool SimulationManager::SaveCurrentSimulationLayoutToSceneJson(const std::string &filePath) {
@@ -408,6 +471,12 @@ void SimulationManager::DrawSimulationScreenUI() {
 
 		if (ImGui::CollapsingHeader("側面シールド", ImGuiTreeNodeFlags_DefaultOpen)) {
 			Boss::Tuning& tuning = scene_->uiManager_->bossTuning_;
+			const char* shieldVisualStyles[] = { "六角形（既存）", "発光膜（ピンポイントバリア風）" };
+			bossTuningChanged |= ImGui::Combo("シールド外観", &tuning.sideShieldVisualStyle,
+				shieldVisualStyles, IM_ARRAYSIZE(shieldVisualStyles));
+			const char* shieldCollisionModes[] = { "現行: 広い簡易領域", "推奨: 円弧シェル詳細判定" };
+			bossTuningChanged |= ImGui::Combo("シールド当たり判定", &tuning.sideShieldCollisionMode,
+				shieldCollisionModes, IM_ARRAYSIZE(shieldCollisionModes));
 			bossTuningChanged |= ImGui::SliderFloat("シールド不透明度", &tuning.sideShieldOpacity, 0.05f, 1.0f, "%.2f");
 			ImGui::TextDisabled("変更は出現中のボスへ即時反映され、保存ボタンで次回以降も維持されます。");
 		}

@@ -32,6 +32,10 @@ public://構造体定義
 		bool useColorTransition = false;
 		float lifeTime;
 		float currentTime;
+		// CPU描画専用。既存粒子は従来の正方形・自由回転のまま。
+		Vector2 aspectScale = { 1.0f, 1.0f };
+		bool alignToVelocity = false;
+		float cameraFadeDistance = 0.0f;
 	};
 
 	// パーティクル1粒のデータ構造 (GPU用)
@@ -177,6 +181,9 @@ public://メンバ関数
 		float upwardAcceleration = 0.0f;
 		float angularVelocity = 0.0f;
 		float initialRotation = 0.0f;
+		Vector2 aspectScale = { 1.0f, 1.0f };
+		bool alignToVelocity = false;
+		float cameraFadeDistance = 0.0f;
 	};
 
 	// 任意の物理パラメータでパーティクルを1粒生成する。

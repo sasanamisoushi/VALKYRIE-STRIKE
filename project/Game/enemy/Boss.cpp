@@ -520,6 +520,14 @@ void Boss::SetTuning(const Tuning& tuning) {
     tuning_.rearThrusterLength = std::clamp(tuning_.rearThrusterLength, 0.05f, 8.0f);
     tuning_.rearThrusterBrightness = std::clamp(tuning_.rearThrusterBrightness, 0.0f, 3.0f);
     tuning_.rearThrusterFlareRadius = std::clamp(tuning_.rearThrusterFlareRadius, 0.02f, 2.0f);
+    tuning_.sideShieldVisualStyle = std::clamp(tuning_.sideShieldVisualStyle, 0, 1);
+    tuning_.sideShieldEnergyEffects &= kSideShieldEnergyEffectAll;
+	tuning_.sideShieldEnergyScanStyle = std::clamp(tuning_.sideShieldEnergyScanStyle,
+		static_cast<int>(SideShieldEnergyScanStyle::Vertical),
+		static_cast<int>(SideShieldEnergyScanStyle::Radial));
+    tuning_.sideShieldCollisionMode = std::clamp(tuning_.sideShieldCollisionMode,
+        static_cast<int>(SideShieldCollisionMode::BroadVolume),
+        static_cast<int>(SideShieldCollisionMode::ArcShell));
     tuning_.sideShieldOpacity = std::clamp(tuning_.sideShieldOpacity, 0.05f, 1.0f);
     UpdateRearThrusters();
 }
@@ -645,6 +653,11 @@ void Boss::Draw() {
         }
         return;
     }
+	// テストアリーナでは、シールド自体の形・発光・模様を船体に隠されず確認する。
+	// シールドは DrawTransparent() で別途描かれるため、ここだけを省略すればよい。
+	if (sideShieldOnlyPreview_) {
+		return;
+	}
     Enemy::Draw();
     for (size_t index = 0; index < mainTurrets_.size(); ++index) {
         if (IsTurretAlive(kMainTurretFirst + index) && mainTurrets_[index]) mainTurrets_[index]->Draw();

@@ -180,8 +180,11 @@ void MultiLockController::Update(const LockOnSceneContext& context, Camera* acti
 	});
 
 	PlayerModeParams p = context.player->GetModeParams(context.player->GetCurrentMode());
+	const float acquireRate = (std::max)(0.1f, p.multiLockAcquireRateMultiplier);
+	const int acquireInterval = (std::max)(1, static_cast<int>(std::round(
+		static_cast<float>(kMultiLockTargetAcquireIntervalFrames) / acquireRate)));
 	if (context.multiLockChargeState->ShouldAcquireNextTarget(
-			static_cast<size_t>(p.maxMultiLock), kMultiLockTargetAcquireIntervalFrames)) {
+			static_cast<size_t>(p.maxMultiLock), acquireInterval)) {
 		MultiLockTarget nextTarget{};
 		if (FindNextTarget(context, activeCamera, nextTarget)) {
 			context.multiLockChargeState->AddTarget(nextTarget, true);
