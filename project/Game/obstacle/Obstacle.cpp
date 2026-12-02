@@ -2,6 +2,7 @@
 #include "3D/Object3dCommon.h"
 #include "3D/ModelManager.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <numeric>
 #include <vector>
@@ -9,6 +10,7 @@
 void Obstacle::Initialize(const std::string& modelName, const Vector3& position, const Vector3& rotation, const Vector3& scale) {
     object_ = std::make_unique<Object3d>();
     object_->Initialize(Object3dCommon::GetInstance());
+    modelName_ = modelName;
 
     if (modelName.find("StageBounds") != std::string::npos) {
         isStageBounds_ = true;
@@ -53,10 +55,10 @@ void Obstacle::Initialize(const std::string& modelName, const Vector3& position,
     }
 
     // 地形は鏡面反射・環境マップを持たないマットなマテリアルとして描画する。
-    const bool isTerrainModel =
+    isTerrainModel_ =
         modelName.find("Terrain") != std::string::npos ||
         modelName.find("terrain") != std::string::npos;
-    if (isTerrainModel) {
+    if (isTerrainModel_) {
         object_->SetEnvironmentMapEnabled(false);
         if (Model* terrainModel = object_->GetModel()) {
             terrainModel->SetShininess(0.0f);
@@ -90,6 +92,78 @@ void Obstacle::Draw() {
         return;
     }
     object_->Draw();
+}
+
+Obstacle::TerrainTilingStats Obstacle::terrainTilingStats_{};
+
+Obstacle::TerrainTilingStats Obstacle::GetTerrainTilingStats() {
+    return terrainTilingStats_;
+}
+
+void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frustumPlanes[6]) {
+    if (!isTerrainModel_ || !object_ || !object_->GetModel()) {
+        Draw();
+        return;
+    }
+
+    const auto start = std::chrono::steady_clock::now();
+    terrainTilingStats_ = {};
+    const Vector3 halfExtent = GetWorldHalfExtents();
+    const Model* terrainModel = object_->GetModel();
+    const ModelData& terrainData = terrainModel->GetModelData();
+    const uint64_t terrainTriangles = !terrainData.indices.empty()
+        ? terrainData.indices.size() / 3 : terrainData.vertices.size() / 3;
+    terrainTilingStats_.legacyNineTileTriangles = terrainTriangles * 9;
+
+    // 高密度の地形を複製すると段差もGPU負荷も9倍になるため、外周は2三角形の
+    // 遠景平面へ置き換える。元地形と少し重ね、下側へ配置して細い隙間を隠す。
+    constexpr char kFarTerrainModelName[] = "TerrainFarField";
+    constexpr float kApronBelowTerrain = 0.15f;
+    if (!farTerrainApron_) {
+        ModelManager::GetInstance()->CreatePlaneModel(kFarTerrainModelName);
+        if (Model* farModel = ModelManager::GetInstance()->FindModel(kFarTerrainModelName)) {
+            farModel->SetTextureFilePath("resources/ohirayama_terrain/textures/material_0_baseColor.png");
+            farModel->SetEnableLighting(false);
+            farModel->SetShininess(0.0f);
+            farModel->SetColor({ 0.55f, 0.60f, 0.48f, 1.0f });
+            MyMath math;
+            farModel->SetUvTransform(math.MakeAffineMatrix(
+                Vector3{ 32.0f, 32.0f, 1.0f }, Vector3{ 0.0f, 0.0f, 0.0f }, Vector3{ 0.0f, 0.0f, 0.0f }));
+        }
+        farTerrainApron_ = std::make_unique<Object3d>();
+        farTerrainApron_->Initialize(Object3dCommon::GetInstance());
+        farTerrainApron_->SetModel(kFarTerrainModelName);
+        farTerrainApron_->SetEnvironmentMapEnabled(false);
+    }
+
+    // 巨大な平面はプレイヤーの周囲でだけグリッド移動するため、遠景の模様が細かく
+    // 揺れず、地面端へ達しても継ぎ目のない下地が常に残る。
+    const float apronHalfWidth = halfExtent.x * 8.0f;
+    const float apronHalfDepth = halfExtent.z * 8.0f;
+    const float apronSpanX = apronHalfWidth * 2.0f;
+    const float apronSpanZ = apronHalfDepth * 2.0f;
+    const float snappedX = position_.x + std::floor((focusPosition.x - position_.x) / apronSpanX) * apronSpanX;
+    const float snappedZ = position_.z + std::floor((focusPosition.z - position_.z) / apronSpanZ) * apronSpanZ;
+    const Vector3 terrainCenter = GetOBB().center;
+    farTerrainApron_->SetTranslate({ snappedX, terrainCenter.y - halfExtent.y - kApronBelowTerrain, snappedZ });
+    farTerrainApron_->SetRotate({ -1.5707963f, 0.0f, 0.0f });
+    farTerrainApron_->SetScale({ apronHalfWidth, apronHalfDepth, 1.0f });
+    farTerrainApron_->Update();
+    farTerrainApron_->Draw();
+    terrainTilingStats_.drawCalls = 1;
+    terrainTilingStats_.drawnTriangles = 2;
+
+    const Sphere terrainSphere{ terrainCenter, MyMath::Length(halfExtent) };
+    if (MyMath::IsInFrustum(terrainSphere, frustumPlanes)) {
+        object_->Draw();
+        ++terrainTilingStats_.drawCalls;
+        ++terrainTilingStats_.highDetailDrawCalls;
+        terrainTilingStats_.drawnTriangles += terrainTriangles;
+    }
+
+    const auto end = std::chrono::steady_clock::now();
+    terrainTilingStats_.updateMilliseconds =
+        std::chrono::duration<float, std::milli>(end - start).count();
 }
 
 OBB Obstacle::GetOBB() const {
