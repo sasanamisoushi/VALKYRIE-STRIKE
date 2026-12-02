@@ -17,6 +17,7 @@ struct PlayerBalancePanelContext {
 	std::function<bool()> saveSettings;
 	std::function<bool()> loadSettings;
 	std::function<void()> drawAmmoSettings;
+	std::function<void()> startSpecialAttackTest;
 };
 
 // ImGui「ゲームバランス」「スラスター位置」のプレイヤー調整パネルを描画する。

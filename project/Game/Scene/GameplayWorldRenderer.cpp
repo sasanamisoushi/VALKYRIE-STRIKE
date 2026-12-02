@@ -11,6 +11,7 @@
 #include "Game/bullet/MissileManager.h"
 #include "Game/enemy/Enemy.h"
 #include "Game/enemy/EnemyBulletManager.h"
+#include "Game/enemy/JammerEnemy.h"
 #include "Game/obstacle/Obstacle.h"
 #include "SongFlightTrailRenderer.h"
 #include "TutorialGoalMarker.h"
@@ -105,7 +106,9 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
 			// 本体が画面外でも、展開した磁場の一部が画面内なら描画する。
-			enemySphere.radius = (std::max)(enemy->GetCollisionRadius(), enemy->GetJammingRadius());
+			float effectRadius = enemy->GetJammingRadius();
+			if (const auto* jammer = dynamic_cast<const JammerEnemy*>(enemy.get())) effectRadius = jammer->GetJammingVisualRadius();
+			enemySphere.radius = (std::max)(enemy->GetCollisionRadius(), effectRadius);
 			if (MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
 				enemy->DrawTransparent();
 			}

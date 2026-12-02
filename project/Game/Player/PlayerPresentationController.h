@@ -56,6 +56,7 @@ public:
 
 	void DrawTransformParts(Camera* camera) const;
 	void DrawGuardBarrier(Camera* camera, float guardScale) const;
+	void DrawSpecialAttackGlow(Camera* camera, const Vector3& center, float radius, float intensity, float time) const;
 
 	void SetPresentationAlpha(float alpha);
 	float GetPresentationAlpha() const { return presentationAlpha_; }
@@ -70,6 +71,8 @@ private:
 	std::unique_ptr<Object3d> guardBarrier_;
 	std::unique_ptr<Object3d> guardBarrierRing_;
 	float guardBarrierPulse_ = 0.0f;
+	std::unique_ptr<Model> specialAttackGlowModel_;
+	std::unique_ptr<Object3d> specialAttackGlow_;
 	float presentationAlpha_ = 1.0f;
 	bool presentationThrustersVisible_ = true;
 };

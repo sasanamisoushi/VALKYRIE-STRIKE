@@ -83,6 +83,14 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 
 	Vector3 cameraDirection;
 	Vector3 lookTarget = GetOBB().center;
+	if (isSpecialAttackActive_ && specialAttackCameraPending_) {
+		specialAttackCameraStartOffset_ = {
+			camera->GetTranslate().x - lookTarget.x,
+			camera->GetTranslate().y - lookTarget.y,
+			camera->GetTranslate().z - lookTarget.z};
+		specialAttackCameraStartFov_ = camera->GetFovY();
+		specialAttackCameraPending_ = false;
+	}
 
 	if (isSpecialAttackActive_) {
 		cameraDirection = GetAttackDirection();
@@ -189,16 +197,30 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 
 	if (currentMode_ == PlayerMode::Fighter) {
 		backDistance = 12.0f + (speed * 1.5f);
-	} else if (transformCameraFramesRemaining_ > 0) {
-		// 接近演出は変形中だけ。通常のガウォーク視点は従来の距離へ戻す。
-		const float progress = 1.0f - static_cast<float>(transformCameraFramesRemaining_) /
-			static_cast<float>(transformCameraTotalFrames_);
-		backDistance -= 1.5f * std::sin(progress * 3.14159265f);
 	}
 	const float burstFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.gfBoostDuration * 60.0f));
 	const float burstWeight = transformBoostFramesRemaining_ > 0
 		? std::clamp(static_cast<float>(transformBoostFramesRemaining_) / burstFrames, 0.0f, 1.0f) : 0.0f;
-	backDistance += transformPhysicsParams_.gfCameraExtraBack * burstWeight;
+	// 飛び出し直後の離れ具合を保ちつつ、後半は早めに通常距離へ戻す。
+	const float burstCameraWeight = std::pow(burstWeight, 1.6f);
+	backDistance += transformPhysicsParams_.gfCameraExtraBack * burstCameraWeight;
+
+	// ファイター→ガウォークの急制動時、一瞬だけ機体へグッとのめり込むカメラ演出。
+	float brakeSurge = 0.0f;
+	if (currentMode_ == PlayerMode::Gerwalk && transformBrakeCameraFramesRemaining_ > 0) {
+		const float brakeProgress = 1.0f - static_cast<float>(transformBrakeCameraFramesRemaining_) /
+			static_cast<float>((std::max)(1, transformBrakeCameraTotalFrames_));
+		brakeSurge = std::sin(std::pow(std::clamp(brakeProgress, 0.0f, 1.0f), 0.55f) * 3.14159265f);
+	}
+
+	// 必殺技の一斉発射中は通常より少しワイドに引き、弾幕と機体全体を見せる。
+	float specialFireWideWeight = 0.0f;
+	if (isSpecialAttackActive_ && !IsSpecialAttackCutIn()) {
+		const float fireFadeOut = std::clamp(
+			static_cast<float>(specialAttackFiringDuration_ - specialAttackFiringFrame_) / 24.0f, 0.0f, 1.0f);
+		specialFireWideWeight = fireFadeOut;
+		backDistance += 2.6f * specialFireWideWeight;
+	}
 
 	// 狭すぎる画角は高速移動時に周辺視野が失われ、酔いにつながりやすい。
 	float targetFov = 0.60f;
@@ -207,7 +229,9 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		targetFov = std::clamp(targetFov, 0.60f, 0.78f);
 	}
 	float currentFov = camera->GetFovY();
-	targetFov += transformPhysicsParams_.gfCameraFovDegrees * (3.14159265f / 180.0f) * burstWeight;
+	targetFov += transformPhysicsParams_.gfCameraFovDegrees * (3.14159265f / 180.0f) * burstCameraWeight;
+	targetFov -= 0.06f * brakeSurge;
+	targetFov += 0.06f * specialFireWideWeight;
 	camera->SetFovY(currentFov + (targetFov - currentFov) * 0.1f);
 
 	Vector3 cameraBackOffset = Scale(cameraDirection, -backDistance);
@@ -223,6 +247,39 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	if (transformCameraFramesRemaining_ > 0) {
 		desiredCameraPosition = Lerp(Add(position_, transformCameraStartOffset_), desiredCameraPosition, cameraBlend);
 	}
+	if (brakeSurge > 0.0f) {
+		desiredCameraPosition = Add(desiredCameraPosition, Scale(cameraDirection, 3.8f * brakeSurge));
+	}
+
+	// 必殺技の開始だけ、前方斜めから機体を中心に見せる。
+	// 発射方向はGetAttackDirectionのまま保ち、カメラの回り込みで照準を変えない。
+	const auto ease = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); };
+	const auto easeOutCubic = [](float t) { t = std::clamp(t, 0.0f, 1.0f); const float inv = 1.0f - t; return 1.0f - inv * inv * inv; };
+	constexpr int kSpecialCameraPullBackFrames = 18;
+	const bool specialCameraActive = isSpecialAttackActive_ && (IsSpecialAttackCutIn() || specialAttackFiringFrame_ < kSpecialCameraPullBackFrames);
+	float specialCameraEntry = 1.0f;
+	if (specialCameraActive) {
+		const Vector3 aim = NormalizeOrZero({cameraDirection.x, 0.0f, cameraDirection.z});
+		const Vector3 right = {aim.z, 0.0f, -aim.x};
+		const float pushIn = ease(specialAttackCutInProgress_);
+		// 機体サイズに合わせて距離を確保しつつ、発動直前にグッと機体へズームインする。
+		const float framingScale = (std::max)(1.0f, Length(GetOBB().size) / 3.0f);
+		const Vector3 closeOffset = Add(Scale(aim, (4.1f - pushIn * 1.1f) * framingScale),
+			Add(Scale(right, (5.9f - pushIn * 1.7f) * framingScale), {0.0f, (1.9f - pushIn * 0.35f) * framingScale, 0.0f}));
+		const Vector3 cutInPosition = Add(playerOBBCenter, closeOffset);
+		const float cutInFov = 0.52f - 0.06f * pushIn;
+		if (IsSpecialAttackCutIn()) {
+			specialCameraEntry = ease(specialAttackCutInProgress_ / 0.25f);
+			desiredCameraPosition = Lerp(Add(playerOBBCenter, specialAttackCameraStartOffset_), cutInPosition, specialCameraEntry);
+			camera->SetFovY(specialAttackCameraStartFov_ + (cutInFov - specialAttackCameraStartFov_) * specialCameraEntry);
+		} else {
+			// 一斉発射の瞬間にスッとワイドへ引き、決めカットから弾幕全景へ切り替える。
+			const float returnBlend = easeOutCubic(static_cast<float>(specialAttackFiringFrame_) / static_cast<float>(kSpecialCameraPullBackFrames));
+			desiredCameraPosition = Lerp(cutInPosition, desiredCameraPosition, returnBlend);
+			camera->SetFovY(0.46f + (targetFov - 0.46f) * returnBlend);
+		}
+		lookTarget = playerOBBCenter;
+	}
 
 	// 通常時は少し遅れて追従させ、急な進行方向の変更による画面の跳ねを抑える。
 	// ロックオン中は敵を見失わないよう、通常より速く目標位置へ寄せる。
@@ -230,7 +287,11 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	constexpr float kLockOnCameraFollowBlend = 0.24f;
 	const float normalFollowBlend = isNormalLockOnCamera ? kLockOnCameraFollowBlend : kNormalCameraFollowBlend;
 	const float burstFollowBlend = 1.0f - std::exp(-transformPhysicsParams_.gfCameraFollowSpeed / 60.0f);
-	const float followBlend = normalFollowBlend + (burstFollowBlend - normalFollowBlend) * burstWeight;
+	const float baseFollowBlend = brakeSurge > 0.0f
+		? normalFollowBlend + ((std::max)(normalFollowBlend, 0.28f) - normalFollowBlend) * brakeSurge
+		: normalFollowBlend;
+	const float followBlend = specialCameraActive ? 1.0f
+		: baseFollowBlend + (burstFollowBlend - baseFollowBlend) * burstCameraWeight;
 	const bool wasInitialized = isCameraFollowInitialized_;
 	if (!isCameraFollowInitialized_) {
 		cameraFollowPosition_ = desiredCameraPosition;

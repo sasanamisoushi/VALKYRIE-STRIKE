@@ -395,6 +395,7 @@ void Player::Move(bool rotationLocked) {
 		--transformBoostFramesRemaining_;
 	}
 	if (transformCameraFramesRemaining_ > 0) --transformCameraFramesRemaining_;
+	if (transformBrakeCameraFramesRemaining_ > 0) --transformBrakeCameraFramesRemaining_;
 	if (transformCooldownFramesRemaining_ > 0) --transformCooldownFramesRemaining_;
 }
 

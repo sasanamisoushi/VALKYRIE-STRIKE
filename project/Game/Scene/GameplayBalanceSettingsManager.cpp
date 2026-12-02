@@ -1,4 +1,5 @@
 #include "GameplayBalanceSettingsManager.h"
+#include "Game/enemy/JammerEnemy.h"
 
 #include "externals/json.hpp"
 
@@ -47,9 +48,14 @@ void GameplayBalanceSettingsManager::Apply(
 	settings_.specialAttackCost = std::clamp(settings_.specialAttackCost, 0.0f, 100.0f);
 	settings_.spGaugeRecoveryPerSecond = std::clamp(settings_.spGaugeRecoveryPerSecond, 0.0f, 60.0f);
 	settings_.specialAttackDurationFrames = std::clamp(settings_.specialAttackDurationFrames, 1, 3600);
+	settings_.specialAttackCutInFrames = std::clamp(settings_.specialAttackCutInFrames, 1, 180);
 	settings_.specialAttackFireIntervalFrames = std::clamp(settings_.specialAttackFireIntervalFrames, 1, 300);
 	settings_.songDurationFrames = std::clamp(settings_.songDurationFrames, 60, 7200);
 	settings_.bossMaxActiveMinions = std::clamp(settings_.bossMaxActiveMinions, 0, 24);
+	settings_.jammerFieldRadius = std::clamp(settings_.jammerFieldRadius, 5.0f, 300.0f);
+	JammerEnemy::SetFieldRadius(settings_.jammerFieldRadius);
+	settings_.jammerChargeRadius = std::clamp(settings_.jammerChargeRadius, 0.1f, settings_.jammerFieldRadius);
+	JammerEnemy::SetChargeRadius(settings_.jammerChargeRadius);
 	settings_.speedRushMaxAltitude = std::clamp(settings_.speedRushMaxAltitude, 1.0f, 200.0f);
 	settings_.speedRushMinSpeedRatio = std::clamp(settings_.speedRushMinSpeedRatio, 0.05f, 2.0f);
 	settings_.speedRushMaxParticlesPerFrame = std::clamp(settings_.speedRushMaxParticlesPerFrame, 1, 16);
@@ -107,9 +113,12 @@ bool GameplayBalanceSettingsManager::Load(
 		readFloat("special_attack_cost", loaded.specialAttackCost);
 		readFloat("sp_recovery_per_second", loaded.spGaugeRecoveryPerSecond);
 		readInt("special_attack_duration_frames", loaded.specialAttackDurationFrames);
+		readInt("special_attack_cutin_frames", loaded.specialAttackCutInFrames);
 		readInt("special_attack_fire_interval_frames", loaded.specialAttackFireIntervalFrames);
 		readInt("song_duration_frames", loaded.songDurationFrames);
 		readInt("boss_max_active_minions", loaded.bossMaxActiveMinions);
+		readFloat("jammer_field_radius", loaded.jammerFieldRadius);
+		readFloat("jammer_charge_radius", loaded.jammerChargeRadius);
 		if (source.contains("speed_rush_enabled") && source["speed_rush_enabled"].is_boolean()) {
 			loaded.speedRushEnabled = source["speed_rush_enabled"].get<bool>();
 		}
@@ -243,9 +252,12 @@ bool GameplayBalanceSettingsManager::Save(
 			{ "special_attack_cost", settings_.specialAttackCost },
 			{ "sp_recovery_per_second", settings_.spGaugeRecoveryPerSecond },
 			{ "special_attack_duration_frames", settings_.specialAttackDurationFrames },
+			{ "special_attack_cutin_frames", settings_.specialAttackCutInFrames },
 			{ "special_attack_fire_interval_frames", settings_.specialAttackFireIntervalFrames },
 			{ "song_duration_frames", settings_.songDurationFrames },
 			{ "boss_max_active_minions", settings_.bossMaxActiveMinions },
+			{ "jammer_field_radius", settings_.jammerFieldRadius },
+			{ "jammer_charge_radius", settings_.jammerChargeRadius },
 			{ "speed_rush_enabled", settings_.speedRushEnabled },
 			{ "speed_rush_max_altitude", settings_.speedRushMaxAltitude },
 			{ "speed_rush_min_speed_ratio", settings_.speedRushMinSpeedRatio },

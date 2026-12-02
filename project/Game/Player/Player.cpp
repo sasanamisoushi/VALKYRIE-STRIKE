@@ -158,6 +158,9 @@ void Player::Initialize(const std::string &modelName) {
 	isDead_ = false;
 	jammingStatus_.Reset();
 	isSpecialAttackActive_ = false;
+	specialAttackCutInProgress_ = 0.0f;
+	specialAttackFiringFrame_ = -1;
+	specialAttackCameraPending_ = false;
 	dodgeTimer_ = 0;
 	dodgeCooldownTimer_ = 0;
 	dodgeDirection_ = 0.0f;
@@ -166,6 +169,8 @@ void Player::Initialize(const std::string &modelName) {
 	transformBoostFramesRemaining_ = 0;
 	transformChargeFramesRemaining_ = 0;
 	transformCameraFramesRemaining_ = 0;
+	transformBrakeCameraFramesRemaining_ = 0;
+	transformBrakeCameraTotalFrames_ = 1;
 	cameraFollowRotation_ = quaternion_;
 	homingCutFramesRemaining_ = 0;
 	transformCooldownFramesRemaining_ = 0;
@@ -269,14 +274,14 @@ void Player::Initialize(const std::string &modelName) {
 	UpdateModel(false, false);
 }
 
-void Player::ChangeMode(PlayerMode newMode) {
+void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
 	// バトロイド形態は調整中のため、外部からの切替も含めて一時的に無効化する。
 	if (newMode == PlayerMode::Battroid) {
 		return;
 	}
 
 	const PlayerMode previousMode = currentMode_;
-	if (newMode == previousMode || transformCooldownFramesRemaining_ > 0) {
+	if (newMode == previousMode || (transformCooldownFramesRemaining_ > 0 && !ignoreCooldown)) {
 		return;
 	}
 	// 切替前の実際の視線・相対位置を保持する。形態変更でピッチを失わない。
@@ -288,6 +293,7 @@ void Player::ChangeMode(PlayerMode newMode) {
 	transformCameraStartRotation_ = cameraFollowRotation_;
 	transformCameraTotalFrames_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.cameraBlendDuration * 60.0f)));
 	transformCameraFramesRemaining_ = isCameraFollowInitialized_ ? transformCameraTotalFrames_ : 0;
+	transformBrakeCameraFramesRemaining_ = 0;
 	transformChargeFramesRemaining_ = 0;
 	transformBoostFramesRemaining_ = 0;
 	transformBrakeFramesRemaining_ = 0;
@@ -311,6 +317,8 @@ void Player::ChangeMode(PlayerMode newMode) {
     if (previousMode == PlayerMode::Fighter && newMode == PlayerMode::Gerwalk) {
         transformBrakeFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.fgBrakeDuration * kFramesPerSecond)));
         transformTurnBoostFramesRemaining_ = transformBrakeFramesRemaining_;
+        transformBrakeCameraTotalFrames_ = (std::max)(18, static_cast<int>(std::ceil((transformPhysicsParams_.fgBrakeDuration + 0.15f) * kFramesPerSecond)));
+        transformBrakeCameraFramesRemaining_ = isCameraFollowInitialized_ ? transformBrakeCameraTotalFrames_ : 0;
     } else if (previousMode == PlayerMode::Gerwalk && newMode == PlayerMode::Fighter) {
         transformChargeFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.gfChargeDuration * kFramesPerSecond)));
         transformLaunchDirection_ = launchDirection;
@@ -407,7 +415,7 @@ void Player::Update(const std::list<std::unique_ptr<Obstacle>> &obstacles, const
 					(targetPitch - specialAttackCameraPitch_) * kSpecialAttackTargetTurnBlend;
 				quaternion_ = MakeNoRollLookQuaternion(GetAttackDirection());
 			}
-		} else {
+		} else if (!IsSpecialAttackCutIn()) {
 			// 機体は固定したまま、ロックオン対象が無い場合のみ手動調整
 			Input *input = Input::GetInstance();
 			constexpr float kSpecialCameraKeySpeed = 0.025f;
@@ -498,6 +506,25 @@ void Player::Draw(Camera* camera, bool drawEffects) {
 }
 
 void Player::DrawEffects(Camera* camera) {
+	if (isSpecialAttackActive_ && !isDead_) {
+		const bool cutIn = IsSpecialAttackCutIn();
+		const float time = cutIn ? specialAttackCutInProgress_ * 0.75f
+			: 0.75f + static_cast<float>(specialAttackFiringFrame_) / 60.0f;
+		const float fade = cutIn ? 1.0f : std::clamp(
+			static_cast<float>(specialAttackFiringDuration_ - specialAttackFiringFrame_) / 24.0f, 0.0f, 1.0f);
+		// 発動の瞬間だけ強くフラッシュさせ、一斉発射中は機体と弾幕が埋もれないよう光量とサイズを抑える。
+		const float flash = cutIn ? 0.0f : std::exp(-static_cast<float>(specialAttackFiringFrame_) / 6.5f);
+		const float intensity = cutIn
+			? 0.10f + specialAttackCutInProgress_ * specialAttackCutInProgress_ * 0.32f
+			: (0.26f + 1.20f * flash) * fade;
+		const float sizeScale = cutIn
+			? 0.62f + specialAttackCutInProgress_ * 0.24f
+			: 0.66f + 0.68f * flash;
+		const OBB bounds = GetOBB();
+		const float baseRadius = (std::max)(1.8f, Length(bounds.size) * 0.85f);
+		presentationController_.DrawSpecialAttackGlow(camera, bounds.center,
+			baseRadius * sizeScale, intensity, time);
+	}
 	presentationController_.DrawGuardBarrier(camera, guardScale_);
 	if (boosterEffect_ && presentationController_.ArePresentationThrustersVisible()) {
 		// 不透明パスで実際に描いた機体の位置・姿勢を、そのまま炎の親変換に使う。
