@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <string>
 
@@ -513,6 +514,17 @@ void CombatHudOverlayRenderer::Draw(const CombatHudOverlayContext& context) cons
 	DrawIncomingAttackAlert(hudText, view, context);
 	DrawWeaponAmmoCards(hudText, view, context);
 	DrawReloadWarning(hudText, view, context);
+	if (context.player && context.player->IsJammed()) {
+		char label[64]{};
+		std::snprintf(label, sizeof(label), "JAMMED  %.1fs", context.player->GetJammingRemainingFrames() / 60.0f);
+		const float left = context.screenWidth * 0.5f - 110.0f;
+		hudText->AddRectFilled(view.ToGameView(left, 100.0f), view.ToGameView(left + 220.0f, 143.0f), IM_COL32(5, 22, 32, 200));
+		hudText->AddText(ImGui::GetFont(), 20.0f * view.MinScale(), view.ToGameView(left + 14.0f, 105.0f),
+			IM_COL32(90, 235, 255, 255), label);
+		const float remaining = static_cast<float>(context.player->GetJammingRemainingFrames()) / JammingStatus::kDurationFrames;
+		hudText->AddRectFilled(view.ToGameView(left + 12.0f, 134.0f),
+			view.ToGameView(left + 12.0f + 196.0f * remaining, 138.0f), IM_COL32(65, 205, 245, 240));
+	}
 	DrawStatusPanelOverlay(hudText, view, context);
 	DrawSongOverdriveOverlay(hudText, view, context);
 	DrawControlGuide(hudText, view, context);

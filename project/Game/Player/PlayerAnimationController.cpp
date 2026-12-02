@@ -133,6 +133,8 @@ namespace {
 }
 
 void Player::UpdateModel(bool allowInput, bool advanceState) {
+	// 入力をUIへ渡している間も、ゲーム時間が進んでいれば妨害は解除へ進む。
+	if (advanceState) jammingStatus_.Advance();
 	auto input = Input::GetInstance();
 	bool modeChanged = false;
 	// 編集停止中も、移動・戦闘処理を進めずに形態だけは確認できるようにする。
@@ -254,6 +256,14 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 	}
 
 	Quaternion visualQuaternion = quaternion_;
+	if (currentMode_ == PlayerMode::Gerwalk && transformBrakeFramesRemaining_ > 0) {
+		const float brakeFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.fgBrakeDuration * 60.0f));
+		const float t = std::clamp(1.0f - static_cast<float>(transformBrakeFramesRemaining_) / brakeFrames, 0.0f, 1.0f);
+		const float pitchUp = -0.14f * std::sin(t * 3.14159265f);
+		visualQuaternion = MyMath::Normalize(MyMath::Multiply(quaternion_,
+			MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitchUp)));
+	}
+	const Quaternion transformVisualQuaternion = visualQuaternion;
 	if (dodgeTimer_ > 0) {
 		const float progress = 1.0f - static_cast<float>(dodgeTimer_) / static_cast<float>(Player::kDodgeDurationFrames);
 		const float rollAngle = progress * 6.2831853f * dodgeDirection_;
@@ -262,7 +272,7 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 	}
 	if (IsTransformPlayerModel() && (advanceState || modeChanged)) {
 		presentationController_.UpdateTransformMech(
-			object_.get(), static_cast<int>(currentMode_), position_, quaternion_, modelScale_,
+			object_.get(), static_cast<int>(currentMode_), position_, transformVisualQuaternion, modelScale_,
 			dodgeTimer_, Player::kDodgeDurationFrames, dodgeDirection_, guardPoseWeight_);
 	} else if (object_) {
 		object_->SetScale(currentDrawScale_);

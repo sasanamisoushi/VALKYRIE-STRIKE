@@ -21,7 +21,21 @@ struct SimulationBossEditorContext {
 	float* bossBattlePosition = nullptr; // float[3]
 	Boss::Tuning* bossTuning = nullptr;
 	std::string* statusMessage = nullptr;
+	bool* showDebugColliders = nullptr;
+	bool* showSideShieldCollisionComparison = nullptr;
+	// 停止中のテストアリーナで、プレイヤー弾だけを更新して判定を検証する。
+	bool* enableShieldCollisionProjectileTest = nullptr;
+	bool* showTestStage = nullptr;
+	bool* showTestPlayer = nullptr;
+	bool* showTestBoss = nullptr;
+	bool* showTestProjectiles = nullptr;
+	bool* showTestParticles = nullptr;
+	bool* showTestHud = nullptr;
 	std::function<void()> clearAllEnemyReferences;
+	// ENABLE_IMGUI のテストパネルからのみ呼ばれる、実行時専用アリーナ操作。
+	std::function<void()> startDebugTestArena;
+	std::function<void(int)> focusDebugCameraOnShield;
+	std::function<void(int)> selectSimulationCategory;
 };
 
 // ボス戦テスト開始、砲台・スラスター・シールド調整UI、および設定JSONの保存・読込を担う。

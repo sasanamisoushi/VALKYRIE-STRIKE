@@ -64,8 +64,6 @@ public:
 	void UpdateWeaponInput(const PlayerWeaponInputContext& context);
 
 private:
-	static constexpr int kNormalFireCooldownFrames = 8;
-
 	void AcquireNearestEnemyLockIfNeeded(const PlayerSpecialSongContext& context) const;
 
 	int normalFireCooldownTimer_ = 0;

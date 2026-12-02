@@ -1,4 +1,6 @@
 #include "Player.h"
+#include "CameraTerrainCollision.h"
+#include "Game/obstacle/Obstacle.h"
 #include "engine/Camera/Camera.h"
 #include "engine/Input/Input.h"
 
@@ -65,7 +67,11 @@ namespace {
 	}
 }
 
-void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowInput) {
+void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowInput,
+	const std::list<std::unique_ptr<Obstacle>>* obstacles) {
+	if (!camera) return;
+	// 離脱タイムライン中は捕捉対象への自動旋回より離脱方向を優先する。
+	if (transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0) targetPos = nullptr;
 	Vector3 playerForward = NormalizeOrZero(GetForwardVector());
 	if (LengthSq(playerForward) <= 0.0001f) {
 		playerForward = { 0.0f, 0.0f, 1.0f };
@@ -177,15 +183,22 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		cameraDirection = flatForward;
 	}
 
-	lastCameraDirection_ = cameraDirection;
-
 	float backDistance = 12.0f;
 	const float heightOffset = 2.5f;
 	float speed = Length(velocity_);
 
 	if (currentMode_ == PlayerMode::Fighter) {
 		backDistance = 12.0f + (speed * 1.5f);
+	} else if (transformCameraFramesRemaining_ > 0) {
+		// 接近演出は変形中だけ。通常のガウォーク視点は従来の距離へ戻す。
+		const float progress = 1.0f - static_cast<float>(transformCameraFramesRemaining_) /
+			static_cast<float>(transformCameraTotalFrames_);
+		backDistance -= 1.5f * std::sin(progress * 3.14159265f);
 	}
+	const float burstFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.gfBoostDuration * 60.0f));
+	const float burstWeight = transformBoostFramesRemaining_ > 0
+		? std::clamp(static_cast<float>(transformBoostFramesRemaining_) / burstFrames, 0.0f, 1.0f) : 0.0f;
+	backDistance += transformPhysicsParams_.gfCameraExtraBack * burstWeight;
 
 	// 狭すぎる画角は高速移動時に周辺視野が失われ、酔いにつながりやすい。
 	float targetFov = 0.60f;
@@ -194,26 +207,71 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		targetFov = std::clamp(targetFov, 0.60f, 0.78f);
 	}
 	float currentFov = camera->GetFovY();
+	targetFov += transformPhysicsParams_.gfCameraFovDegrees * (3.14159265f / 180.0f) * burstWeight;
 	camera->SetFovY(currentFov + (targetFov - currentFov) * 0.1f);
 
 	Vector3 cameraBackOffset = Scale(cameraDirection, -backDistance);
 	Vector3 playerOBBCenter = GetOBB().center;
-	const Vector3 desiredCameraPosition = {
+	Vector3 desiredCameraPosition = {
 		playerOBBCenter.x + cameraBackOffset.x,
 		playerOBBCenter.y + heightOffset + cameraBackOffset.y,
 		playerOBBCenter.z + cameraBackOffset.z
 	};
+	const float cameraBlendProgress = 1.0f - static_cast<float>(transformCameraFramesRemaining_) /
+		static_cast<float>(transformCameraTotalFrames_);
+	const float cameraBlend = cameraBlendProgress * cameraBlendProgress * (3.0f - 2.0f * cameraBlendProgress);
+	if (transformCameraFramesRemaining_ > 0) {
+		desiredCameraPosition = Lerp(Add(position_, transformCameraStartOffset_), desiredCameraPosition, cameraBlend);
+	}
 
 	// 通常時は少し遅れて追従させ、急な進行方向の変更による画面の跳ねを抑える。
 	// ロックオン中は敵を見失わないよう、通常より速く目標位置へ寄せる。
 	constexpr float kNormalCameraFollowBlend = 0.16f;
 	constexpr float kLockOnCameraFollowBlend = 0.24f;
-	const float followBlend = isNormalLockOnCamera ? kLockOnCameraFollowBlend : kNormalCameraFollowBlend;
+	const float normalFollowBlend = isNormalLockOnCamera ? kLockOnCameraFollowBlend : kNormalCameraFollowBlend;
+	const float burstFollowBlend = 1.0f - std::exp(-transformPhysicsParams_.gfCameraFollowSpeed / 60.0f);
+	const float followBlend = normalFollowBlend + (burstFollowBlend - normalFollowBlend) * burstWeight;
+	const bool wasInitialized = isCameraFollowInitialized_;
 	if (!isCameraFollowInitialized_) {
 		cameraFollowPosition_ = desiredCameraPosition;
 		isCameraFollowInitialized_ = true;
 	} else {
 		cameraFollowPosition_ = Lerp(cameraFollowPosition_, desiredCameraPosition, followBlend);
+	}
+	if (obstacles) {
+		constexpr float kCameraClearance = 0.35f;
+		const Vector3 anchor = Add(playerOBBCenter, { 0.0f, kCameraClearance, 0.0f });
+		const Vector3 candidate = cameraFollowPosition_;
+		const Vector3 boom = CameraTerrainCollision::Subtract(candidate, anchor);
+		const float boomLength = Length(boom);
+		float closestFraction = 1.0f;
+		Sphere search{};
+		search.center = Scale(Add(anchor, candidate), 0.5f);
+		search.radius = boomLength * 0.5f + kCameraClearance;
+		for (const auto& obstacle : *obstacles) {
+			if (!obstacle || obstacle->IsStageBounds() || !obstacle->IsCollisionEnabled() || !obstacle->IsUseMeshCollider()) continue;
+			const auto& triangles = obstacle->GetWorldTriangles();
+			for (const size_t index : obstacle->GetNearbyWorldTriangleIndices(search)) {
+				float hitFraction = 0.0f;
+				if (CameraTerrainCollision::IntersectSegment(anchor, candidate, triangles[index], hitFraction)) {
+					closestFraction = (std::min)(closestFraction, (std::max)(0.0f,
+						hitFraction - kCameraClearance / (std::max)(boomLength, 0.0001f)));
+				}
+			}
+		}
+		cameraFollowPosition_ = Add(anchor, Scale(boom, closestFraction));
+		// 補間後の実カメラを補正する。目標位置だけ直すと移動途中に地面へ潜る。
+		search.center = cameraFollowPosition_;
+		search.radius = kCameraClearance;
+		for (const auto& obstacle : *obstacles) {
+			if (!obstacle || obstacle->IsStageBounds() || !obstacle->IsCollisionEnabled() || !obstacle->IsUseMeshCollider()) continue;
+			const auto& triangles = obstacle->GetWorldTriangles();
+			for (const size_t index : obstacle->GetNearbyWorldTriangleIndices(search)) {
+				// 頭上の屋根を地面として扱わない。高い遮蔽物は上の線分判定で手前へ寄せる。
+				CameraTerrainCollision::RaiseAboveSurface(cameraFollowPosition_, triangles[index],
+					kCameraClearance, anchor.y + kCameraClearance);
+			}
+		}
 	}
 	const Vector3 camPos = cameraFollowPosition_;
 	Vector3 lookForward = NormalizeOrZero({
@@ -234,9 +292,10 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		} else {
 			auto input = Input::GetInstance();
 			float rollAngle = 0.0f;
-			if (input->PushAction(PlayerAction::DodgeLeft) || input->PushAction(PlayerAction::TurnLeft)) {
+			// 回避キーの長押しでは視点を傾けない。回避ロールは機体の描画だけで表す。
+			if (input->PushAction(PlayerAction::TurnLeft)) {
 				rollAngle = 0.08f;
-			} else if (input->PushAction(PlayerAction::DodgeRight) || input->PushAction(PlayerAction::TurnRight)) {
+			} else if (input->PushAction(PlayerAction::TurnRight)) {
 				rollAngle = -0.08f;
 			}
 			// バンクは方向転換の手掛かりとして残しつつ、視界の回転を最小限にする。
@@ -247,9 +306,18 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		cameraRotation = MyMath::Multiply(cameraRotation, rollQ);
 	}
 
+	if (transformCameraFramesRemaining_ > 0) {
+		cameraRotation = MyMath::Slerp(transformCameraStartRotation_, cameraRotation, cameraBlend);
+	}
+	// 通常操作では従来どおり注視方向を即時反映する。
+	// 変形専用の追い遅れを通常旋回へ持ち越さない。
+	cameraFollowRotation_ = wasInitialized && IsTransformCameraActive()
+		? MyMath::Normalize(MyMath::Slerp(cameraFollowRotation_, cameraRotation, 0.22f)) : cameraRotation;
+	lastCameraDirection_ = IsTransformCameraActive()
+		? MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, cameraFollowRotation_) : cameraDirection;
 	camera->SetTranslate(camPos);
 	camera->SetRotate({ 0, 0, 0 });
-	camera->SetQuaternion(cameraRotation);
+	camera->SetQuaternion(cameraFollowRotation_);
 }
 
 Vector3 Player::GetForwardVector() const {

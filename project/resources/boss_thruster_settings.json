@@ -1,7 +1,7 @@
 {
     "bossPosition": [
         0.0,
-        4.345853328704834,
+        4.356180191040039,
         30.0
     ],
     "tuning": {
@@ -88,7 +88,11 @@
         ],
         "rearThrusterRadius": 0.27000001072883606,
         "rearThrusterSpacing": 0.6200000047683716,
-        "sideShieldOpacity": 0.8199999928474426
+        "sideShieldCollisionMode": 1,
+        "sideShieldEnergyEffects": 15,
+		"sideShieldEnergyScanStyle": 0,
+        "sideShieldOpacity": 0.5,
+        "sideShieldVisualStyle": 1
     },
     "version": 1
 }

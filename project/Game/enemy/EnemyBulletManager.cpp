@@ -83,7 +83,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
         }
 
         // 1. 移動処理
-        if (bullet.isHoming && player && !player->IsDead()) {
+        if (bullet.isHoming && player && !player->IsDead() && !player->IsHomingCutActive()) {
             bullet.elapsedFrames++;
             if (bullet.elapsedFrames >= 15) { // 15フレーム目から本格的に誘導開始
                 Vector3 toPlayer = { player->GetPosition().x - bullet.position.x, player->GetPosition().y - bullet.position.y, player->GetPosition().z - bullet.position.z };

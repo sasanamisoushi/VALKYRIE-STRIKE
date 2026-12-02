@@ -91,7 +91,9 @@ public:
 		// リリース版タイトルから起動する、ボス撃破クリア演出のアトラクトデモ。
 		AttractDemo,
 		// タイトル画面の背面で本編の3Dシーンだけを動かす。操作とHUDは表示しない。
-		TitleBackground
+		TitleBackground,
+		// ImGui の開発用シーン切替からのみ入る、ボス・判定・演出検証用の実行時アリーナ。
+		DebugTestArena
 	};
 
 	explicit GamePlayScene(Mode mode = Mode::Gameplay);
@@ -127,6 +129,7 @@ private:
 
 	bool IsTitleBackgroundMode() const { return mode_ == Mode::TitleBackground; }
 	bool IsAttractDemoMode() const { return mode_ == Mode::AttractDemo; }
+	bool IsDebugTestArenaMode() const { return mode_ == Mode::DebugTestArena; }
 	// タイトル背景だけが周回飛行を使う。
 	bool IsAutoFlightMode() const { return IsTitleBackgroundMode(); }
 	// ポーズ入力と選択を完結させる。タイトル帰還へ遷移した場合は true を返す。
@@ -141,6 +144,8 @@ private:
 	void ResetDebugCameraToStageOverview();
 	void ReloadSceneJson();
 	void ResetEditorPreview();
+	// テストアリーナの Game View クリック位置へ、プレイヤー通常弾を狙って発射する。
+	bool TryFireShieldCollisionTestAtGameViewClick(Camera* activeCamera);
 	MissileTuning MakeMissileTuning(MissileType type) const;
 	bool TryConsumeAmmo(MissileType type);
 	void UpdateAutoReload();
@@ -215,6 +220,18 @@ private:
 	// デバッグ用のコライダー描画
 	DebugColliderRenderer debugColliderRenderer_;
 	bool showDebugColliders = false;
+	// 旧・新シールド判定を同時表示する開発用オーバーレイ。
+	bool showSideShieldCollisionComparison_ = false;
+	// テストアリーナ停止中でも、プレイヤー弾とその命中演出だけを更新する。
+	// ボスAI・敵弾・プレイヤー本体は停止したままにする。
+	bool debugTestEnableShieldCollisionProjectileTest_ = false;
+	// DebugTestArena だけで使う、停止中に見たい描画物を切り替えるチェック群。
+	bool debugTestShowStage_ = true;
+	bool debugTestShowPlayer_ = true;
+	bool debugTestShowBoss_ = true;
+	bool debugTestShowProjectiles_ = true;
+	bool debugTestShowParticles_ = true;
+	bool debugTestShowHud_ = true;
 
 	// =====================================================
 	// デバッグ用フリーカメラ

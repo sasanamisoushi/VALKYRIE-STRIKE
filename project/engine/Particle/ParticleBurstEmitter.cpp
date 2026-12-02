@@ -395,6 +395,9 @@ void ParticleBurstEmitter::EmitCustom(ParticleManager::ParticleGroup& group, con
 	ParticleManager::Particle particle{};
 	particle.transform.translate = params.position;
 	particle.transform.rotate = { 0.0f, 0.0f, params.initialRotation };
+	particle.aspectScale = { (std::max)(0.001f, params.aspectScale.x), (std::max)(0.001f, params.aspectScale.y) };
+	particle.alignToVelocity = params.alignToVelocity;
+	particle.cameraFadeDistance = (std::max)(0.0f, params.cameraFadeDistance);
 	particle.initialScale = (std::max)(0.01f, params.initialScale);
 	particle.finalScale = (std::max)(0.0f, params.finalScale);
 	particle.transform.scale = { particle.initialScale, particle.initialScale, 1.0f };

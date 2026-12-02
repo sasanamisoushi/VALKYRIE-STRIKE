@@ -4,6 +4,7 @@
 #include "engine/Camera/Camera.h"
 #include <list>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 class Enemy;
@@ -33,7 +34,8 @@ public:
     void UpdateModels(Camera *camera = nullptr);
 
     // 全ミサイルの描画
-    void Draw();
+    void Draw(Camera* camera = nullptr);
+    void DrawEffects(Camera* camera);
 
     // ミサイルを発射する（GamePlaySceneから呼ばれる）
     void Shoot(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
@@ -50,5 +52,8 @@ private:
     // ミサイルの実体を管理するリスト
     std::list<std::unique_ptr<Missile>> missiles_;
     ParticleManager* particleManager_ = nullptr;
+    // 敵HPは整数のため、形態ごとの小数威力倍率を敵単位で繰り越す。
+    // 例: 0.7x の通常弾は 10 発で合計 7 ダメージになる。
+    std::unordered_map<Enemy*, float> damageCarry_;
 };
 

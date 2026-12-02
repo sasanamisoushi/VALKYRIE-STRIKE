@@ -11,7 +11,7 @@ class ParticleManager;
 
 // 弾の種類を定義
 enum class MissileType {
-    Normal,         // 真っ直ぐ飛ぶ弾（煙なし）
+    Normal,         // 通常射撃の短いビーム弾（煙なし）
     MissileWithTrail // 煙を引くミサイル
 };
 
@@ -22,6 +22,7 @@ struct MissileTuning {
     float collisionRadius = 0.5f;
     float trailWidth = 0.5f;
     int lifeTime = 240;
+    float damageMultiplier = 1.0f;
 };
 
 class Missile {
@@ -37,7 +38,9 @@ public:
     void UpdateModel(Camera *camera = nullptr);
 
     // 描画
-    void Draw();
+    void Draw(Camera* camera = nullptr);
+    // 地形などの不透明描画が完了してから重ねる、ビームの発光層。
+    void DrawEffects(Camera* camera);
 
     // 寿命が尽きたかどうか（外部から削除タイミングを判定するため）
     bool IsDead() const { return isDead_; }
@@ -54,6 +57,7 @@ public:
     MissileType GetType() const { return type_; }
     Enemy* GetTarget() const { return target_; }
     float GetCollisionRadius() const { return collisionRadius_; }
+    float GetDamageMultiplier() const { return tuning_.damageMultiplier; }
     bool HasTargetPoint() const { return hasTargetPoint_; }
     const Vector3& GetTargetPoint() const { return targetPoint_; }
     void ClearTargetIfMatches(const Enemy* target) {
@@ -64,6 +68,9 @@ public:
 
 private:
     std::unique_ptr<Object3d> object_;
+    std::unique_ptr<Object3d> beamSheath_;
+    std::unique_ptr<Object3d> beamGlow_;
+    float travelledDistance_ = 0.0f;
     MissileType type_;     // 自分のタイプを保持
     MissileTuning tuning_;
 

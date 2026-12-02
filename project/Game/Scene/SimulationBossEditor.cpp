@@ -39,7 +39,6 @@ bool SimulationBossEditor::SaveSettings(const std::string& filePath, const Simul
 			*context.statusMessage = msg;
 		}
 	};
-
 	// 出現中のボスがいる場合は、最新のボスの位置とチューニングを即座に取り込む
 	if (Boss* boss = FindActiveBoss(context.enemies)) {
 		const Vector3 pos = boss->GetPosition();
@@ -80,6 +79,10 @@ bool SimulationBossEditor::SaveSettings(const std::string& filePath, const Simul
 			{ "rearThrusterBrightness", tuning.rearThrusterBrightness },
 			{ "rearThrusterFlareRadius", tuning.rearThrusterFlareRadius },
 			{ "rearThrusterIndividualOffsets", offsets },
+			{ "sideShieldVisualStyle", tuning.sideShieldVisualStyle },
+			{ "sideShieldEnergyEffects", tuning.sideShieldEnergyEffects },
+			{ "sideShieldEnergyScanStyle", tuning.sideShieldEnergyScanStyle },
+			{ "sideShieldCollisionMode", tuning.sideShieldCollisionMode },
 			{ "sideShieldOpacity", tuning.sideShieldOpacity },
 		} },
 	};
@@ -167,6 +170,10 @@ bool SimulationBossEditor::LoadSettings(
 	tuning.rearThrusterLength = data.value("rearThrusterLength", tuning.rearThrusterLength);
 	tuning.rearThrusterBrightness = data.value("rearThrusterBrightness", tuning.rearThrusterBrightness);
 	tuning.rearThrusterFlareRadius = data.value("rearThrusterFlareRadius", tuning.rearThrusterFlareRadius);
+	tuning.sideShieldVisualStyle = std::clamp(data.value("sideShieldVisualStyle", tuning.sideShieldVisualStyle), 0, 1);
+	tuning.sideShieldEnergyEffects = data.value("sideShieldEnergyEffects", tuning.sideShieldEnergyEffects) & Boss::kSideShieldEnergyEffectAll;
+	tuning.sideShieldEnergyScanStyle = std::clamp(data.value("sideShieldEnergyScanStyle", tuning.sideShieldEnergyScanStyle), 0, 1);
+	tuning.sideShieldCollisionMode = std::clamp(data.value("sideShieldCollisionMode", tuning.sideShieldCollisionMode), 0, 1);
 	tuning.sideShieldOpacity = data.value("sideShieldOpacity", tuning.sideShieldOpacity);
 	if (data.contains("rearThrusterOffset") && data["rearThrusterOffset"].is_array() && data["rearThrusterOffset"].size() >= 3) {
 		tuning.rearThrusterOffset = {
@@ -213,9 +220,119 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 			*context.statusMessage = msg;
 		}
 	};
+	Boss::Tuning& tuning = *context.bossTuning;
 
 	ImGui::Text("=== ボス戦テスト / ボス調整 ===");
 	ImGui::TextDisabled("開始すると現在の敵を入れ替え、指定位置にボスを1体だけ出現させます。");
+	if (ImGui::CollapsingHeader("デバッグ専用テストアリーナ##boss", ImGuiTreeNodeFlags_DefaultOpen)) {
+		ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 1.0f), "実行時だけ作る検証用構成です。ステージJSON・リリース版には追加しません。");
+		if (context.startDebugTestArena && ImGui::Button("シールド判定テストアリーナを開始##boss")) {
+			context.startDebugTestArena();
+		}
+		if (context.showDebugColliders) {
+			ImGui::Checkbox("当たり判定ワイヤーを表示##boss", context.showDebugColliders);
+		}
+		if (context.showSideShieldCollisionComparison) {
+			ImGui::Checkbox("選択中のシールド判定を表示##boss", context.showSideShieldCollisionComparison);
+			ImGui::TextDisabled("旧は赤、新は水色で、選択していない判定は表示しません。");
+		}
+		if (context.enableShieldCollisionProjectileTest) {
+			ImGui::Checkbox("プレイヤー弾で当たり判定を確認##boss", context.enableShieldCollisionProjectileTest);
+			ImGui::TextDisabled("有効中もボスの移動・砲撃・敵弾は停止し、発射したプレイヤー弾だけが進みます。");
+		}
+		if (context.showTestStage && context.showTestPlayer && context.showTestBoss &&
+			context.showTestProjectiles && context.showTestParticles && context.showTestHud) {
+			ImGui::Separator();
+			ImGui::Text("テスト画面の描画対象");
+			ImGui::Checkbox("ステージ（空・地形・障害物）##boss", context.showTestStage);
+			ImGui::Checkbox("プレイヤー##boss", context.showTestPlayer);
+			ImGui::Checkbox("ボス・シールド##boss", context.showTestBoss);
+			ImGui::Checkbox("弾・ミサイル##boss", context.showTestProjectiles);
+			ImGui::Checkbox("パーティクル・エフェクト##boss", context.showTestParticles);
+			ImGui::Checkbox("HUD##boss", context.showTestHud);
+		}
+		if (Boss* boss = FindActiveBoss(context.enemies)) {
+			ImGui::Separator();
+			ImGui::Text("シールド当たり判定の比較");
+			const char* shieldCollisionModes[] = { "旧: 広い簡易領域", "新: 円弧シェル詳細判定" };
+			int collisionMode = tuning.sideShieldCollisionMode;
+			if (ImGui::Combo("今回弾に使う判定##shieldCollisionTest", &collisionMode,
+				shieldCollisionModes, IM_ARRAYSIZE(shieldCollisionModes))) {
+				tuning.sideShieldCollisionMode = collisionMode;
+				boss->SetTuning(tuning);
+				boss->UpdateModel();
+				setStatus(collisionMode == static_cast<int>(Boss::SideShieldCollisionMode::BroadVolume)
+					? "旧：広い簡易領域で判定します。"
+					: "新：円弧シェル詳細判定で判定します。");
+			}
+			if (context.enableShieldCollisionProjectileTest && *context.enableShieldCollisionProjectileTest) {
+				ImGui::TextDisabled("Game View 上の狙いたい位置を左クリックすると、プレイヤー通常弾をそこへ発射します。");
+				ImGui::TextDisabled("水色の火花が出れば、選択中のシールド判定で受け止めています。");
+			} else {
+				ImGui::TextDisabled("「プレイヤー弾で当たり判定を確認」を有効にすると、Game View をクリックして発射できます。");
+			}
+
+			bool shieldOnly = boss->IsSideShieldOnlyPreview();
+			if (ImGui::Checkbox("シールドだけ表示（本体・砲台を隠す）##boss", &shieldOnly)) {
+				boss->SetSideShieldOnlyPreview(shieldOnly);
+				setStatus(shieldOnly ? "シールドだけを表示します。" : "ボス全体の表示へ戻しました。");
+			}
+			bool manualShieldDeploy = boss->IsSideShieldManualPreview();
+			if (ImGui::Checkbox("シールド展開を手動操作##boss", &manualShieldDeploy)) {
+				boss->SetSideShieldManualPreview(manualShieldDeploy);
+			}
+			if (manualShieldDeploy) {
+				float deployProgress = boss->GetSideShieldPreviewDeployProgress();
+				if (ImGui::SliderFloat("シールド展開率##boss", &deployProgress, 0.0f, 1.0f, "%.2f")) {
+					boss->SetSideShieldPreviewDeployProgress(deployProgress);
+				}
+				ImGui::TextDisabled("0=閉じる / 1=全展開。停止中でも形状を確認できます。");
+			}
+		} else {
+			ImGui::TextDisabled("ボス出現後に、シールドだけの表示へ切り替えられます。");
+		}
+		ImGui::Separator();
+		ImGui::Text("発光膜の表示要素（4項目を個別に比較）");
+		auto drawEnergyEffectCheckbox = [&tuning](const char* label, int effect) {
+			bool enabled = (tuning.sideShieldEnergyEffects & effect) != 0;
+			if (!ImGui::Checkbox(label, &enabled)) return false;
+			if (enabled) tuning.sideShieldEnergyEffects |= effect;
+			else tuning.sideShieldEnergyEffects &= ~effect;
+			return true;
+		};
+		bool energyEffectsChanged = false;
+		energyEffectsChanged |= drawEnergyEffectCheckbox("フレネル縁発光##boss", Boss::kSideShieldEnergyEffectFresnel);
+		energyEffectsChanged |= drawEnergyEffectCheckbox("ハニカム格子##boss", Boss::kSideShieldEnergyEffectHoneycomb);
+		energyEffectsChanged |= drawEnergyEffectCheckbox("走査線##boss", Boss::kSideShieldEnergyEffectScanline);
+		energyEffectsChanged |= drawEnergyEffectCheckbox("プラズマ揺らぎ（模様が流れる）##boss", Boss::kSideShieldEnergyEffectFlicker);
+		const char* scanStyles[] = { "縦方向（既存）", "中心から円状に拡散" };
+		energyEffectsChanged |= ImGui::Combo("走査線の形##boss", &tuning.sideShieldEnergyScanStyle, scanStyles, IM_ARRAYSIZE(scanStyles));
+		ImGui::TextDisabled("格子×走査線は交点だけ強く発光します。上下端はフェード＋細い発光枠、膜は加算合成です。");
+		if (tuning.sideShieldVisualStyle != 1) {
+			ImGui::TextDisabled("発光膜を選ぶと、ここで選んだ要素が表示されます。");
+		}
+		if (energyEffectsChanged) {
+			if (Boss* boss = FindActiveBoss(context.enemies)) {
+				boss->SetTuning(tuning);
+				boss->UpdateModel();
+			}
+			setStatus("発光膜の表示要素を更新しました。");
+		}
+		if (context.focusDebugCameraOnShield) {
+			if (ImGui::Button("左シールドを見る##boss")) context.focusDebugCameraOnShield(0);
+			ImGui::SameLine();
+			if (ImGui::Button("右シールドを見る##boss")) context.focusDebugCameraOnShield(1);
+			ImGui::SameLine();
+			if (ImGui::Button("ボス全体を見る##boss")) context.focusDebugCameraOnShield(-1);
+		}
+		if (context.selectSimulationCategory) {
+			if (ImGui::Button("パーティクル調整へ##boss")) context.selectSimulationCategory(3);
+			ImGui::SameLine();
+			if (ImGui::Button("カメラ調整へ##boss")) context.selectSimulationCategory(4);
+		}
+		ImGui::TextDisabled("フリーカメラ: 右ドラッグで視点、WASDで移動、中ドラッグでパン、ホイールで前後移動。");
+	}
+	ImGui::Separator();
 	ImGui::DragFloat3("ボス出現座標 (X,Y,Z)##boss", context.bossBattlePosition, 0.25f, -100.0f, 100.0f, "%.2f");
 	ImGui::SameLine();
 	if (ImGui::Button("座標を保存##saveBossPosQuick")) {
@@ -263,7 +380,6 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 	}
 
 	bool changed = false;
-	Boss::Tuning& tuning = *context.bossTuning;
 	if (ImGui::InputInt("ボス最大HP##boss", &tuning.maxHP)) {
 		tuning.maxHP = std::clamp(tuning.maxHP, 1, 1000000);
 		changed = true;
@@ -288,8 +404,18 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 		ImGui::TextDisabled("中央・左・右パネルの各4穴へ、合計12基を配置できます。");
 	}
 	if (ImGui::CollapsingHeader("側面シールド##boss", ImGuiTreeNodeFlags_DefaultOpen)) {
+		const char* shieldVisualStyles[] = { "六角形（既存）", "発光膜（ピンポイントバリア風）" };
+		changed |= ImGui::Combo("シールド外観##boss", &tuning.sideShieldVisualStyle,
+			shieldVisualStyles, IM_ARRAYSIZE(shieldVisualStyles));
+		const char* shieldCollisionModes[] = { "現行: 広い簡易領域", "推奨: 円弧シェル詳細判定" };
+		changed |= ImGui::Combo("シールド当たり判定##boss", &tuning.sideShieldCollisionMode,
+			shieldCollisionModes, IM_ARRAYSIZE(shieldCollisionModes));
 		changed |= ImGui::SliderFloat("シールド不透明度##boss", &tuning.sideShieldOpacity, 0.05f, 1.0f, "%.2f");
-		ImGui::TextDisabled("値を上げるほど六角形シールドが濃く見えます。保存すると次回のボス戦にも反映されます。");
+		ImGui::TextDisabled(tuning.sideShieldVisualStyle == 0
+			? "既存の六角形テクスチャを使います。"
+			: "薄い水色の発光膜と、視線角度で明るくなる縁を使います。");
+		ImGui::TextDisabled("変更は即時反映され、保存すると次回のボス戦にも反映されます。");
+		ImGui::TextDisabled("デバッグコライダー: 赤=現行の簡易領域 / 水色=円弧シェル詳細領域");
 	}
 	if (changed) {
 		if (activeBoss) {

@@ -34,9 +34,14 @@ struct PlayerFlightEffectContext {
 class PlayerFlightEffectController {
 public:
 	void UpdatePostEffect(const Player* player, DamageFeedbackState& damageFeedbackState) const;
-	void UpdateAfterPlayerMovement(const PlayerFlightEffectContext& context) const;
+	void UpdateAfterPlayerMovement(const PlayerFlightEffectContext& context);
 
 private:
-	void EmitLowAltitudeSpeedRush(const PlayerFlightEffectContext& context) const;
+	void EmitLowAltitudeSpeedRush(const PlayerFlightEffectContext& context);
 	void EmitLowAltitudeDownwash(const PlayerFlightEffectContext& context) const;
+	float speedRushBoostBlend_ = 0.0f;
+	float speedRushEmissionRemainder_ = 0.0f;
+	float speedRushSurgeRemaining_ = 0.0f;
+	bool wasSpeedRushBoosting_ = false;
+	int lastSpeedRushFrame_ = -1;
 };

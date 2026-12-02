@@ -87,7 +87,10 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 
 	if (context.shouldUpdateGame && context.canUsePlayerInput && !specialAttackState.IsActive()) {
 		if (context.ammoManager) {
-			context.ammoManager->UpdateAutoReload();
+			const float reloadRate = context.player
+				? context.player->GetModeParams(context.player->GetCurrentMode()).missileReloadRateMultiplier
+				: 1.0f;
+			context.ammoManager->UpdateAutoReload(reloadRate);
 		}
 	}
 
@@ -188,7 +191,8 @@ void PlayerWeaponController::UpdateWeaponInput(const PlayerWeaponInputContext& c
 						context.tutorialController->GetPhase() == TutorialPhase::NormalFire) {
 						context.tutorialProgress->RecordNormalShot();
 					}
-					normalFireCooldownTimer_ = kNormalFireCooldownFrames; // 8フレームごとに連続発射
+					const float fireRate = context.player->GetModeParams(context.player->GetCurrentMode()).normalFireRateMultiplier;
+					normalFireCooldownTimer_ = (std::max)(1, static_cast<int>(std::round(8.0f / fireRate)));
 				}
 			}
 		} else {

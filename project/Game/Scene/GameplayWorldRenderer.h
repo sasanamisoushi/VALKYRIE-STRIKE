@@ -50,6 +50,11 @@ struct GameplayWorldDrawContext {
 	WarpExitPresentationState* warpExitPresentation = nullptr;
 	SongFlightTrailRenderer* songFlightTrailRenderer = nullptr;
 	ExplosionManager* explosionManager = nullptr;
+	bool showTestStage = true;
+	bool showTestPlayer = true;
+	bool showTestBoss = true;
+	bool showTestProjectiles = true;
+	bool showTestParticles = true;
 };
 
 // 3D ワールドの不透明パス・半透明パス・デバッグ線分・加算エフェクトパスの描画順を管理する。

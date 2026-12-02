@@ -46,6 +46,7 @@ struct GameplayOverlayDrawContext {
 	Camera* activeCamera = nullptr;
 	bool isTitleBackgroundMode = false;
 	bool isAttractDemoMode = false;
+	bool showDebugTargetCircle = false;
 	float warpFadeInAlpha = 0.0f;
 	int songDurationFrames = 0;
 	int gameplayElapsedFrames = 0;

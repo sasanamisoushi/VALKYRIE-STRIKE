@@ -16,6 +16,7 @@ struct DebugColliderContext {
 	bool enabled = false;
 	bool updateWireframes = false;
 	bool drawAllDebugFrames = true;
+	bool drawSideShieldComparison = false;
 	int currentSimulationTarget = 0;
 	const Player* player = nullptr;
 	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
@@ -23,6 +24,8 @@ struct DebugColliderContext {
 	const Enemy* lockedEnemy = nullptr;
 	const MissileManager* missileManager = nullptr;
 	const EnemyBulletManager* enemyBulletManager = nullptr;
+	// 判定比較テストでは、ボス本体などを隠して選択中のシールド形状だけを見せる。
+	bool showOnlyActiveSideShieldCollider = false;
 };
 
 // プレイヤー・敵・障害物・弾の当たり判定ワイヤーフレームを構築・描画する。

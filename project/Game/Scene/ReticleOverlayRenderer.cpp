@@ -305,6 +305,12 @@ void ReticleOverlayRenderer::DrawTitleBackgroundLockOn(const Enemy* lockedEnemy,
 	}
 }
 
+void ReticleOverlayRenderer::DrawDebugPreviewTargetCircle(const Enemy* target, const Camera* activeCamera) const {
+	if (target && !target->IsDead() && activeCamera) {
+		DrawLockOnSprite(target, activeCamera->GetViewProjectionMatrix(), false, false);
+	}
+}
+
 void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	const Player* player,
 	Enemy* lockedEnemy,
