@@ -51,8 +51,8 @@ struct TransformPhysicsParams {
     float gfInitialSpeedMul = 1.7f;
     float cameraBlendDuration = 0.30f;
     float gfCameraFovDegrees = 12.0f;
-    float gfCameraExtraBack = 4.0f;
-    float gfCameraFollowSpeed = 4.0f;
+    float gfCameraExtraBack = 2.4f;
+    float gfCameraFollowSpeed = 6.2f;
     float gfHomingCutTime = 0.30f;
     float transformCooldown = 0.35f;
 };
@@ -158,6 +158,12 @@ public:
     int GetHP() const { return hp_; }
     void SetSpecialAttackActive(bool active);
     bool IsSpecialAttackActive() const { return isSpecialAttackActive_; }
+    bool IsSpecialAttackCutIn() const { return isSpecialAttackActive_ && specialAttackFiringFrame_ < 0; }
+    void SetSpecialAttackPresentation(float cutInProgress, int firingFrame, int firingDuration) {
+        specialAttackCutInProgress_ = cutInProgress;
+        specialAttackFiringFrame_ = firingFrame;
+        specialAttackFiringDuration_ = firingDuration;
+    }
     void SetSongActive(bool active);
     bool IsSongActive() const { return isSongActive_; }
     bool IsDodging() const { return dodgeTimer_ > 0; }
@@ -166,6 +172,7 @@ public:
     bool IsTransformCameraActive() const { return transformCameraFramesRemaining_ > 0 || transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0; }
     bool IsGuarding() const { return isGuarding_; }
     void ApplyJamming() { if (!isDead_) jammingStatus_.Apply(); }
+    void ClearJamming() { jammingStatus_.Reset(); }
     bool IsJammed() const { return !isDead_ && jammingStatus_.IsActive(); }
     int GetJammingRemainingFrames() const { return jammingStatus_.GetRemainingFrames(); }
     
@@ -174,7 +181,7 @@ public:
     int GetMeleeDamage() const { return 50; } // 近接攻撃の大ダメージ
 
     // モード関連
-    void ChangeMode(PlayerMode newMode);
+    void ChangeMode(PlayerMode newMode, bool ignoreCooldown = false);
     PlayerMode GetCurrentMode() const { return currentMode_; }
     const PlayerModeParams& GetModeParams(PlayerMode mode) const { return modeParams_[static_cast<int>(mode)]; }
     void SetModeParams(PlayerMode mode, const PlayerModeParams& params);
@@ -228,6 +235,8 @@ private:
     float transformLaunchCruiseSpeed_ = 0.0f;
     int transformCameraFramesRemaining_ = 0;
     int transformCameraTotalFrames_ = 1;
+    int transformBrakeCameraFramesRemaining_ = 0;
+    int transformBrakeCameraTotalFrames_ = 1;
     Vector3 transformCameraStartOffset_{};
     Quaternion transformCameraStartRotation_ = { 0.0f, 0.0f, 0.0f, 1.0f };
     Quaternion cameraFollowRotation_ = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -254,6 +263,12 @@ private:
     bool isSpecialAttackActive_ = false;
     float specialAttackCameraYaw_ = 0.0f;
     float specialAttackCameraPitch_ = 0.0f;
+    float specialAttackCutInProgress_ = 0.0f;
+    int specialAttackFiringFrame_ = -1;
+    int specialAttackFiringDuration_ = 180;
+    bool specialAttackCameraPending_ = false;
+    Vector3 specialAttackCameraStartOffset_{};
+    float specialAttackCameraStartFov_ = 0.6f;
     bool isSongActive_ = false;
     static constexpr int kDodgeDurationFrames = 16;
     static constexpr int kDodgeCooldownFrames = 30;

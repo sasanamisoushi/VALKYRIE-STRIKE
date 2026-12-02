@@ -542,6 +542,7 @@ void GamePlayUIManager::UpdateUI() {
 		}
 
 		if (currentEngineSettingsTarget_ == 2) {
+			if (simulationManager_) simulationManager_->DrawJammingControls();
 			stageEditorPanel_.DrawEnemyAndObstaclePanel({
 				blenderEnemyName_,
 				IM_ARRAYSIZE(blenderEnemyName_),
@@ -598,6 +599,7 @@ void GamePlayUIManager::UpdateUI() {
 				[this]() { return scene_->SaveGameplayBalanceSettings(); },
 				[this]() { return scene_->LoadGameplayBalanceSettings(); },
 				[this]() { DrawAmmoSettingsUI(); },
+				[this]() { if (simulationManager_) simulationManager_->StartSpecialAttackTest(); },
 			});
 		}
 

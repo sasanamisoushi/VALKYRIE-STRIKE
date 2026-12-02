@@ -84,6 +84,13 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 	const GameplayBalanceSettings& balance = *context.balanceSettings;
 	SpecialAttackState& specialAttackState = *context.specialAttackState;
 	SongState& songState = *context.songState;
+	if (context.isGameOverActive) {
+		specialAttackState.Cancel();
+		if (context.player) context.player->SetSpecialAttackActive(false);
+		return;
+	}
+	// ポーズ・編集停止中はカットイン、発射、ゲージ回復も進めない。
+	if (!context.shouldUpdateGame) return;
 
 	if (context.shouldUpdateGame && context.canUsePlayerInput && !specialAttackState.IsActive()) {
 		if (context.ammoManager) {
@@ -97,9 +104,9 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 	if (!context.isGameOverActive && context.shouldUpdateGame && context.canUsePlayerInput &&
 		specialAttackState.CanStart(balance.specialAttackCost) &&
 		Input::GetInstance()->TriggerAction(PlayerAction::SpecialAttack) &&
-		specialAttackState.TryStart(balance.specialAttackCost)) {
+		specialAttackState.TryStart(balance.specialAttackCost, balance.specialAttackCutInFrames)) {
 		if (context.player) {
-			context.player->ChangeMode(PlayerMode::Gerwalk);
+			context.player->ChangeMode(PlayerMode::Gerwalk, true);
 			context.player->SetSpecialAttackActive(true);
 		}
 		AcquireNearestEnemyLockIfNeeded(context);
@@ -146,6 +153,10 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 
 	if (specialAttackState.IsActive()) {
 		AcquireNearestEnemyLockIfNeeded(context);
+		if (context.player) {
+			context.player->SetSpecialAttackPresentation(specialAttackState.GetCutInProgress(),
+				specialAttackState.GetFiringFrame(), balance.specialAttackDurationFrames);
+		}
 
 		if (specialAttackState.IsFireFrame(balance.specialAttackFireIntervalFrames) && context.missilePresetManager) {
 			context.missilePresetManager->FirePlayerMissile(MissileType::Normal, nullptr, -0.3f, false);

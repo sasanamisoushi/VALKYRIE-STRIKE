@@ -50,6 +50,12 @@ void Object3dCommon::SetOverlayEffectDrawSettings() {
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
+void Object3dCommon::SetAdditiveFieldDrawSettings() {
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
+	dxCommon_->GetCommandList()->SetPipelineState(additiveFieldPipelineState_.Get());
+	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
 void Object3dCommon::SetThrusterDrawSettings() {
 	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->SetPipelineState(thrusterPipelineState_.Get());
@@ -291,6 +297,11 @@ void Object3dCommon::CreateGraphicsPipeline() {
 	effectPipelineState_ = nullptr;
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&graphicsPipelineStateDesc, IID_PPV_ARGS(&effectPipelineState_));
 	assert(SUCCEEDED(hr) && "エフェクト用パイプラインの作成に失敗しました。");
+	// 薄い格子が広い画面領域を覆っても、Game View合成時の背景αを壊さない。
+	graphicsPipelineStateDesc.BlendState.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ZERO;
+	graphicsPipelineStateDesc.BlendState.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ONE;
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&graphicsPipelineStateDesc, IID_PPV_ARGS(&additiveFieldPipelineState_));
+	assert(SUCCEEDED(hr) && "発光フィールド用パイプラインの作成に失敗しました。");
 
 	// 閉じた立体の外炎／白熱芯を発光として描く。裏面の二重加算を抑える。
 	graphicsPipelineStateDesc.PS = { thrusterPixelShaderBlob->GetBufferPointer(), thrusterPixelShaderBlob->GetBufferSize() };

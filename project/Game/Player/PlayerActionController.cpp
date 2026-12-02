@@ -45,6 +45,18 @@ void Player::TakeDamage(int damage) {
 
 void Player::SetSpecialAttackActive(bool active) {
     if (active && !isSpecialAttackActive_) {
+		specialAttackCutInProgress_ = 0.0f;
+		specialAttackFiringFrame_ = -1;
+		specialAttackCameraPending_ = true;
+		// 変形ブーストや回避の残りをカットインへ持ち越さない。
+		transformCameraFramesRemaining_ = 0;
+		transformBrakeCameraFramesRemaining_ = 0;
+		transformBoostFramesRemaining_ = 0;
+		transformChargeFramesRemaining_ = 0;
+		transformBrakeFramesRemaining_ = 0;
+		dodgeTimer_ = 0;
+		guardScale_ = 0.0f;
+		velocity_ = {0.0f, 0.0f, 0.0f};
         const Vector3 currentCameraForward = LengthSq(lastCameraDirection_) > 0.0001f
             ? NormalizeOrZero(lastCameraDirection_)
             : NormalizeOrZero(GetForwardVector());
@@ -52,6 +64,7 @@ void Player::SetSpecialAttackActive(bool active) {
         specialAttackCameraPitch_ = CameraPitchFromForward(currentCameraForward);
     }
     isSpecialAttackActive_ = active;
+	if (!active) specialAttackCameraPending_ = false;
 }
 
 void Player::SetSongActive(bool active) {

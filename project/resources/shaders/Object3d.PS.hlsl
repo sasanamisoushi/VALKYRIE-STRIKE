@@ -92,6 +92,54 @@ float ValueNoise(float32_t2 p)
     return lerp(bottom, top, local.y);
 }
 
+// ジャミング専用。2: 球面の回路格子と信号片、3: 断続した電磁波リング。
+// 他のマテリアルと定数バッファを共用し、既存のシールド用スタイル0/1とは分岐を分ける。
+float32_t4 DigitalJamming(float32_t2 uv, float32_t3 normal, float32_t3 toEye)
+{
+    const float32_t time = gMaterial.proceduralEnergyTime;
+    const float32_t density = max(gMaterial.proceduralEnergyCellScale, 1.0f);
+    float32_t pattern;
+    float32_t highlight;
+    if (gMaterial.proceduralEnergyScanStyle == 3)
+    {
+        const float32_t segment = frac(uv.x * density - time * 0.8f);
+        const float32_t aa = min(max(fwidth(uv.x * density), 0.015f), 0.12f);
+        const float32_t dash = smoothstep(0.02f, 0.02f + aa, segment)
+            * (1.0f - smoothstep(0.68f - aa, 0.68f, segment));
+        const float32_t widthFade = smoothstep(0.0f, 0.22f, uv.y) * (1.0f - smoothstep(0.78f, 1.0f, uv.y));
+        // 隣接する短いセグメントへ光が順に伝わる。激しい点滅はさせない。
+        highlight = pow(0.5f + 0.5f * sin(uv.x * 18.849556f - time * 3.0f), 4.0f);
+        pattern = dash * widthFade * (0.45f + highlight * 0.55f);
+    }
+    else
+    {
+        const float32_t2 grid = uv * float32_t2(density, density * 0.5f);
+        const float32_t2 cell = floor(grid);
+        const float32_t2 local = frac(grid);
+        const float32_t2 edge = min(local, 1.0f - local);
+        const float32_t2 aa = clamp(fwidth(grid), 0.008f, 0.12f);
+        const float32_t2 lines = 1.0f - smoothstep(float32_t2(0.018f, 0.018f), float32_t2(0.018f, 0.018f) + aa, edge);
+        const float32_t cellSignal = Hash21(cell);
+        // 回路は一部を欠かし、交点と細いL字形の信号片を残す。
+        const float32_t circuit = max(lines.x * step(0.28f, cellSignal), lines.y * step(cellSignal, 0.76f));
+        const float32_t corner = lines.x * lines.y;
+        const float32_t scanDistance = abs(frac(uv.y - time * 0.24f + 0.5f) - 0.5f);
+        const float32_t scan = 1.0f - smoothstep(0.018f, 0.075f, scanDistance);
+        const float32_t signal = pow(0.5f + 0.5f * sin(time * 2.4f + cellSignal * 6.2831853f), 6.0f);
+        const float32_t packet = step(0.88f, cellSignal) * signal
+            * step(0.24f, local.x) * step(local.x, 0.68f) * step(0.34f, local.y) * step(local.y, 0.48f);
+        const float32_t rim = pow(1.0f - saturate(abs(dot(normal, toEye))), 2.5f);
+        // 空間の中を見通せるよう面は透明にし、境界と走査が通る回路だけを強調する。
+        pattern = circuit * (0.12f + rim * 0.26f + scan * 0.90f) + corner * 0.22f + packet * 0.75f;
+        // UVの極が一点に集まる部分の白い塊を抑える。
+        pattern *= smoothstep(0.0f, 0.055f, uv.y) * (1.0f - smoothstep(0.945f, 1.0f, uv.y));
+        highlight = scan;
+    }
+    const float32_t3 tint = lerp(gMaterial.color.rgb, float32_t3(0.80f, 1.0f, 1.0f), highlight * 0.36f);
+    return float32_t4(tint * (1.15f + highlight * 0.85f),
+        saturate(pattern * gMaterial.color.a * gMaterial.proceduralEnergyIntensity));
+}
+
 PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFace)
 {
     PixelShaderOutput output;
@@ -109,11 +157,42 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     float32_t3 toEye = normalize(gCamera.worldPosition - input.worldPosition);
     float32_t3 surfaceNormal = normalize(input.normal);
 
+    // 必殺技の機体中心オーラ。面の端を完全に消し、白い芯から青紫へ柔らかく発光する。
+    if (gMaterial.proceduralEnergyScanStyle == 4 && gMaterial.proceduralEnergyIntensity > 0.0f)
+    {
+        const float32_t2 p = transformedUV.xy * 2.0f - 1.0f;
+        const float32_t radius = length(p);
+        const float32_t angle = atan2(p.y, p.x);
+        const float32_t time = gMaterial.proceduralEnergyTime;
+        const float32_t core = exp(-radius * radius * 13.0f);
+        const float32_t halo = exp(-radius * radius * 4.5f);
+        const float32_t spokes = pow(abs(sin(angle * 7.0f + time * 0.22f)), 30.0f)
+            * exp(-radius * 3.2f) * smoothstep(0.12f, 0.28f, radius);
+        const float32_t edgeFade = 1.0f - smoothstep(0.65f, 1.0f, radius);
+        const float32_t pulse = 0.94f + 0.06f * sin(time * 5.0f);
+        const float32_t3 tint = lerp(float32_t3(0.42f, 0.28f, 1.0f), float32_t3(0.80f, 0.95f, 1.0f), saturate(core * 1.7f));
+        output.color = float32_t4(tint * (1.2f + core * 1.3f),
+            saturate((core * 0.42f + halo * 0.25f + spokes * 1.4f) * edgeFade * pulse
+                * gMaterial.proceduralEnergyIntensity * gMaterial.color.a));
+        output.color *= input.color * textureColor;
+        if (output.color.a <= 0.001f) discard;
+        return output;
+    }
+
     // シールドのようにカリングなしで描く薄い曲面は、内側から見ると法線が逆向きになる。
     // 背面だけ法線を反転すると、内外のどちらから見ても同じ照明計算になる。
     if (gMaterial.doubleSidedLighting != 0 && !isFrontFace)
     {
         surfaceNormal = -surfaceNormal;
+    }
+
+    if (gMaterial.proceduralEnergyIntensity > 0.0f &&
+        (gMaterial.proceduralEnergyScanStyle == 2 || gMaterial.proceduralEnergyScanStyle == 3))
+    {
+        output.color = DigitalJamming(transformedUV.xy, surfaceNormal, toEye);
+        output.color *= textureColor * input.color;
+        if (output.color.a <= 0.001f) discard;
+        return output;
     }
 
     if (gMaterial.enableLighting != 0)

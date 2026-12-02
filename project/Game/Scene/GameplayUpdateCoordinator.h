@@ -152,6 +152,7 @@ struct GameplayEnemyPhaseContext {
 	const GamePlayUIManager* uiManager = nullptr;
 	int* defeatedEnemyCount = nullptr;
 	std::function<void(Enemy*)> clearEnemyReferences;
+    bool suppressWaveProgression = false;
 };
 
 // GamePlayScene::Update() 内の各更新フェーズ（ゲームオーバー・ボーンプレビュー・敵/ウェーブ・カメラ・弾/撃破演出）を統括する。

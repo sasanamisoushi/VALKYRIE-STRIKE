@@ -690,7 +690,7 @@ void GamePlayScene::Update() {
 	ParticleManager* particleManager = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
 
 	playerWeaponController_.UpdateSpecialAndSong({
-		shouldUpdateGame, canUsePlayerInput, gameOverSequence_.IsActive(),
+		shouldUpdateGame, canUsePlayerInput && allowWeaponInput, gameOverSequence_.IsActive(),
 		&gameplayBalanceSettings_.Get(), player_.get(), &enemies_, &targetSelection_,
 		ammoManager_.get(), missilePresetManager_.get(), particleManager,
 		&songFlightTrailRenderer_, &specialAttackState_, &songState_,
@@ -725,6 +725,7 @@ void GamePlayScene::Update() {
 			&titleBackgroundEnemyFlightController_, &titleBackgroundEnemyWeaponController_,
 			missilePresetManager_.get(), uiManager_.get(), &defeatedEnemyCount_,
 			[this](Enemy* enemy) { ClearEnemyReferences(enemy); },
+			IsDebugTestArenaMode(),
 		})) {
 		SceneManager::GetInstance()->ChangeScene("CLEAR");
 		return;
