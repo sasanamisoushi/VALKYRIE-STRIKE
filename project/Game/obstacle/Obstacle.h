@@ -8,6 +8,14 @@
 
 class Obstacle {
 public:
+	struct TerrainTilingStats {
+		uint32_t drawCalls = 0;
+		uint32_t highDetailDrawCalls = 0;
+		uint64_t drawnTriangles = 0;
+		uint64_t legacyNineTileTriangles = 0;
+		float updateMilliseconds = 0.0f;
+	};
+
     // 初期化
     void Initialize(const std::string& modelName, const Vector3& position, const Vector3& rotation = {0.0f, 0.0f, 0.0f}, const Vector3& scale = {1.0f, 1.0f, 1.0f});
 
@@ -17,11 +25,17 @@ public:
     // 描画
     void Draw();
 
+    // 地形だけをプレイヤー周辺へ循環配置して描画する。複製は見た目専用で、
+    // 既存の地形コライダーやステージ境界には一切影響しない。
+    void DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frustumPlanes[6]);
+
     // ゲッター
     Vector3 GetPosition() const { return position_; }
     Vector3 GetRotation() const { return rotation_; }
     Vector3 GetScale() const { return scale_; }
     bool IsStageBounds() const { return isStageBounds_; }
+    bool IsTerrainModel() const { return isTerrainModel_; }
+	static TerrainTilingStats GetTerrainTilingStats();
     Vector3 GetCollisionOffset() const { return collisionOffset_; }
     Vector3 GetCollisionScale() const { return collisionScale_; }
     bool IsCollisionEnabled() const { return isCollisionEnabled_; }
@@ -56,12 +70,16 @@ public:
 
 private:
     std::unique_ptr<Object3d> object_;
+	std::unique_ptr<Object3d> farTerrainApron_;
+    std::string modelName_;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 rotation_ = { 0.0f, 0.0f, 0.0f };
     Vector3 scale_ = { 1.0f, 1.0f, 1.0f };
     Vector3 collisionOffset_ = { 0.0f, 0.0f, 0.0f };
     Vector3 collisionScale_ = { 1.0f, 1.0f, 1.0f };
     bool isStageBounds_ = false;
+    bool isTerrainModel_ = false;
+	static TerrainTilingStats terrainTilingStats_;
     bool isCollisionEnabled_ = true;
     bool useMeshCollider_ = false;
 

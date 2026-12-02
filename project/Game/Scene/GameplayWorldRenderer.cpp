@@ -73,6 +73,13 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 
 	if (context.showTestStage && context.obstacles) {
 		for (const auto& obstacle : *context.obstacles) {
+			if (obstacle->IsTerrainModel()) {
+				// 当たり判定用の地形は固定したまま、見た目だけを周囲へ循環配置する。
+				const Vector3 focusPosition = context.player ? context.player->GetPosition() : obstacle->GetPosition();
+				obstacle->DrawTiledTerrain(focusPosition, frustumPlanes);
+				Object3dCommon::GetInstance()->SetCommonDrawSettings();
+				continue;
+			}
 			Sphere obsSphere;
 			obsSphere.center = obstacle->GetPosition();
 			obsSphere.radius = MyMath::Length(obstacle->GetWorldHalfExtents());

@@ -12,6 +12,7 @@
 #include "engine/Input/Input.h"
 #include "engine/Scene/SceneManager.h"
 #include "engine/math/MyMath.h"
+#include "Game/obstacle/Obstacle.h"
 #include "externals/json.hpp"
 #include <Windows.h>
 #include <cstdio>
@@ -558,6 +559,13 @@ void GamePlayUIManager::UpdateUI() {
 				simulationManager_.get(),
 				[this](bool active) { SetDebugCameraActive(active); },
 			});
+			const Obstacle::TerrainTilingStats terrainStats = Obstacle::GetTerrainTilingStats();
+			ImGui::Separator();
+			ImGui::Text("地面遠景パフォーマンス");
+			ImGui::Text("描画呼び出し: %u（高詳細: %u）", terrainStats.drawCalls, terrainStats.highDetailDrawCalls);
+			ImGui::Text("描画三角形: %llu", static_cast<unsigned long long>(terrainStats.drawnTriangles));
+			ImGui::TextDisabled("旧3x3高詳細タイルなら: %llu 三角形", static_cast<unsigned long long>(terrainStats.legacyNineTileTriangles));
+			ImGui::Text("地面処理時間: %.3f ms", terrainStats.updateMilliseconds);
 		}
 
 		if (currentEngineSettingsTarget_ == 3) {
