@@ -4,6 +4,7 @@
 #include "SimulationBossEditor.h"
 #include "BossSpawnController.h"
 #include "EnemyFactory.h"
+#include "Game/enemy/JammerEnemy.h"
 #include "MissilePresetManager.h"
 #include "LockOnManager.h"
 #include "GamePlayScene.h"
@@ -178,6 +179,7 @@ SimulationBossEditorContext SimulationManager::MakeBossEditorContext() const {
 
 void SimulationManager::StartDebugTestArena() const {
 	if (!scene_ || !scene_->uiManager_) return;
+	scene_->mode_ = GamePlayScene::Mode::DebugTestArena;
 	scene_->ClearAllEnemyReferences();
 	scene_->enemies_.clear();
 	// 通常ステージの保存データには触れず、実行中の敵だけを検証用ボスに置き換える。
@@ -209,6 +211,142 @@ void SimulationManager::StartDebugTestArena() const {
 		}
 	}
 	scene_->uiManager_->bossTuningMessage_ = "テストアリーナを停止状態で開始しました。ボスは攻撃せず、プレイヤー弾だけで旧・新シールド判定を比較できます。";
+}
+
+void SimulationManager::StartJammingTestArena() const {
+#ifdef ENABLE_IMGUI
+	if (!scene_ || !scene_->player_ || !scene_->uiManager_) return;
+	Vector3 base = scene_->player_->GetPosition();
+	base.y = (std::max)(base.y, 12.0f);
+	scene_->mode_ = GamePlayScene::Mode::DebugTestArena;
+	scene_->ClearAllEnemyReferences();
+	scene_->enemies_.clear();
+	scene_->enemySpawnManager_.Clear();
+	ParticleManager* particles = scene_->environmentRenderer_ ? scene_->environmentRenderer_->GetParticleManager() : nullptr;
+	if (scene_->missileManager_) scene_->missileManager_->Initialize(particles);
+	if (scene_->enemyBulletManager_) scene_->enemyBulletManager_->Initialize();
+	if (scene_->explosionManager_) scene_->explosionManager_->ClearEffects();
+	scene_->gameOverSequence_.Reset();
+	scene_->bossClearSequence_.Reset();
+	scene_->bossEncounterState_.MarkBossSpawned();
+	scene_->pauseMenuState_.Reset();
+	// 途中のワープ・登場加速・特殊攻撃をテストへ持ち越さない。
+	scene_->warpExitPresentation_.Reset();
+	scene_->introBoostState_.Reset();
+	scene_->specialAttackState_.Reset();
+	scene_->songState_.Reset();
+	scene_->playerWeaponController_.Reset();
+	scene_->songFlightTrailRenderer_.Reset();
+	scene_->player_->SetSongActive(false);
+	const std::string modelName = scene_->player_->GetModelName();
+	scene_->player_->Initialize(modelName);
+	scene_->ApplyGameplayBalanceSettings();
+	scene_->player_->SetPosition(base);
+	scene_->player_->ChangeMode(PlayerMode::Gerwalk, true);
+	scene_->player_->SetRotation({0, 0, 0});
+	scene_->player_->SetVelocity({0, 0, 0});
+	auto jammer = std::make_unique<JammerEnemy>();
+	jammer->Initialize({base.x, base.y, base.z + 40.0f});
+	jammer->SetStationaryTestMode(true);
+	jammer->BeginJammingTest();
+	scene_->enemies_.push_back(std::move(jammer));
+	scene_->debugTestEnableShieldCollisionProjectileTest_ = false;
+	scene_->showSideShieldCollisionComparison_ = false;
+	scene_->showDebugColliders = false;
+	scene_->debugTestShowStage_ = true;
+	scene_->debugTestShowPlayer_ = true;
+	scene_->debugTestShowBoss_ = true;
+	scene_->debugTestShowProjectiles_ = true;
+	scene_->debugTestShowParticles_ = true;
+	scene_->debugTestShowHud_ = true;
+	scene_->uiManager_->simulationPlaybackMode_ = 1;
+	scene_->isEditorPreviewPlaying_ = true;
+	scene_->SetDebugCameraActive(false);
+	jammingTestMessage_ = "ジャミングテスト開始。敵は静止し、予兆→磁場→待機を繰り返します。範囲内／範囲外ボタンで妨害と残り時間を確認できます。";
+#endif
+}
+
+void SimulationManager::DrawJammingControls() const {
+#ifdef ENABLE_IMGUI
+	if (!scene_ || !scene_->uiManager_ || !ImGui::CollapsingHeader("ジャミング敵の調整・テスト", ImGuiTreeNodeFlags_DefaultOpen)) return;
+	ImGui::PushID("JammingTest");
+	GameplayBalanceSettings balance = scene_->gameplayBalanceSettings_.Get();
+	bool changed = ImGui::SliderFloat("磁場の最大半径", &balance.jammerFieldRadius, 5.0f, 300.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+	bool saveAfterEdit = ImGui::IsItemDeactivatedAfterEdit();
+	changed |= ImGui::SliderFloat("予兆の最大半径", &balance.jammerChargeRadius, 0.1f, balance.jammerFieldRadius, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+	saveAfterEdit |= ImGui::IsItemDeactivatedAfterEdit();
+	if (changed) scene_->gameplayBalanceSettings_.Set(balance, scene_->player_.get());
+	ImGui::TextDisabled("予兆は指定半径の1/3から拡大します。磁場を小さくすると予兆の上限も自動調整します。");
+	ImGui::TextDisabled("判定と見た目へ即時反映。ドラッグ終了時にゲームバランス設定へ保存します。");
+	const bool saveButton = ImGui::Button("ジャミング範囲を保存");
+	if (saveAfterEdit || saveButton) {
+		jammingTestMessage_ = scene_->SaveGameplayBalanceSettings()
+			? "ジャミング範囲を保存しました。" : "ジャミング範囲を保存できませんでした。";
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("保存値を読み込む")) jammingTestMessage_ = scene_->LoadGameplayBalanceSettings()
+		? "保存した範囲を反映しました。" : "設定を読み込めませんでした。";
+	ImGui::TextDisabled("保存先: resources/gameplay_balance_settings.json");
+	if (ImGui::Button("ジャミングのテストステージを開始")) StartJammingTestArena();
+	ImGui::TextWrapped("実行時の敵をテスト用1体へ置き換えます。ステージJSONは変更しません。プレイヤーはガウォーク、敵は静止で開始します。");
+	JammerEnemy* jammer = nullptr;
+	for (const auto& enemy : scene_->enemies_) {
+		if (auto* candidate = dynamic_cast<JammerEnemy*>(enemy.get()); candidate && !candidate->IsDead() && candidate->IsStationaryTestMode()) {
+			jammer = candidate;
+			break;
+		}
+	}
+	if (jammer && scene_->IsDebugTestArenaMode()) {
+		const auto phase = jammer->GetJammingPhase();
+		const char* phaseName = phase == JammingWeaponState::Phase::Charging ? "予兆"
+			: (phase == JammingWeaponState::Phase::Active ? "磁場展開中" : "再使用待ち");
+		ImGui::Text("状態: %s / 現在の半径: %.1f / 最大: %.1f", phaseName, jammer->GetJammingRadius(), JammerEnemy::GetFieldRadius());
+		ImGui::Text("予兆の最大半径: %.1f", JammerEnemy::GetChargeRadius());
+		if (ImGui::Button("今すぐ発動（予兆から）")) jammer->BeginJammingTest();
+		ImGui::SameLine();
+		if (ImGui::Button(scene_->isEditorPreviewPlaying_ ? "テストを停止" : "テストを再生")) scene_->isEditorPreviewPlaying_ = !scene_->isEditorPreviewPlaying_;
+		if (ImGui::Button("全展開で停止して範囲を確認")) {
+			jammer->PreviewFullFieldForTest();
+			scene_->isEditorPreviewPlaying_ = false;
+		}
+		if (ImGui::Button("予兆の最大サイズで停止して確認")) {
+			jammer->PreviewChargeForTest();
+			scene_->isEditorPreviewPlaying_ = false;
+		}
+		ImGui::TextDisabled("停止中も半径を変更できます。妨害の判定は「テストを再生」で進みます。");
+		if (scene_->player_) {
+			const auto movePlayer = [&](float distance) {
+				Vector3 position = jammer->GetPosition();
+				position.z -= distance;
+				scene_->player_->SetPosition(position);
+				scene_->player_->SetVelocity({0, 0, 0});
+				scene_->player_->ChangeMode(PlayerMode::Gerwalk, true);
+			};
+			if (ImGui::Button("範囲内へ移動")) movePlayer(JammerEnemy::GetFieldRadius() * 0.5f);
+			ImGui::SameLine();
+			if (ImGui::Button("範囲外へ移動")) movePlayer(JammerEnemy::GetFieldRadius() + 20.0f);
+			if (ImGui::Button("プレイヤーの妨害を解除")) scene_->player_->ClearJamming();
+			const Vector3 offset = MyMath::Subtract(scene_->player_->GetPosition(), jammer->GetPosition());
+			ImGui::Text("敵との距離: %.1f / 妨害残り: %.1f秒", MyMath::Length(offset), scene_->player_->GetJammingRemainingFrames() / 60.0f);
+			ImGui::TextDisabled("範囲外へ出た後も残り3秒で解除。停止中は発動サイクルと妨害時間も止まります。");
+		}
+	}
+	if (!jammingTestMessage_.empty()) ImGui::TextWrapped("%s", jammingTestMessage_.c_str());
+	ImGui::PopID();
+#endif
+}
+
+void SimulationManager::StartSpecialAttackTest() const {
+#ifdef ENABLE_IMGUI
+	// 静止した標的とプレイヤー視点を使い、敵AIや残っている弾に邪魔されず確認する。
+	StartJammingTestArena();
+	if (!scene_ || !scene_->player_) return;
+	const GameplayBalanceSettings& balance = scene_->gameplayBalanceSettings_.Get();
+	scene_->specialAttackState_.Reset();
+	if (scene_->specialAttackState_.TryStart(balance.specialAttackCost, balance.specialAttackCutInFrames)) {
+		scene_->player_->SetSpecialAttackActive(true);
+	}
+#endif
 }
 
 bool SimulationManager::SaveCurrentSimulationLayoutToSceneJson(const std::string &filePath) {
@@ -253,6 +391,7 @@ bool SimulationManager::LoadBossThrusterSettings(const std::string& filePath, bo
 
 void SimulationManager::DrawBossBattleControls() {
 	if (!scene_ || !scene_->uiManager_) return;
+	DrawJammingControls();
 	SimulationBossEditor::DrawControls(MakeBossEditorContext());
 }
 
@@ -392,6 +531,7 @@ void SimulationManager::DrawSimulationScreenUI() {
 	} else if (scene_->uiManager_->currentSimulationTarget_ == 1) {
 		scene_->missilePresetManager_->DrawMissileSettingsUI();
 	} else if (scene_->uiManager_->currentSimulationTarget_ == 2) {
+		DrawJammingControls();
 		ImGui::Text("=== 敵の出現とルート ===");
 		ImGui::Text("Lock-on: %s", scene_->targetSelection_.HasLockedEnemy() ? "LOCKED" : "NONE");
 		ImGui::Text("Tab: ターゲットロック / X: ロック解除 / F2: シミュレーションを閉じる");

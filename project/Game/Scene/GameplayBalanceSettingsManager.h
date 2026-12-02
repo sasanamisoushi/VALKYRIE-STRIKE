@@ -12,9 +12,12 @@ struct GameplayBalanceSettings {
 	float specialAttackCost = 50.0f;
 	float spGaugeRecoveryPerSecond = 3.0f;
 	int specialAttackDurationFrames = 180;
+	int specialAttackCutInFrames = 45;
 	int specialAttackFireIntervalFrames = 6;
 	int songDurationFrames = 900;
 	int bossMaxActiveMinions = 6;
+	float jammerFieldRadius = 80.0f;
+	float jammerChargeRadius = 8.0f;
 	// ファイターの低空高速飛行時に、カメラ近傍を後方へ流すスピード線。
 	bool speedRushEnabled = true;
 	float speedRushMaxAltitude = 24.0f;

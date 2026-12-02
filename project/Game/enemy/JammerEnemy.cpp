@@ -6,64 +6,64 @@
 #include <cmath>
 
 namespace {
-constexpr const char* kFieldModel = "JammerWeaponField";
-constexpr const char* kActiveRingModel = "JammerWeaponActiveRing";
-constexpr const char* kChargeRingModel = "JammerWeaponChargeRing";
+constexpr float kTwoPi = 6.28318530718f;
 
-void PrepareFieldModels() {
-    ModelManager* models = ModelManager::GetInstance();
-    if (!models->FindModel(kFieldModel)) {
-        models->CreateSphereModel(kFieldModel, 24);
-        Model* field = models->FindModel(kFieldModel);
-        field->SetTextureFilePath("resources/white1x1.png");
-        field->SetEnableLighting(false);
-        field->SetColor({ 0.08f, 0.65f, 0.85f, 0.055f });
-        field->SetFresnelEmission(3.0f, 0.65f);
-        field->SetAlphaReference(0.0f);
-    }
-    const char* names[] = { kActiveRingModel, kChargeRingModel };
-    const Vector4 colors[] = { {0.12f, 0.90f, 1.0f, 0.55f}, {1.0f, 0.45f, 0.08f, 0.75f} };
-    for (int i = 0; i < 2; ++i) {
-        if (models->FindModel(names[i])) continue;
-        models->CreateRingModel(names[i], 96, 1.0f, 0.990f);
-        Model* ring = models->FindModel(names[i]);
-        ring->SetTextureFilePath("resources/white1x1.png");
-        ring->SetEnableLighting(false);
-        ring->SetColor(colors[i]);
-        ring->SetAlphaReference(0.0f);
-    }
+void PrepareDigitalMaterial(Model& model) {
+    model.SetTextureFilePath("resources/white1x1.png");
+    model.SetEnableLighting(false);
+    model.SetAlphaReference(0.0f);
 }
 }
 
 void JammerEnemy::Initialize(const Vector3 &position) {
     Enemy::Initialize(position);
     weaponState_.Reset();
-    PrepareFieldModels();
+    fieldAnimationTime_ = 0.0f;
+    ModelCommon* modelCommon = ModelManager::GetInstance()->GetModelCommon();
+    fieldModel_ = std::make_unique<Model>();
+    fieldModel_->InitializeSphere(modelCommon, 32);
+    for (auto& model : waveModels_) {
+        model = std::make_unique<Model>();
+        model->InitializeSphere(modelCommon, 32);
+        PrepareDigitalMaterial(*model);
+    }
+    ringModel_ = std::make_unique<Model>();
+    ringModel_->InitializeRing(modelCommon, 128, 1.0f, 0.992f);
+    PrepareDigitalMaterial(*fieldModel_);
+    PrepareDigitalMaterial(*ringModel_);
 
     // 見た目を少し変える（黄色にするなど）
     if (Object3d* obj = GetObject3d(); obj && obj->GetModel()) {
         obj->GetModel()->SetColor({ 0.8f, 0.8f, 0.1f, 1.0f });
     }
 
-    // ジャミングフィールドの球体エフェクトを初期化
+    // 外周のデジタル格子と、中心から広がる3層の電磁波。
     jammingSphere_ = std::make_unique<Object3d>();
     jammingSphere_->Initialize(Object3dCommon::GetInstance());
-    jammingSphere_->SetModel(kFieldModel);
+    jammingSphere_->SetModelPointer(fieldModel_.get());
+    for (size_t i = 0; i < waveShells_.size(); ++i) {
+        auto& wave = waveShells_[i];
+        wave = std::make_unique<Object3d>();
+        wave->Initialize(Object3dCommon::GetInstance());
+        wave->SetModelPointer(waveModels_[i].get());
+    }
     for (auto& ring : fieldRings_) {
         ring = std::make_unique<Object3d>();
         ring->Initialize(Object3dCommon::GetInstance());
-        ring->SetModel(kActiveRingModel);
+        ring->SetModelPointer(ringModel_.get());
     }
     UpdateModel();
 }
 
 void JammerEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
     // 移動AIは共有するが、通常弾ではなく磁場を武器として使う。
-    Enemy::Update(playerPos, nullptr, obstacles);
+    if (!stationaryTestMode_) Enemy::Update(playerPos, nullptr, obstacles);
     if (IsDead()) return;
+    // ゲーム更新時だけ進める。ImGuiで停止したプレビューは完全に静止する。
+    fieldAnimationTime_ = std::fmod(fieldAnimationTime_ + 1.0f / 60.0f, 60.0f);
     ResetAttackTimer(0);
     const Vector3 offset = MyMath::Subtract(playerPos, GetPosition());
-    const float triggerRadius = JammingWeaponState::kRadius * 1.5f;
+    const float triggerRadius = fieldRadius_ * 1.5f;
     weaponState_.Advance(MyMath::Dot(offset, offset) <= triggerRadius * triggerRadius);
     UpdateModel();
 }
@@ -73,18 +73,26 @@ void JammerEnemy::Draw() {
 
 }
 
+float JammerEnemy::GetJammingVisualRadius() const {
+    if (IsDead()) return 0.0f;
+    return weaponState_.GetPhase() == JammingWeaponState::Phase::Charging
+        ? weaponState_.GetChargeRadius(chargeRadius_, fieldRadius_) : GetJammingRadius();
+}
+
 void JammerEnemy::DrawTransparent() {
     if (IsDead() || weaponState_.GetPhase() == JammingWeaponState::Phase::Cooldown) return;
+    UpdateModel(); // 停止中のImGui調整も、同じフレームの見た目へ反映する。
     Object3dCommon* common = Object3dCommon::GetInstance();
-    if (weaponState_.GetPhase() == JammingWeaponState::Phase::Active && jammingSphere_) {
-        common->SetAlphaBlendDrawSettings();
-        jammingSphere_->Update();
-        jammingSphere_->Draw();
+    common->SetAdditiveFieldDrawSettings();
+    // 面を塗らず、格子・信号片・波面だけを加算発光させる。
+    if (jammingSphere_) jammingSphere_->Draw();
+    if (weaponState_.GetPhase() == JammingWeaponState::Phase::Active) {
+        for (const auto& wave : waveShells_) {
+            if (wave) wave->Draw();
+        }
     }
-    common->SetEffectDrawSettings();
     for (const auto& ring : fieldRings_) {
         if (!ring) continue;
-        ring->Update();
         ring->Draw();
     }
     common->SetCommonDrawSettings();
@@ -93,22 +101,43 @@ void JammerEnemy::DrawTransparent() {
 void JammerEnemy::UpdateModel() {
     Enemy::UpdateModel();
     const bool charging = weaponState_.GetPhase() == JammingWeaponState::Phase::Charging;
-    const float progress = weaponState_.GetChargeProgress();
-    const float radius = charging ? 4.0f + progress * 8.0f + std::sin(progress * 25.0f) * 0.5f
-        : (std::max)(0.01f, weaponState_.GetRadius());
+    const float radius = charging ? weaponState_.GetChargeRadius(chargeRadius_, fieldRadius_)
+        : (std::max)(0.01f, weaponState_.GetRadius(fieldRadius_));
+    if (fieldModel_) {
+        fieldModel_->SetColor(charging ? Vector4{1.0f, 0.40f, 0.06f, 0.26f} : Vector4{0.10f, 0.70f, 1.0f, 0.24f});
+        fieldModel_->SetProceduralEnergy(fieldAnimationTime_, 0.65f, 32.0f, 0, 2);
+    }
+    if (ringModel_) {
+        ringModel_->SetColor(charging ? Vector4{1.0f, 0.47f, 0.08f, 0.65f} : Vector4{0.15f, 0.85f, 1.0f, 0.55f});
+        ringModel_->SetProceduralEnergy(fieldAnimationTime_, 1.0f, 48.0f, 0, 3);
+    }
     if (jammingSphere_) {
         jammingSphere_->SetScale({ radius, radius, radius });
         jammingSphere_->SetTranslate(GetPosition());
         jammingSphere_->Update();
     }
+    for (size_t i = 0; i < waveShells_.size(); ++i) {
+        if (!waveShells_[i]) continue;
+        const float phase = std::fmod(fieldAnimationTime_ * 0.75f + static_cast<float>(i) / 3.0f, 1.0f);
+        // 0と1の両端で小さく滑らかに消す。波が中心へ瞬間移動する継ぎ目を隠す。
+        const float envelope = std::clamp(phase * 8.0f, 0.0f, 1.0f)
+            * std::clamp((1.0f - phase) * 5.0f, 0.0f, 1.0f);
+        const float waveRadius = (std::max)(0.0001f, radius * phase);
+        waveModels_[i]->SetColor({0.14f, 0.88f, 1.0f, 0.32f * envelope});
+        waveModels_[i]->SetProceduralEnergy(fieldAnimationTime_, 1.05f, 24.0f, 0, 2);
+        waveShells_[i]->SetScale({waveRadius, waveRadius, waveRadius});
+        waveShells_[i]->SetTranslate(GetPosition());
+        waveShells_[i]->SetRotate({0.0f, static_cast<float>(i) * kTwoPi / 3.0f, 0.0f});
+        waveShells_[i]->Update();
+    }
     for (size_t i = 0; i < fieldRings_.size(); ++i) {
         if (!fieldRings_[i]) continue;
-        fieldRings_[i]->SetModel(charging ? kChargeRingModel : kActiveRingModel);
         fieldRings_[i]->SetScale({ radius, radius, radius });
         fieldRings_[i]->SetTranslate(GetPosition());
         constexpr float kHalfPi = 1.57079632679f;
-        fieldRings_[i]->SetRotate(i == 0 ? Vector3{0, 0, 0}
-            : (i == 1 ? Vector3{kHalfPi, 0, 0} : Vector3{0, kHalfPi, 0}));
+        const float spin = fieldAnimationTime_ * (charging ? 0.35f : 0.18f);
+        fieldRings_[i]->SetRotate(i == 0 ? Vector3{0, 0, spin}
+            : (i == 1 ? Vector3{kHalfPi, spin, 0} : Vector3{spin, kHalfPi, 0}));
         fieldRings_[i]->Update();
     }
 }

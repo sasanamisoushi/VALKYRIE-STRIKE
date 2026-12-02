@@ -18,6 +18,8 @@ public:
 
 	//エフェクト用描画設定
 	void SetEffectDrawSettings();
+	// 空間に広がる発光フィールド用。描画先のαを保ち、Game Viewの背景が透けるのを防ぐ。
+	void SetAdditiveFieldDrawSettings();
 
 	// 常時見せたい発光用。深度テストを行わず、機体や地形の裏でも光を失わない。
 	void SetOverlayEffectDrawSettings();
@@ -65,6 +67,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> overlayPipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> effectPipelineState_;
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> additiveFieldPipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> overlayEffectPipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> thrusterPipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> speedTrailPipelineState_;

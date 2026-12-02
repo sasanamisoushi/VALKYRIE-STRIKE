@@ -72,6 +72,34 @@ void PlayerPresentationController::InitializeGuardBarrier() {
 	guardBarrierRing_->Initialize(Object3dCommon::GetInstance());
 	guardBarrierRing_->SetModel("PlayerGuardShieldRing");
 	guardBarrierPulse_ = 0.0f;
+	// 機体中心のソフトなオーラ。画像ではなくシェーダーで光と放射線を生成する。
+	specialAttackGlowModel_ = std::make_unique<Model>();
+	specialAttackGlowModel_->InitializePlane(ModelManager::GetInstance()->GetModelCommon());
+	specialAttackGlowModel_->SetEnableLighting(false);
+	specialAttackGlowModel_->SetColor({0.40f, 0.55f, 1.0f, 0.65f});
+	specialAttackGlow_ = std::make_unique<Object3d>();
+	specialAttackGlow_->Initialize(Object3dCommon::GetInstance());
+	specialAttackGlow_->SetModelPointer(specialAttackGlowModel_.get());
+}
+
+void PlayerPresentationController::DrawSpecialAttackGlow(Camera* camera, const Vector3& center,
+	float radius, float intensity, float time) const {
+	if (!camera || !specialAttackGlow_ || !specialAttackGlowModel_ || intensity <= 0.0f) return;
+	const Vector3 toCamera = {camera->GetTranslate().x - center.x,
+		camera->GetTranslate().y - center.y, camera->GetTranslate().z - center.z};
+	const float length = std::sqrt(toCamera.x * toCamera.x + toCamera.y * toCamera.y + toCamera.z * toCamera.z);
+	const Vector3 normal = length > 0.001f ? Scale(toCamera, 1.0f / length) : Vector3{0.0f, 0.0f, -1.0f};
+	const float pitch = -std::asin(std::clamp(normal.y, -1.0f, 1.0f));
+	const float yaw = std::atan2(normal.x, normal.z);
+	specialAttackGlow_->SetQuaternionRotate(MyMath::Multiply(
+		MyMath::MakeAxisAngle({0.0f, 1.0f, 0.0f}, yaw), MyMath::MakeAxisAngle({1.0f, 0.0f, 0.0f}, pitch)));
+	specialAttackGlow_->SetScale({radius * 1.8f, radius * 1.8f, 1.0f});
+	specialAttackGlow_->SetTranslate(Add(center, Scale(normal, radius * 0.45f)));
+	specialAttackGlowModel_->SetProceduralEnergy(time, intensity * presentationAlpha_, 1.0f, 0, 4);
+	specialAttackGlow_->Update(camera);
+	Object3dCommon::GetInstance()->SetAdditiveFieldDrawSettings();
+	specialAttackGlow_->Draw();
+	Object3dCommon::GetInstance()->SetCommonDrawSettings();
 }
 
 std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechModel() {

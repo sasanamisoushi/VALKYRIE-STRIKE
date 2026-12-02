@@ -80,6 +80,14 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 		editInt("寿命フレーム##normal", &missileSettings.normalLifeTime, 1, 3600);
 		ImGui::TreePop();
 	}
+	if (ImGui::TreeNode("ジャミング敵")) {
+		editFloat("磁場の最大半径", &balance.jammerFieldRadius, 5.0f, 300.0f, "%.1f");
+		editFloat("予兆の最大半径", &balance.jammerChargeRadius, 0.1f, balance.jammerFieldRadius, "%.1f");
+		ImGui::TextDisabled("予兆は指定半径の1/3から拡大します。磁場を小さくすると予兆の上限も自動調整します。");
+		ImGui::TextDisabled("出現済み・新規の敵へ即時反映します。判定と見た目は共通の半径です。");
+		ImGui::TextWrapped("「敵・障害物」または「敵 & イベント」のジャミング敵の調整・テストから、専用テストを開始できます。");
+		ImGui::TreePop();
+	}
 	if (ImGui::TreeNode("誘導ミサイル")) {
 		editFloat("速度##homing", &missileSettings.homingSpeed, 0.01f, 10.0f, "%.2f");
 		editFloat("追尾力##homing", &missileSettings.homingStrength, 0.0f, 1.0f, "%.2f");
@@ -123,6 +131,12 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 		editFloat("必殺技SP消費", &balance.specialAttackCost, 0.0f, 100.0f, "%.1f");
 		editFloat("SP回復/秒", &balance.spGaugeRecoveryPerSecond, 0.0f, 60.0f, "%.1f");
 		editInt("必殺技時間フレーム", &balance.specialAttackDurationFrames, 1, 3600);
+		editInt("必殺技カットイン時間フレーム", &balance.specialAttackCutInFrames, 1, 180);
+		ImGui::TextDisabled("カットイン後に発射開始。45フレーム = 0.75秒。必殺技時間は発射中の長さです。");
+		if (context.startSpecialAttackTest && ImGui::Button("テストステージで必殺技演出を再生")) {
+			context.startSpecialAttackTest();
+		}
+		ImGui::TextDisabled("実行中の敵を静止した標的へ置き換えます。ステージJSONは変更しません。");
 		editInt("必殺技発射間隔フレーム", &balance.specialAttackFireIntervalFrames, 1, 300);
 		editInt("歌の継続フレーム", &balance.songDurationFrames, 60, 7200);
 		editInt("ボス増援の同時上限", &balance.bossMaxActiveMinions, 0, 24);

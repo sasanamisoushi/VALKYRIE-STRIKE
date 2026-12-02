@@ -7,6 +7,8 @@
     "homing_speed": 0.75,
     "homing_strength": 0.08500000089406967,
     "homing_trail_width": 0.5,
+    "jammer_charge_radius": 5.400000095367432,
+    "jammer_field_radius": 9.399999618530273,
     "low_altitude_dust_emission_multiplier": 0.3400000035762787,
     "low_altitude_dust_enabled": true,
     "low_altitude_dust_lifetime_multiplier": 0.3499999940395355,
@@ -30,6 +32,10 @@
         "lock_distance": 200.0,
         "max_multi_lock": 8,
         "max_speed": 0.23999999463558197,
+        "missile_reload_rate_multiplier": 1.0,
+        "multi_lock_acquire_rate_multiplier": 2.5,
+        "normal_damage_multiplier": 0.699999988079071,
+        "normal_fire_rate_multiplier": 1.0,
         "pitch_speed": 0.017999999225139618,
         "roll_speed": 0.029999999329447746,
         "yaw_speed": 0.017000000923871994
@@ -43,6 +49,10 @@
         "lock_distance": 100.0,
         "max_multi_lock": 4,
         "max_speed": 0.14000000059604645,
+        "missile_reload_rate_multiplier": 1.2000000476837158,
+        "multi_lock_acquire_rate_multiplier": 1.0,
+        "normal_damage_multiplier": 1.2999999523162842,
+        "normal_fire_rate_multiplier": 1.399999976158142,
         "pitch_speed": 0.019999999552965164,
         "roll_speed": 0.009999999776482582,
         "yaw_speed": 0.024000000208616257
@@ -56,6 +66,10 @@
         "lock_distance": 60.0,
         "max_multi_lock": 2,
         "max_speed": 0.2199999988079071,
+        "missile_reload_rate_multiplier": 1.0,
+        "multi_lock_acquire_rate_multiplier": 1.0,
+        "normal_damage_multiplier": 1.0,
+        "normal_fire_rate_multiplier": 1.0,
         "pitch_speed": 0.019999999552965164,
         "roll_speed": 0.019999999552965164,
         "yaw_speed": 0.019999999552965164
@@ -64,6 +78,7 @@
     "song_duration_frames": 900,
     "sp_recovery_per_second": 3.0,
     "special_attack_cost": 50.0,
+    "special_attack_cutin_frames": 45,
     "special_attack_duration_frames": 180,
     "special_attack_fire_interval_frames": 6,
     "speed_rush_enabled": true,
@@ -75,6 +90,20 @@
     "speed_rush_particle_speed": 0.6200000047683716,
     "speed_rush_spawn_distance": 8.0,
     "speed_rush_spawn_half_height": 2.799999952316284,
-    "speed_rush_spawn_half_width": 5.5
+    "speed_rush_spawn_half_width": 5.5,
+    "transform_physics": {
+      "camera_blend_duration": 0.30000001192092896,
+      "fg_brake_damping": 0.05000000074505806,
+      "fg_brake_duration": 0.25,
+      "fg_turn_boost_mult": 2.5,
+      "gf_boost_duration": 0.800000011920929,
+      "gf_camera_extra_back": 2.4,
+      "gf_camera_follow_speed": 6.2,
+      "gf_camera_fov_degrees": 12.0,
+      "gf_charge_duration": 0.15000000596046448,
+      "gf_homing_cut_time": 0.30000001192092896,
+      "gf_initial_speed_mul": 1.7000000476837158,
+      "transform_cooldown": 0.3499999940395355
+    }
   }
 }

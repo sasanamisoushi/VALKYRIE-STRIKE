@@ -128,7 +128,7 @@ bool GameplayUpdateCoordinator::UpdateEnemyAndWavePhase(const GameplayEnemyPhase
 		}
 	}
 
-	if (context.enemyUpdateCoordinator) {
+	if (context.enemyUpdateCoordinator && !context.suppressWaveProgression) {
 		Vector3 targetBossPos = playerPos;
 		const Boss::Tuning* bossTuning = nullptr;
 		if (context.uiManager) {
@@ -394,6 +394,7 @@ void GameplayUpdateCoordinator::UpdateSceneCamera(const GameplayCameraUpdateCont
 					context.warpExitPresentation->UpdateCamera(context.camera, context.player);
 				} else if (context.cameraManager && context.cameraManager->IsCinematicLockOnEnabled() &&
 					!context.player->IsTransformCameraActive() &&
+					!context.player->IsSpecialAttackActive() &&
 					context.targetSelection && context.targetSelection->HasAliveLockedEnemy()) {
 					context.cameraManager->UpdateCinematicLockOnCamera(
 						context.camera, context.targetSelection->GetLockedEnemy(), context.player->GetPosition());
