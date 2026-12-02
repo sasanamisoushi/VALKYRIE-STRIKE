@@ -21,6 +21,8 @@ std::unique_ptr<BaseScene> SceneFactory::CreateScene(const std::string &sceneNam
 		newScene = std::make_unique<GamePlayScene>(GamePlayScene::Mode::CodexDemo);
 	} else if (sceneName == "ATTRACT_DEMO") {
 		newScene = std::make_unique<GamePlayScene>(GamePlayScene::Mode::AttractDemo);
+	} else if (sceneName == "SHIELD_TEST_ARENA") {
+		newScene = std::make_unique<GamePlayScene>(GamePlayScene::Mode::DebugTestArena);
 	} else if (sceneName == "GAMEOVER") {
 		newScene = std::make_unique<GameOverScene>(SceneManager::GetInstance()->GetMissionResult());
 	} else if (sceneName == "CLEAR") {

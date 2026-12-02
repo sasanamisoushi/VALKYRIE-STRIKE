@@ -5,6 +5,7 @@
 #include "AttractDemoState.h"
 #include "BossClearSequenceController.h"
 #include "BossEncounterState.h"
+#include "Game/enemy/Enemy.h"
 #include "GameOverSequence.h"
 #include "IntroBoostState.h"
 #include "LockOnManager.h"
@@ -181,6 +182,14 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 	}
 
 	const bool isJammed = context.lockOnManager && context.lockOnManager->IsPlayerJammed(context.activeCamera);
+	if (context.showDebugTargetCircle) {
+		for (const auto& enemy : *context.enemies) {
+			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
+				reticleOverlayRenderer_.DrawDebugPreviewTargetCircle(enemy.get(), context.activeCamera);
+				break;
+			}
+		}
+	}
 	reticleOverlayRenderer_.DrawLockAndAimCursor(
 		context.player, context.targetSelection->GetLockedEnemy(), context.targetSelection->GetAimAssistEnemy(),
 		context.lockOnManager, context.activeCamera, isJammed);

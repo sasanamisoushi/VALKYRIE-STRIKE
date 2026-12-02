@@ -15,6 +15,7 @@ void GameplayBalanceSettingsManager::CaptureDefaults(Player* player) {
 	for (int mode = 0; mode < 3; ++mode) {
 		settings_.playerModes[mode] = player->GetModeParams(static_cast<PlayerMode>(mode));
 	}
+	settings_.transformPhysics = player->GetTransformPhysicsParams();
 }
 
 void GameplayBalanceSettingsManager::Set(
@@ -73,6 +74,8 @@ void GameplayBalanceSettingsManager::Apply(
 			player->SetModeParams(static_cast<PlayerMode>(mode), settings_.playerModes[mode]);
 			settings_.playerModes[mode] = player->GetModeParams(static_cast<PlayerMode>(mode));
 		}
+		player->SetTransformPhysicsParams(settings_.transformPhysics);
+		settings_.transformPhysics = player->GetTransformPhysicsParams();
 	}
 }
 
@@ -128,6 +131,24 @@ bool GameplayBalanceSettingsManager::Load(
 		readFloat("low_altitude_dust_scale_multiplier", loaded.lowAltitudeDustScaleMultiplier);
 		readFloat("low_altitude_dust_lifetime_multiplier", loaded.lowAltitudeDustLifetimeMultiplier);
 		readFloat("low_altitude_dust_opacity_multiplier", loaded.lowAltitudeDustOpacityMultiplier);
+		if (source.contains("transform_physics") && source["transform_physics"].is_object()) {
+			const json& transform = source["transform_physics"];
+			auto getTransformFloat = [&transform](const char* name, float& value) {
+				if (transform.contains(name) && transform[name].is_number()) value = transform[name].get<float>();
+			};
+			getTransformFloat("fg_brake_duration", loaded.transformPhysics.fgBrakeDuration);
+			getTransformFloat("fg_brake_damping", loaded.transformPhysics.fgBrakeDamping);
+			getTransformFloat("fg_turn_boost_mult", loaded.transformPhysics.fgTurnBoostMult);
+			getTransformFloat("gf_boost_duration", loaded.transformPhysics.gfBoostDuration);
+			getTransformFloat("gf_charge_duration", loaded.transformPhysics.gfChargeDuration);
+			getTransformFloat("camera_blend_duration", loaded.transformPhysics.cameraBlendDuration);
+			getTransformFloat("gf_camera_fov_degrees", loaded.transformPhysics.gfCameraFovDegrees);
+			getTransformFloat("gf_camera_extra_back", loaded.transformPhysics.gfCameraExtraBack);
+			getTransformFloat("gf_camera_follow_speed", loaded.transformPhysics.gfCameraFollowSpeed);
+			getTransformFloat("gf_initial_speed_mul", loaded.transformPhysics.gfInitialSpeedMul);
+			getTransformFloat("gf_homing_cut_time", loaded.transformPhysics.gfHomingCutTime);
+			getTransformFloat("transform_cooldown", loaded.transformPhysics.transformCooldown);
+		}
 
 		if (missileSettings) {
 			readFloat("normal_speed", missileSettings->normalSpeed);
@@ -164,6 +185,10 @@ bool GameplayBalanceSettingsManager::Load(
 				getFloat("roll_speed", target.rollSpeed);
 				getFloat("lock_angle_dot", target.lockOnAngleDot);
 				getFloat("lock_distance", target.maxLockOnDistance);
+				getFloat("normal_damage_multiplier", target.normalDamageMultiplier);
+				getFloat("normal_fire_rate_multiplier", target.normalFireRateMultiplier);
+				getFloat("multi_lock_acquire_rate_multiplier", target.multiLockAcquireRateMultiplier);
+				getFloat("missile_reload_rate_multiplier", target.missileReloadRateMultiplier);
 				if (p.contains("max_multi_lock") && p["max_multi_lock"].is_number_integer()) {
 					target.maxMultiLock = p["max_multi_lock"].get<int>();
 				}
@@ -204,6 +229,10 @@ bool GameplayBalanceSettingsManager::Save(
 			{ "can_guard", p.canGuard },
 			{ "can_melee", p.canMelee },
 			{ "max_multi_lock", p.maxMultiLock },
+			{ "normal_damage_multiplier", p.normalDamageMultiplier },
+			{ "normal_fire_rate_multiplier", p.normalFireRateMultiplier },
+			{ "multi_lock_acquire_rate_multiplier", p.multiLockAcquireRateMultiplier },
+			{ "missile_reload_rate_multiplier", p.missileReloadRateMultiplier },
 			{ "lock_angle_dot", p.lockOnAngleDot },
 			{ "lock_distance", p.maxLockOnDistance },
 		});
@@ -246,6 +275,20 @@ bool GameplayBalanceSettingsManager::Save(
 			{ "homing_trail_width", missiles.homingTrailWidth },
 			{ "homing_lifetime", missiles.homingLifeTime },
 			{ "muzzle_offset", missiles.muzzleOffset },
+			{ "transform_physics", {
+				{ "fg_brake_duration", settings_.transformPhysics.fgBrakeDuration },
+				{ "fg_brake_damping", settings_.transformPhysics.fgBrakeDamping },
+				{ "fg_turn_boost_mult", settings_.transformPhysics.fgTurnBoostMult },
+				{ "gf_boost_duration", settings_.transformPhysics.gfBoostDuration },
+				{ "gf_charge_duration", settings_.transformPhysics.gfChargeDuration },
+				{ "camera_blend_duration", settings_.transformPhysics.cameraBlendDuration },
+				{ "gf_camera_fov_degrees", settings_.transformPhysics.gfCameraFovDegrees },
+				{ "gf_camera_extra_back", settings_.transformPhysics.gfCameraExtraBack },
+				{ "gf_camera_follow_speed", settings_.transformPhysics.gfCameraFollowSpeed },
+				{ "gf_initial_speed_mul", settings_.transformPhysics.gfInitialSpeedMul },
+				{ "gf_homing_cut_time", settings_.transformPhysics.gfHomingCutTime },
+				{ "transform_cooldown", settings_.transformPhysics.transformCooldown },
+			} },
 			{ "player_modes", modes },
 		} }
 	};

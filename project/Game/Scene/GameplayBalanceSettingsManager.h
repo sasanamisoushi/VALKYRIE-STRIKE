@@ -8,6 +8,7 @@
 // ゲームプレイ全体のバランス設定値。
 struct GameplayBalanceSettings {
 	std::array<PlayerModeParams, 3> playerModes{};
+	TransformPhysicsParams transformPhysics{};
 	float specialAttackCost = 50.0f;
 	float spGaugeRecoveryPerSecond = 3.0f;
 	int specialAttackDurationFrames = 180;

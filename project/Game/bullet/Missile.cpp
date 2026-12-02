@@ -13,6 +13,22 @@ namespace {
 	constexpr float kTargetPassedDistance = 32.0f;
 	constexpr float kTargetBehindDotThreshold = -0.15f;
 	constexpr int kMissedTargetRemainingFrames = 30;
+	constexpr const char* kBeamCoreModel = "PlayerMachineGunBeamCore";
+	constexpr const char* kBeamSheathModel = "PlayerMachineGunBeamSheath";
+	constexpr const char* kBeamGlowModel = "PlayerMachineGunBeamGlow";
+
+	void PrepareBeamModel(const char* name, const Vector4& color) {
+		ModelManager* models = ModelManager::GetInstance();
+		if (models->FindModel(name)) return;
+		// 専用の滑らかなメッシュを伸長する。共有Sphereの材質を変更しない。
+		models->CreateSphereModel(name, 12);
+		if (Model* model = models->FindModel(name)) {
+			model->SetTextureFilePath("resources/white1x1.png");
+			model->SetEnableLighting(false);
+			model->SetColor(color);
+			model->SetAlphaReference(0.0f);
+		}
+	}
 
 	float LengthSq(const Vector3 &value) {
 		return value.x * value.x + value.y * value.y + value.z * value.z;
@@ -68,11 +84,21 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 
 	object_ = std::make_unique<Object3d>();
 	object_->Initialize(Object3dCommon::GetInstance());
-	object_->SetModel("Sphere");
-
+	beamSheath_.reset();
+	beamGlow_.reset();
 	if (type_ == MissileType::Normal) {
-		if (object_->GetModel()) object_->GetModel()->SetColor({ 1.0f, 1.0f, 0.0f, 1.0f });
+		PrepareBeamModel(kBeamCoreModel, { 0.92f, 1.0f, 1.0f, 1.0f });
+		PrepareBeamModel(kBeamSheathModel, { 0.12f, 1.0f, 0.72f, 0.42f });
+		PrepareBeamModel(kBeamGlowModel, { 0.05f, 0.70f, 0.85f, 0.14f });
+		object_->SetModel(kBeamCoreModel);
+		beamSheath_ = std::make_unique<Object3d>();
+		beamSheath_->Initialize(Object3dCommon::GetInstance());
+		beamSheath_->SetModel(kBeamSheathModel);
+		beamGlow_ = std::make_unique<Object3d>();
+		beamGlow_->Initialize(Object3dCommon::GetInstance());
+		beamGlow_->SetModel(kBeamGlowModel);
 	} else {
+		object_->SetModel("Sphere");
 		if (object_->GetModel()) object_->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
 	}
 
@@ -82,6 +108,7 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 
 	position_ = position;
 	velocity_ = velocity;
+	travelledDistance_ = 0.0f;
 
 	if (type_ == MissileType::MissileWithTrail) {
 		Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
@@ -108,7 +135,7 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 	waveSign_ = (rand() % 2 == 0) ? 1.0f : -1.0f;
 	spiralSpeed_ = 0.12f + (float)(rand() % 8) * 0.01f;
 
-	// トレイルの初期化処理は削除しました（パーティクルを使用）
+	UpdateModel();
 }
 
 void Missile::Update(Camera *camera) {
@@ -213,6 +240,7 @@ void Missile::Update(Camera *camera) {
 			velocity_ = Scale(finalDirection, (std::max)(0.01f, tuning_.speed * 1.5f));
 		}
 	}
+	travelledDistance_ += Length(velocity_);
 	position_.x += velocity_.x;
 	position_.y += velocity_.y;
 	position_.z += velocity_.z;
@@ -223,7 +251,7 @@ void Missile::Update(Camera *camera) {
 		isDead_ = true;
 	}
 
-	UpdateModel();
+	UpdateModel(camera);
 
 	// トレイルの代わりに煙パーティクルを放出する
 	if (kEnableMissileTrails && type_ == MissileType::MissileWithTrail && particleManager_) {
@@ -246,18 +274,49 @@ void Missile::Update(Camera *camera) {
 }
 
 void Missile::UpdateModel(Camera *camera) {
+	if (type_ == MissileType::Normal && object_) {
+		const Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
+		const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
+		const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+		const Quaternion rotation = MyMath::Normalize(MyMath::Multiply(yaw, pitch));
+		const float radius = std::clamp(tuning_.scale * 0.18f, 0.015f, 0.15f);
+		const float fullLength = std::clamp(tuning_.scale * 8.0f, 0.4f, 6.0f);
+		// 弾の先端=当たり判定中心。発射直後に後端が銃口より手前へ伸びないよう制限する。
+		const float halfLength = (std::min)(fullLength, travelledDistance_ + radius * 2.0f) * 0.5f;
+		const Vector3 center = Add(position_, Scale(forward, -halfLength));
+		const auto updateLayer = [&](Object3d* layer, float widthMultiplier) {
+			if (!layer) return;
+			layer->SetScale({ radius * widthMultiplier, radius * widthMultiplier, halfLength });
+			layer->SetQuaternionRotate(rotation);
+			layer->SetTranslate(center);
+			layer->Update(camera);
+		};
+		updateLayer(object_.get(), 1.0f);
+		updateLayer(beamSheath_.get(), 1.9f);
+		updateLayer(beamGlow_.get(), 3.2f);
+		return;
+	}
 	if (object_) {
 		object_->SetTranslate(position_);
-		object_->Update();
+		object_->Update(camera);
 	}
 }
 
-void Missile::Draw() {
+void Missile::Draw(Camera* camera) {
 	if (isDead_) return;
+	UpdateModel(camera);
 
 	if (object_) {
 		object_->Draw();
 	}
+}
+
+void Missile::DrawEffects(Camera* camera) {
+	if (isDead_ || type_ != MissileType::Normal) return;
+	UpdateModel(camera);
+	// 呼び出し元が深度テストあり・深度書込なしの加算パスを設定する。
+	if (beamGlow_) beamGlow_->Draw();
+	if (beamSheath_) beamSheath_->Draw();
 }
 
 void Missile::OnCollision() {

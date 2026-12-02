@@ -18,8 +18,8 @@ void AmmoManager::Initialize() {
     homingMagazineCapacity_ = kDefaultHomingMagazineCapacity;
     isNormalReloading_ = false;
     isHomingReloading_ = false;
-    normalReloadFrame_ = 0;
-    homingReloadFrame_ = 0;
+    normalReloadProgress_ = 0.0f;
+    homingReloadProgress_ = 0.0f;
     // 保存済みの弾数があれば起動時から反映し、なければ既定値を使う。
     LoadSettings(kDefaultAmmoSettingsPath);
     normalMagazine_ = normalMagazineCapacity_;
@@ -29,7 +29,7 @@ void AmmoManager::Initialize() {
 bool AmmoManager::TryConsume(MissileType type) {
     const bool isNormal = type == MissileType::Normal;
     bool& isReloading = isNormal ? isNormalReloading_ : isHomingReloading_;
-    int& reloadFrame = isNormal ? normalReloadFrame_ : homingReloadFrame_;
+    float& reloadProgress = isNormal ? normalReloadProgress_ : homingReloadProgress_;
     int& magazine = isNormal ? normalMagazine_ : homingMagazine_;
     if (isReloading || magazine <= 0) {
         return false;
@@ -38,21 +38,22 @@ bool AmmoManager::TryConsume(MissileType type) {
     // 使い切った瞬間に自動補充を開始する。予備弾や手動操作は使わない。
     if (magazine == 0) {
         isReloading = true;
-        reloadFrame = 0;
+        reloadProgress = 0.0f;
     }
     return true;
 }
 
-void AmmoManager::UpdateAutoReload() {
-    if (isNormalReloading_ && ++normalReloadFrame_ >= kReloadDurationFrames) {
+void AmmoManager::UpdateAutoReload(float reloadRateMultiplier) {
+    const float rate = std::clamp(reloadRateMultiplier, 0.1f, 4.0f);
+    if (isNormalReloading_ && (normalReloadProgress_ += rate) >= kReloadDurationFrames) {
         normalMagazine_ = normalMagazineCapacity_;
         isNormalReloading_ = false;
-        normalReloadFrame_ = 0;
+        normalReloadProgress_ = 0.0f;
     }
-    if (isHomingReloading_ && ++homingReloadFrame_ >= kReloadDurationFrames) {
+    if (isHomingReloading_ && (homingReloadProgress_ += rate) >= kReloadDurationFrames) {
         homingMagazine_ = homingMagazineCapacity_;
         isHomingReloading_ = false;
-        homingReloadFrame_ = 0;
+        homingReloadProgress_ = 0.0f;
     }
 }
 
@@ -68,8 +69,8 @@ void AmmoManager::ReloadAll() {
     homingMagazine_ = homingMagazineCapacity_;
     isNormalReloading_ = false;
     isHomingReloading_ = false;
-    normalReloadFrame_ = 0;
-    homingReloadFrame_ = 0;
+    normalReloadProgress_ = 0.0f;
+    homingReloadProgress_ = 0.0f;
 }
 
 bool AmmoManager::SaveSettings(const std::string& filePath) const {
@@ -110,7 +111,7 @@ bool AmmoManager::LoadSettings(const std::string& filePath) {
     homingMagazine_ = homingMagazineCapacity_;
     isNormalReloading_ = false;
     isHomingReloading_ = false;
-    normalReloadFrame_ = 0;
-    homingReloadFrame_ = 0;
+    normalReloadProgress_ = 0.0f;
+    homingReloadProgress_ = 0.0f;
     return true;
 }

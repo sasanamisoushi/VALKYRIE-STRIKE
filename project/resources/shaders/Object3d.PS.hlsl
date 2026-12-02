@@ -9,6 +9,15 @@ struct Material
     float32_t4x4 uvTransform;
     float32_t shininess;
     float32_t alphaReference;
+	float32_t fresnelExponent;
+	float32_t fresnelIntensity;
+	float32_t proceduralEnergyTime;
+	float32_t proceduralEnergyIntensity;
+	float32_t proceduralEnergyCellScale;
+	int32_t proceduralEnergyEffects;
+	int32_t proceduralEnergyScanStyle;
+	float32_t3 proceduralEnergyCenter;
+	float32_t proceduralEnergyPadding;
 };
 
 ConstantBuffer<Material> gMaterial : register(b0);
@@ -49,6 +58,40 @@ struct PixelShaderOutput
     float32_t4 color : SV_TARGET0;
 };
 
+// 画像テクスチャを使わず、UVから六角形セル境界を作る。
+// 近傍セルを比較して最も近い六角格子座標を選ぶことで、交互配置のハニカムになる。
+float HexagonEdge(float32_t2 uv, float32_t cellScale)
+{
+    const float32_t2 cellSize = float32_t2(1.0f, 1.7320508f);
+    const float32_t2 halfCell = cellSize * 0.5f;
+    const float32_t2 p = uv * cellScale;
+    const float32_t2 candidateA = frac(p / cellSize) * cellSize - halfCell;
+    const float32_t2 candidateB = frac((p - halfCell) / cellSize) * cellSize - halfCell;
+    const float32_t2 local = dot(candidateA, candidateA) < dot(candidateB, candidateB) ? candidateA : candidateB;
+    const float32_t2 absoluteLocal = abs(local);
+    const float32_t signedDistance = max(dot(absoluteLocal, float32_t2(0.8660254f, 0.5f)), absoluteLocal.y) - 0.5f;
+    // セルの中心は 0、境界へ近付くほど 1。塗りではなく輪郭だけを光らせる。
+    return smoothstep(-0.060f, -0.012f, signedDistance);
+}
+
+float Hash21(float32_t2 p)
+{
+    p = frac(p * float32_t2(123.34f, 345.45f));
+    p += dot(p, p + 34.345f);
+    return frac(p.x * p.y);
+}
+
+// 補間した値ノイズ。セル境界で急に切り替わらないため、膜の流動表現に使える。
+float ValueNoise(float32_t2 p)
+{
+    const float32_t2 cell = floor(p);
+    float32_t2 local = frac(p);
+    local = local * local * (3.0f - 2.0f * local);
+    const float32_t bottom = lerp(Hash21(cell), Hash21(cell + float32_t2(1.0f, 0.0f)), local.x);
+    const float32_t top = lerp(Hash21(cell + float32_t2(0.0f, 1.0f)), Hash21(cell + float32_t2(1.0f, 1.0f)), local.x);
+    return lerp(bottom, top, local.y);
+}
+
 PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFace)
 {
     PixelShaderOutput output;
@@ -79,24 +122,14 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     // 1. 光源へ向かうベクトルを求める (directionは光の進む向きなのでマイナスをかける)
         float32_t3 lightDirection = normalize(-gDirectionalLight.direction);
 
-    // 2. 視線(toEye)と光(lightDirection)のハーフベクトルを求める
-    float32_t3 halfVector = normalize(lightDirection + toEye);
-
-    // 3. 法線とハーフベクトルの内積を求める
-    float NDotH = dot(surfaceNormal, halfVector);
-
-    // 4. ハイライトの強さを計算
-    float specularPow = pow(saturate(NDotH), gMaterial.shininess);
-   
     float Ndotl = dot(surfaceNormal, -gDirectionalLight.direction);
     float cos = pow(Ndotl * 0.5f + 0.5f, 2.0f);
         
     float3 diffuse = gMaterial.color.rgb * textureColor.rgb * input.color.rgb * gDirectionalLight.color.rgb * cos * gDirectionalLight.intensity;
         
-    // shininess が 0 以下のモデルは、スペキュラーハイライトを使わない。
-    float3 specular = gMaterial.shininess > 0.0f
-        ? gDirectionalLight.color.rgb * gDirectionalLight.intensity * specularPow
-        : float3(0.0f, 0.0f, 0.0f);
+    // すべての3Dモデルで鏡面反射（スペキュラーハイライト）を一時的に無効化する。
+    // 環境マップによる映り込みは下の処理で別途制御しているため、ここでは変更しない。
+    float3 specular = float3(0.0f, 0.0f, 0.0f);
         
     output.color.rgb = diffuse + specular;
         if (gEnvMapParam.enable != 0) // ONのときだけ実行
@@ -120,8 +153,96 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     {
         output.color.rgb = gMaterial.color.rgb * textureColor.rgb * input.color.rgb;
     }
+
+    // 薄いエネルギー面は、正面よりも縁を明るくすることで膜らしく見せる。
+    // exponent / intensity ともに 0 なら既存モデルには影響しない。
+    if ((gMaterial.proceduralEnergyEffects & 1) != 0 &&
+        gMaterial.fresnelIntensity > 0.0f && gMaterial.fresnelExponent > 0.0f)
+    {
+        const float facing = saturate(abs(dot(surfaceNormal, toEye)));
+        const float fresnel = pow(1.0f - facing, gMaterial.fresnelExponent);
+        // 面そのものの色とは分離して、縁だけを白に近いシアンまで持ち上げる。
+        // これにより半透明の板ではなく、空間に光の縁が浮かぶ見た目になる。
+        const float32_t3 fresnelColor = lerp(gMaterial.color.rgb, float32_t3(0.72f, 1.0f, 1.0f), 0.92f);
+        output.color.rgb += fresnelColor * fresnel * gMaterial.fresnelIntensity;
+    }
+
+    // 発光膜版だけに加える、走査線・ハニカム・弱い明滅。white1x1 は描画経路用で、
+    // 模様そのものはテクスチャを参照せず数式で作る。
+    float32_t energyAlphaBoost = 0.0f;
+    float32_t verticalEdgeFade = 1.0f;
+    if (gMaterial.proceduralEnergyIntensity > 0.0f && gMaterial.proceduralEnergyCellScale > 0.0f)
+    {
+        float32_t2 energyUv = transformedUV.xy;
+        float32_t plasmaPulse = 1.0f;
+        // 「揺らぎ」を単なる明滅ではなく、模様の座標そのものを流体のようにずらす表現にする。
+        // 二方向へ流れる補間ノイズを合成し、オーロラ・プラズマのような緩い流れを作る。
+        if ((gMaterial.proceduralEnergyEffects & 8) != 0)
+        {
+            const float32_t flowTime = gMaterial.proceduralEnergyTime;
+            const float32_t flowA = ValueNoise(energyUv * 5.5f + float32_t2(flowTime * 0.32f, -flowTime * 0.18f));
+            const float32_t flowB = ValueNoise(energyUv.yx * 7.0f + float32_t2(-flowTime * 0.24f, flowTime * 0.38f));
+            const float32_t ripple = sin((energyUv.y + flowA * 0.18f) * 18.0f - flowTime * 3.2f);
+            energyUv += float32_t2(flowA - 0.5f, flowB - 0.5f) * 0.070f;
+            energyUv.x += ripple * 0.018f;
+            plasmaPulse = 0.78f + flowA * 0.22f;
+        }
+        const float32_t honeycomb = (gMaterial.proceduralEnergyEffects & 2) != 0
+            ? HexagonEdge(energyUv, gMaterial.proceduralEnergyCellScale) : 0.0f;
+        // 0 は従来の下から上へ流れる直線走査、1 は膜の中心から広がるリング走査。
+        float32_t scanPhase = energyUv.y * 11.0f - gMaterial.proceduralEnergyTime * 1.75f;
+        float32_t radialRingCore = 0.0f;
+        float32_t radialRingGlow = 0.0f;
+        if (gMaterial.proceduralEnergyScanStyle == 1)
+        {
+            // 全4枚のシェルに同じワールド座標の発生源を渡す。
+            // これにより、二面の中央（ボス正面中央）から一つの波として広がる。
+            const float32_t radialDistance = length(input.worldPosition - gMaterial.proceduralEnergyCenter);
+            const float32_t ringRadius = frac(gMaterial.proceduralEnergyTime * 0.42f) * 10.0f;
+            const float32_t ringDelta = abs(radialDistance - ringRadius);
+            // 明るい細い芯と、周囲に残るやや太い後光を分ける。
+            radialRingCore = 1.0f - smoothstep(0.08f, 0.22f, ringDelta);
+            radialRingGlow = 1.0f - smoothstep(0.26f, 0.70f, ringDelta);
+            // 1周期ごとに中央から外側へ一つの明るいリングが走る。
+            scanPhase = radialRingGlow;
+        }
+        const float32_t scanLine = (gMaterial.proceduralEnergyEffects & 4) != 0
+            ? (gMaterial.proceduralEnergyScanStyle == 1
+                ? scanPhase
+                : pow(saturate(sin(scanPhase * 6.2831853f) * 0.5f + 0.5f), 18.0f))
+            : 0.0f;
+
+        // 走査線が通過するセルだけを強く白くする。格子と走査線を単純に重ねるより、
+        // "走査線×ハニカム" の一瞬の強い交点が生まれ、エネルギーが流れて見える。
+        const float32_t scanHoneycomb = honeycomb * scanLine;
+        const float32_t energyBrightness = plasmaPulse * gMaterial.proceduralEnergyIntensity;
+        const float32_t gridPattern = honeycomb * 0.22f * energyBrightness;
+        const float32_t scanPattern = (scanLine * 0.16f + scanHoneycomb * 2.40f) * energyBrightness;
+
+        // 上下端は面を薄く消しつつ、端の細いフレームだけを発光させる。
+        // UV.y は円弧シェルの高さ方向なので、横方向の展開端を不自然に切らない。
+        const float32_t distanceFromHorizontalEdge = min(transformedUV.y, 1.0f - transformedUV.y);
+        verticalEdgeFade = smoothstep(0.008f, 0.135f, distanceFromHorizontalEdge);
+        const float32_t edgeFrame = 1.0f - smoothstep(0.008f, 0.032f, distanceFromHorizontalEdge);
+
+        // 円状走査だけは、白シアンの芯・エレクトリックブルーの縁・淡い紫の後光を使う。
+        // 静止している格子と上下の枠は従来のシアンを保ち、走る円だけをSF調に際立たせる。
+        const float32_t3 energyLineColor = float32_t3(0.68f, 1.0f, 1.0f);
+        float32_t3 scanColor = energyLineColor;
+        if (gMaterial.proceduralEnergyScanStyle == 1)
+        {
+            const float32_t3 electricBlue = float32_t3(0.08f, 0.32f, 1.0f);
+            const float32_t3 whiteCyan = float32_t3(0.78f, 1.0f, 1.0f);
+            const float32_t3 violetHalo = float32_t3(0.55f, 0.12f, 1.0f);
+            scanColor = lerp(electricBlue, whiteCyan, radialRingCore) + violetHalo * (1.0f - radialRingCore) * radialRingGlow * 0.32f;
+        }
+        output.color.rgb += (energyLineColor * (gridPattern + edgeFrame * 0.72f) + scanColor * scanPattern) * verticalEdgeFade;
+        energyAlphaBoost = saturate((gridPattern * 0.68f + scanPattern * 0.78f + edgeFrame * 0.42f) * verticalEdgeFade);
+    }
     
-    output.color.a = gMaterial.color.a * textureColor.a * input.color.a;
+    // ベース面はほぼ透明にし、格子・走査線・縁の部分だけを濃く描く。
+    // Alpha をここで最後にまとめることで、上のエネルギー模様の不透明度が上書きされない。
+    output.color.a = saturate(gMaterial.color.a * textureColor.a * input.color.a * verticalEdgeFade + energyAlphaBoost);
     
     //textureのa値が閾値以下のときにPixelを破棄
     if (textureColor.a <= gMaterial.alphaReference)

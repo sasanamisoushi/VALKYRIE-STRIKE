@@ -85,6 +85,12 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 		}
 
 		enemy->Update(playerPos, context.enemyBulletManager, obstacles);
+		// 磁場が実際に展開されている範囲でのみ被曝する。効果時間はプレイヤーに保持する。
+		const float jammingRadius = enemy->GetJammingRadius();
+		if (!context.isAutoFlightMode && context.player && !context.player->IsDead() && jammingRadius > 0.0f) {
+			const Vector3 offset = MyMath::Subtract(context.player->GetPosition(), enemy->GetPosition());
+			if (MyMath::Dot(offset, offset) <= jammingRadius * jammingRadius) context.player->ApplyJamming();
+		}
 		if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy.get())) {
 			groundEnemyEffectProcessor_.Process(*groundEnemy, context.explosionManager, context.particleManager,
 				context.onGroundEnemyNormalShotDefeat, context.onGroundEnemyHomingMissileDefeat);

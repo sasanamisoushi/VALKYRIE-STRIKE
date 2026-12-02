@@ -337,6 +337,20 @@ void TitleScene::DrawBackgroundModeImGui() {
 		}
 		ImGui::TextDisabled("Run the gameplay world behind the title");
 
+		// リリース用メニューには載せない。開発時はタイトルから直接、判定・演出検証用の実行時アリーナへ移動できる。
+#if !defined(CG2_RELEASE_BUILD)
+		ImGui::Separator();
+		ImGui::Text("Scene switch (development)");
+		if (ImGui::Button("GAMEPLAY")) {
+			SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("SHIELD TEST ARENA")) {
+			SceneManager::GetInstance()->ChangeScene("SHIELD_TEST_ARENA");
+		}
+		ImGui::TextDisabled("Starts the boss, collision comparison, particles, and free camera test arena.");
+#endif
+
 		ImGui::Separator();
 		bool foldTransitionEnabled = GameSettings::GetInstance().IsFoldTransitionEnabled();
 		if (ImGui::Checkbox("Fold transition", &foldTransitionEnabled)) {

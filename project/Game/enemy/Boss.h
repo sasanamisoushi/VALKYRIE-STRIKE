@@ -14,6 +14,16 @@ public:
     static constexpr size_t kTurretCount = 9;
     static constexpr size_t kSideShieldGeneratorCount = 2;
     static constexpr int kSideShieldGeneratorMaxHP = 12;
+    // 発光膜を構成する要素。テストアリーナでは個別にON/OFFして見比べられる。
+    static constexpr int kSideShieldEnergyEffectFresnel = 1 << 0;
+    static constexpr int kSideShieldEnergyEffectHoneycomb = 1 << 1;
+    static constexpr int kSideShieldEnergyEffectScanline = 1 << 2;
+    static constexpr int kSideShieldEnergyEffectFlicker = 1 << 3;
+    static constexpr int kSideShieldEnergyEffectAll =
+        kSideShieldEnergyEffectFresnel |
+        kSideShieldEnergyEffectHoneycomb |
+        kSideShieldEnergyEffectScanline |
+        kSideShieldEnergyEffectFlicker;
 
     enum class SideShieldState {
         Charging,
@@ -21,6 +31,26 @@ public:
         Active,
         Warning,
         Cooldown,
+    };
+
+    // 0 は従来の側面を広く覆う簡易領域、1 は見た目の円弧シェルに沿う詳細領域。
+    enum class SideShieldCollisionMode {
+        BroadVolume = 0,
+        ArcShell = 1,
+    };
+
+    // 発光膜の走査線の進み方。縦走査を残したまま、中心発のリング走査を選択できる。
+    enum class SideShieldEnergyScanStyle {
+        Vertical = 0,
+        Radial = 1,
+    };
+
+    // デバッグ描画で、旧・新判定を同じ座標系で比較するための最小限の情報。
+    struct SideShieldCollisionDebugInfo {
+        Vector3 position{};
+        Vector3 rotation{};
+        float deployProgress = 0.0f;
+        int activeMode = 0;
     };
 
     // ImGui のボス戦調整で使う、砲台・後部スラスターのライブ設定。
@@ -50,7 +80,16 @@ public:
         // 共通補正とは別に、各スラスターを編集画面から個別に移動できる。
         std::array<Vector3, kMaxRearThrusters> rearThrusterIndividualOffsets{};
 
-        // 側面に展開する六角形シールドの見やすさ調整。
+        // 0: 既存の六角形シールド、1: 薄い発光膜のバリア表現。
+        // int にしておくことで、ImGui::Combo と JSON 保存をそのまま利用できる。
+        int sideShieldVisualStyle = 0;
+        // 発光膜で有効にする見た目要素のビットフラグ。既定では4要素すべて有効。
+        int sideShieldEnergyEffects = kSideShieldEnergyEffectAll;
+		// 0: 従来の縦方向、1: シールド中心から円状に広がる走査線。
+		int sideShieldEnergyScanStyle = static_cast<int>(SideShieldEnergyScanStyle::Vertical);
+        // 0: 従来の簡易領域、1: 円弧シェルに沿った詳細判定。
+        int sideShieldCollisionMode = static_cast<int>(SideShieldCollisionMode::BroadVolume);
+        // 側面に展開するシールドの見やすさ調整。
         float sideShieldOpacity = 0.82f;
     };
 
@@ -93,6 +132,17 @@ public:
     bool IsSideShieldGeneratorDestroyed(size_t face) const;
 	// 展開中の側面シールドに命中しているかを判定し、火花用の外向き法線を返す。
 	bool GetActiveSideShieldImpact(const Vector3& hitPosition, float impactRadius, Vector3& outNormal) const;
+    SideShieldCollisionDebugInfo GetSideShieldCollisionDebugInfo() const;
+	// テストアリーナ専用。本体・砲台などを隠し、半透明シールドだけを描画する。
+	void SetSideShieldOnlyPreview(bool enabled) { sideShieldOnlyPreview_ = enabled; }
+	bool IsSideShieldOnlyPreview() const { return sideShieldOnlyPreview_; }
+	// テスト画面で、停止したままシールドの開き具合を直接確認する。
+	void SetSideShieldManualPreview(bool enabled);
+	bool IsSideShieldManualPreview() const { return sideShieldManualPreview_; }
+	void SetSideShieldPreviewDeployProgress(float progress);
+	float GetSideShieldPreviewDeployProgress() const { return sideShieldManualDeployProgress_; }
+	// ゲーム停止中でも、テスト用のプラズマ膜だけは観察できるよう時間を進める。
+	void AdvanceSideShieldPreviewVisual();
     SideShieldState GetSideShieldState() const { return sideShieldState_; }
     const Tuning& GetTuning() const { return tuning_; }
     void SetTuning(const Tuning& tuning);
@@ -132,6 +182,8 @@ private:
     bool IsSideShieldProtectingFace(size_t face) const;
     bool IsSideShieldGeneratorVulnerable(size_t face) const;
     bool TryGetSideShieldFaceAtWorldPosition(const Vector3& worldPosition, float radius, size_t& outFace) const;
+    bool TryGetSideShieldFaceAtWorldPositionBroad(const Vector3& localPosition, float localRadius, size_t& outFace) const;
+    bool TryGetSideShieldFaceAtWorldPositionArc(const Vector3& localPosition, float localRadius, size_t& outFace) const;
     bool ApplySideShieldGeneratorDamage(size_t face, int damage);
 
     int actionTimer_ = 0;
@@ -184,5 +236,10 @@ private:
     int sideShieldStateTimer_ = 0;
     float sideShieldDeployProgress_ = 0.0f;
     float sideShieldBuiltProgress_ = -1.0f;
+    int sideShieldBuiltVisualStyle_ = -1;
+	bool sideShieldOnlyPreview_ = false;
+	bool sideShieldManualPreview_ = false;
+	float sideShieldManualDeployProgress_ = 1.0f;
+	float sideShieldVisualTime_ = 0.0f;
     Tuning tuning_{};
 };

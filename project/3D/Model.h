@@ -127,7 +127,19 @@ struct Material {
 	Matrix4x4 uvTransform;
 	float shininess;
 	float alphaReference;
-	float padding2[2];
+	// 0 のときは従来どおり。正の値なら、薄いエネルギー面に縁発光を加える。
+	float fresnelExponent;
+	float fresnelIntensity;
+	// 0 のときは無効。正の値なら、画像を使わずに走査線・六角格子・揺らぎの膜模様を加える。
+	float proceduralEnergyTime;
+	float proceduralEnergyIntensity;
+	float proceduralEnergyCellScale;
+	int32_t proceduralEnergyEffects;
+	// 0: 縦方向に流れる従来の走査線、1: 面の中心から広がる円状の走査波。
+	int32_t proceduralEnergyScanStyle;
+	// 円状走査の共通発生源。各シールド面のUV中心ではなく、ボス中央から波を出せる。
+	Vector3 proceduralEnergyCenter;
+	float proceduralEnergyPadding;
 };
 
 class Model {
@@ -244,6 +256,28 @@ public:
 	void SetShininess(float shininess) {
 		if (materialData) {
 			materialData->shininess = shininess;
+		}
+	}
+
+	// シールドなど、視線と平行な縁を発光させたい半透明面用。
+	// 初期値は 0 のため、既存モデルの見た目には影響しない。
+	void SetFresnelEmission(float exponent, float intensity) {
+		if (materialData) {
+			materialData->fresnelExponent = exponent;
+			materialData->fresnelIntensity = intensity;
+		}
+	}
+
+	// 発光膜用のプロシージャル模様。time は秒、intensity は 0 で無効、cellScale は格子密度。
+	void SetProceduralEnergy(float time, float intensity, float cellScale, int32_t effects,
+		int32_t scanStyle = 0, Vector3 energyCenter = {}) {
+		if (materialData) {
+			materialData->proceduralEnergyTime = time;
+			materialData->proceduralEnergyIntensity = intensity;
+			materialData->proceduralEnergyCellScale = cellScale;
+			materialData->proceduralEnergyEffects = effects;
+			materialData->proceduralEnergyScanStyle = scanStyle;
+			materialData->proceduralEnergyCenter = energyCenter;
 		}
 	}
 

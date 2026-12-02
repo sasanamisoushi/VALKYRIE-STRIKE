@@ -27,6 +27,7 @@ namespace {
 void MissileManager::Initialize(ParticleManager* particleManager) {
 	particleManager_ = particleManager;
 	missiles_.clear();
+	damageCarry_.clear();
 }
 
 void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &enemies,
@@ -205,11 +206,17 @@ void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &e
 						}();
                         // ボスなど部位ごとの当たり判定を持つ敵へ、実際の着弾位置を渡す。
                         // 通常敵は Enemy::TakeDamageAt が既存の本体ダメージへ委譲する。
-                        if (missile->HasTargetPoint() && missile->GetTarget() == enemy.get()) {
-                            enemy->TakeDamageAtTargetPoint(1, missile->GetTargetPoint(),
-                                impactSphere.center, missile->GetVelocity(), impactSphere.radius);
-                        } else {
-                            enemy->TakeDamageAt(1, impactSphere.center, missile->GetVelocity(), impactSphere.radius);
+                        float& carry = damageCarry_[enemy.get()];
+                        carry += missile->GetDamageMultiplier();
+                        const int damage = static_cast<int>(std::floor(carry));
+                        carry -= static_cast<float>(damage);
+                        if (damage > 0) {
+                            if (missile->HasTargetPoint() && missile->GetTarget() == enemy.get()) {
+                                enemy->TakeDamageAtTargetPoint(damage, missile->GetTargetPoint(),
+                                    impactSphere.center, missile->GetVelocity(), impactSphere.radius);
+                            } else {
+                                enemy->TakeDamageAt(damage, impactSphere.center, missile->GetVelocity(), impactSphere.radius);
+                            }
                         }
 
                         // 地上敵は即死せず、固有の倒壊シーケンスを経てから最終演出を出す。
@@ -260,9 +267,15 @@ void MissileManager::UpdateModels(Camera *camera) {
     }
 }
 
-void MissileManager::Draw() {
+void MissileManager::Draw(Camera* camera) {
 	for (const auto &missile : missiles_) {
-		missile->Draw();
+		missile->Draw(camera);
+	}
+}
+
+void MissileManager::DrawEffects(Camera* camera) {
+	for (const auto& missile : missiles_) {
+		missile->DrawEffects(camera);
 	}
 }
 
@@ -284,6 +297,7 @@ void MissileManager::ClearTarget(const Enemy* target) {
         if (missile) {
             missile->ClearTargetIfMatches(target);
         }
+	damageCarry_.erase(const_cast<Enemy*>(target));
     }
 }
 
@@ -292,6 +306,7 @@ void MissileManager::ClearAllTargets() {
         if (missile) {
             missile->ClearTargetIfMatches(missile->GetTarget());
         }
+	damageCarry_.clear();
     }
 }
 

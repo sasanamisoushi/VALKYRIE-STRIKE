@@ -156,10 +156,19 @@ void Player::Initialize(const std::string &modelName) {
 	cameraLockReleaseFocusOffset_ = { 0.0f, 0.0f, 0.0f };
 	hp_ = kMaxHP;
 	isDead_ = false;
+	jammingStatus_.Reset();
 	isSpecialAttackActive_ = false;
 	dodgeTimer_ = 0;
 	dodgeCooldownTimer_ = 0;
 	dodgeDirection_ = 0.0f;
+	transformBrakeFramesRemaining_ = 0;
+	transformTurnBoostFramesRemaining_ = 0;
+	transformBoostFramesRemaining_ = 0;
+	transformChargeFramesRemaining_ = 0;
+	transformCameraFramesRemaining_ = 0;
+	cameraFollowRotation_ = quaternion_;
+	homingCutFramesRemaining_ = 0;
+	transformCooldownFramesRemaining_ = 0;
 	isGuarding_ = false;
 	guardScale_ = 0.0f;
 	guardPoseWeight_ = 0.0f;
@@ -209,6 +218,10 @@ void Player::Initialize(const std::string &modelName) {
     modeParams_[0].canGuard = false;
     modeParams_[0].canMelee = false;
     modeParams_[0].maxMultiLock = 8;
+    modeParams_[0].normalDamageMultiplier = 0.7f;
+    modeParams_[0].normalFireRateMultiplier = 1.0f;
+    modeParams_[0].multiLockAcquireRateMultiplier = 2.5f;
+    modeParams_[0].missileReloadRateMultiplier = 1.0f;
     modeParams_[0].lockOnAngleDot = 0.5f;
     modeParams_[0].maxLockOnDistance = 200.0f;
 
@@ -223,6 +236,10 @@ void Player::Initialize(const std::string &modelName) {
     modeParams_[1].canGuard = true;
     modeParams_[1].canMelee = false;
     modeParams_[1].maxMultiLock = 4;
+    modeParams_[1].normalDamageMultiplier = 1.3f;
+    modeParams_[1].normalFireRateMultiplier = 1.4f;
+    modeParams_[1].multiLockAcquireRateMultiplier = 1.0f;
+    modeParams_[1].missileReloadRateMultiplier = 1.2f;
     modeParams_[1].lockOnAngleDot = -0.2f;
     modeParams_[1].maxLockOnDistance = 100.0f;
 
@@ -234,6 +251,10 @@ void Player::Initialize(const std::string &modelName) {
     modeParams_[2].canGuard = true;
     modeParams_[2].canMelee = true;
     modeParams_[2].maxMultiLock = 2;
+    modeParams_[2].normalDamageMultiplier = 1.0f;
+    modeParams_[2].normalFireRateMultiplier = 1.0f;
+    modeParams_[2].multiLockAcquireRateMultiplier = 1.0f;
+    modeParams_[2].missileReloadRateMultiplier = 1.0f;
     modeParams_[2].lockOnAngleDot = -1.0f;
     modeParams_[2].maxLockOnDistance = 60.0f;
 
@@ -255,6 +276,22 @@ void Player::ChangeMode(PlayerMode newMode) {
 	}
 
 	const PlayerMode previousMode = currentMode_;
+	if (newMode == previousMode || transformCooldownFramesRemaining_ > 0) {
+		return;
+	}
+	// 切替前の実際の視線・相対位置を保持する。形態変更でピッチを失わない。
+	Vector3 launchDirection = isCameraFollowInitialized_ ? lastCameraDirection_ : GetForwardVector();
+	launchDirection.y = (std::max)(0.0f, launchDirection.y);
+	launchDirection = NormalizeOrZero(launchDirection);
+	if (LengthSq(launchDirection) < 0.0001f) launchDirection = { 0.0f, 0.0f, 1.0f };
+	transformCameraStartOffset_ = Add(cameraFollowPosition_, Scale(position_, -1.0f));
+	transformCameraStartRotation_ = cameraFollowRotation_;
+	transformCameraTotalFrames_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.cameraBlendDuration * 60.0f)));
+	transformCameraFramesRemaining_ = isCameraFollowInitialized_ ? transformCameraTotalFrames_ : 0;
+	transformChargeFramesRemaining_ = 0;
+	transformBoostFramesRemaining_ = 0;
+	transformBrakeFramesRemaining_ = 0;
+	transformTurnBoostFramesRemaining_ = 0;
 	if (newMode != PlayerMode::Fighter) {
 		// ガウォーク／バトロイドへ変形した時点でファイター専用回避を終了する。
 		dodgeTimer_ = 0;
@@ -270,6 +307,18 @@ void Player::ChangeMode(PlayerMode newMode) {
 	}
 
     currentMode_ = newMode;
+    constexpr float kFramesPerSecond = 60.0f;
+    if (previousMode == PlayerMode::Fighter && newMode == PlayerMode::Gerwalk) {
+        transformBrakeFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.fgBrakeDuration * kFramesPerSecond)));
+        transformTurnBoostFramesRemaining_ = transformBrakeFramesRemaining_;
+    } else if (previousMode == PlayerMode::Gerwalk && newMode == PlayerMode::Fighter) {
+        transformChargeFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.gfChargeDuration * kFramesPerSecond)));
+        transformLaunchDirection_ = launchDirection;
+        // 変形離脱は入力に依存しない自動加速。加速ボタン押下時と同じ速度を
+        // 下限にして、バースト終了まで前方へ飛び抜ける。
+        transformLaunchCruiseSpeed_ = modeParams_[0].maxMoveSpeed * 3.0f * (isSongActive_ ? 1.5f : 1.0f);
+    }
+    transformCooldownFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.transformCooldown * kFramesPerSecond)));
     if (IsTransformPlayerModel() && previousMode != newMode) {
         presentationController_.BeginModeTransition(static_cast<int>(previousMode));
     }
@@ -300,9 +349,29 @@ void Player::SetModeParams(PlayerMode mode, const PlayerModeParams& params) {
 	validated.yawSpeed = std::clamp(validated.yawSpeed, 0.001f, 0.1f);
 	validated.rollSpeed = std::clamp(validated.rollSpeed, 0.001f, 0.1f);
 	validated.maxMultiLock = std::clamp(validated.maxMultiLock, 1, 12);
+	validated.normalDamageMultiplier = std::clamp(validated.normalDamageMultiplier, 0.1f, 3.0f);
+	validated.normalFireRateMultiplier = std::clamp(validated.normalFireRateMultiplier, 0.1f, 4.0f);
+	validated.multiLockAcquireRateMultiplier = std::clamp(validated.multiLockAcquireRateMultiplier, 0.1f, 8.0f);
+	validated.missileReloadRateMultiplier = std::clamp(validated.missileReloadRateMultiplier, 0.1f, 4.0f);
 	validated.lockOnAngleDot = std::clamp(validated.lockOnAngleDot, -1.0f, 1.0f);
 	validated.maxLockOnDistance = std::clamp(validated.maxLockOnDistance, 1.0f, 1000.0f);
 	modeParams_[static_cast<int>(mode)] = validated;
+}
+
+void Player::SetTransformPhysicsParams(const TransformPhysicsParams& params) {
+	transformPhysicsParams_ = params;
+	transformPhysicsParams_.fgBrakeDuration = std::clamp(transformPhysicsParams_.fgBrakeDuration, 0.01f, 2.0f);
+	transformPhysicsParams_.fgBrakeDamping = std::clamp(transformPhysicsParams_.fgBrakeDamping, 0.001f, 1.0f);
+	transformPhysicsParams_.fgTurnBoostMult = std::clamp(transformPhysicsParams_.fgTurnBoostMult, 1.0f, 8.0f);
+	transformPhysicsParams_.gfChargeDuration = std::clamp(transformPhysicsParams_.gfChargeDuration, 0.01f, 0.5f);
+	transformPhysicsParams_.gfBoostDuration = std::clamp(transformPhysicsParams_.gfBoostDuration, 0.01f, 2.0f);
+	transformPhysicsParams_.cameraBlendDuration = std::clamp(transformPhysicsParams_.cameraBlendDuration, 0.1f, 1.0f);
+	transformPhysicsParams_.gfCameraFovDegrees = std::clamp(transformPhysicsParams_.gfCameraFovDegrees, 0.0f, 25.0f);
+	transformPhysicsParams_.gfCameraExtraBack = std::clamp(transformPhysicsParams_.gfCameraExtraBack, 0.0f, 8.0f);
+	transformPhysicsParams_.gfCameraFollowSpeed = std::clamp(transformPhysicsParams_.gfCameraFollowSpeed, 1.0f, 12.0f);
+	transformPhysicsParams_.gfInitialSpeedMul = std::clamp(transformPhysicsParams_.gfInitialSpeedMul, 1.0f, 4.0f);
+	transformPhysicsParams_.gfHomingCutTime = std::clamp(transformPhysicsParams_.gfHomingCutTime, 0.0f, 2.0f);
+	transformPhysicsParams_.transformCooldown = std::clamp(transformPhysicsParams_.transformCooldown, 0.0f, 2.0f);
 }
 
 bool Player::IsTransformPlayerModel() const {
@@ -355,7 +424,7 @@ void Player::Update(const std::list<std::unique_ptr<Obstacle>> &obstacles, const
 			quaternion_ = MakeNoRollLookQuaternion(aimDir);
 		}
 	} else {
-		if (lockOnTarget) {
+		if (lockOnTarget && transformChargeFramesRemaining_ == 0 && transformBoostFramesRemaining_ == 0) {
 			UpdateLockOnRotation(*lockOnTarget);
 		}
 		Move(lockOnTarget != nullptr);
@@ -369,7 +438,7 @@ void Player::Update(const std::list<std::unique_ptr<Obstacle>> &obstacles, const
 		PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
 		float speedVal = Length(velocity_);
 		float speedRatio = speedVal / (std::max)(0.0001f, p.maxMoveSpeed);
-		bool isAccelerating = input->PushAction(PlayerAction::MoveForward);
+		bool isAccelerating = input->PushAction(PlayerAction::MoveForward) || transformBoostFramesRemaining_ > 0;
 		Vector3 thrusterMovementIntent = { 0.0f, 0.0f, 0.0f };
 		if (currentMode_ == PlayerMode::Gerwalk) {
 			if (input->PushAction(PlayerAction::MoveForward)) thrusterMovementIntent.z += 1.0f;
