@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "Player.h"
 #include "CameraTerrainCollision.h"
 #include "Game/obstacle/Obstacle.h"
@@ -68,7 +69,7 @@ namespace {
 }
 
 void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowInput,
-	const std::list<std::unique_ptr<Obstacle>>* obstacles) {
+	ObjectView<const Obstacle> obstacles) {
 	if (!camera) return;
 	// 離脱タイムライン中は捕捉対象への自動旋回より離脱方向を優先する。
 	if (transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0) targetPos = nullptr;
@@ -309,7 +310,7 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		Sphere search{};
 		search.center = Scale(Add(anchor, candidate), 0.5f);
 		search.radius = boomLength * 0.5f + kCameraClearance;
-		for (const auto& obstacle : *obstacles) {
+		for (const auto& obstacle : obstacles) {
 			if (!obstacle || obstacle->IsStageBounds() || !obstacle->IsCollisionEnabled() || !obstacle->IsUseMeshCollider()) continue;
 			const auto& triangles = obstacle->GetWorldTriangles();
 			for (const size_t index : obstacle->GetNearbyWorldTriangleIndices(search)) {
@@ -324,7 +325,7 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		// 補間後の実カメラを補正する。目標位置だけ直すと移動途中に地面へ潜る。
 		search.center = cameraFollowPosition_;
 		search.radius = kCameraClearance;
-		for (const auto& obstacle : *obstacles) {
+		for (const auto& obstacle : obstacles) {
 			if (!obstacle || obstacle->IsStageBounds() || !obstacle->IsCollisionEnabled() || !obstacle->IsUseMeshCollider()) continue;
 			const auto& triangles = obstacle->GetWorldTriangles();
 			for (const size_t index : obstacle->GetNearbyWorldTriangleIndices(search)) {
@@ -346,7 +347,7 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	Quaternion cameraRotation = MakeNoRollLookQuaternion(lookForward);
 
 	if (currentMode_ == PlayerMode::Fighter) {
-		static float currentCameraRoll = 0.0f;
+
 		if (!allowInput) {
 			// タイトル背景などではA/Dをカメラのバンクへ渡さない。
 			currentCameraRoll = 0.0f;

@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "MissileManager.h"
 #include "Game/enemy/Boss.h"
 #include "Game/enemy/Enemy.h"
@@ -24,14 +25,21 @@ namespace {
     }
 }
 
+std::vector<const Missile*> MissileManager::GetMissiles() const {
+	std::vector<const Missile*> view;
+	view.reserve(missiles_.size());
+	for (const auto& missile : missiles_) view.push_back(missile.get());
+	return view;
+}
+
 void MissileManager::Initialize(ParticleManager* particleManager) {
 	particleManager_ = particleManager;
 	missiles_.clear();
 	damageCarry_.clear();
 }
 
-void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &enemies,
-    const std::list<std::unique_ptr<Obstacle>> &obstacles,
+void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
+    ObjectView<const Obstacle> obstacles,
     std::vector<Vector3> &hitPositions, std::vector<Vector3>& homingHitPositions,
 	std::vector<ShieldImpact>& shieldImpacts,
     std::vector<DefeatedEnemy> &destroyedEnemies) {
@@ -199,19 +207,19 @@ void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &e
 						// シールド防御中のボスには、本体の橙色ヒットを出さない。
 						Vector3 shieldNormal{};
 						const bool hitActiveShield = [&]() {
-							if (Boss* boss = dynamic_cast<Boss*>(enemy.get())) {
+							if (Boss* boss = dynamic_cast<Boss*>(enemy)) {
 								return boss->GetActiveSideShieldImpact(impactSphere.center, impactSphere.radius, shieldNormal);
 							}
 							return false;
 						}();
                         // ボスなど部位ごとの当たり判定を持つ敵へ、実際の着弾位置を渡す。
                         // 通常敵は Enemy::TakeDamageAt が既存の本体ダメージへ委譲する。
-                        float& carry = damageCarry_[enemy.get()];
+                        float& carry = damageCarry_[enemy];
                         carry += missile->GetDamageMultiplier();
                         const int damage = static_cast<int>(std::floor(carry));
                         carry -= static_cast<float>(damage);
                         if (damage > 0) {
-                            if (missile->HasTargetPoint() && missile->GetTarget() == enemy.get()) {
+                            if (missile->HasTargetPoint() && missile->GetTarget() == enemy) {
                                 enemy->TakeDamageAtTargetPoint(damage, missile->GetTargetPoint(),
                                     impactSphere.center, missile->GetVelocity(), impactSphere.radius);
                             } else {
@@ -222,7 +230,7 @@ void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &e
                         // 地上敵は即死せず、固有の倒壊シーケンスを経てから最終演出を出す。
                         // 致命傷を与えた弾種をここで記録しておく。
                         bool startedGroundEnemyDestruction = false;
-                        if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy.get());
+                        if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy);
                             groundEnemy && !groundEnemy->CanReceiveDamage()) {
                             groundEnemy->SetFinalDestructionEffect(
                                 missile->GetType() == MissileType::Normal
@@ -234,7 +242,7 @@ void MissileManager::Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &e
                         if (enemy->IsDead()) {
                             // 削除はシーン側が後で行うため、このフレーム中は実型を保持できる。
                             // これにより敵種別と撃破した弾種ごとの演出を選択できる。
-                            destroyedEnemies.push_back({ enemy.get(), missile->GetType() });
+                            destroyedEnemies.push_back({ enemy, missile->GetType() });
 						} else if (hitActiveShield) {
 							shieldImpacts.push_back({ impactSphere.center, shieldNormal });
 						} else if (!startedGroundEnemyDestruction) {
@@ -280,7 +288,7 @@ void MissileManager::DrawEffects(Camera* camera) {
 }
 
 void MissileManager::Shoot(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-    Enemy* target, const Vector3* targetPoint) {
+    const Enemy* target, const Vector3* targetPoint) {
 	// 新しいミサイルを生み出してリストに追加する
 	auto newMissile = std::make_unique<Missile>();
 	newMissile->Initialize(position, velocity, type, tuning, particleManager_, target, targetPoint);

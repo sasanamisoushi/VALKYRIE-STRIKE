@@ -20,6 +20,8 @@ bool MultiLockController::FindNextTarget(
 	const LockOnSceneContext& context,
 	Camera* activeCamera,
 	MultiLockTarget& outTarget) const {
+	const auto enemies = context.readEnemies ? context.readEnemies() : ObjectView<const Enemy>{};
+
 	if (!context.player || !activeCamera || context.player->IsDead()) {
 		return false;
 	}
@@ -52,7 +54,7 @@ bool MultiLockController::FindNextTarget(
 	bool found = false;
 	MultiLockTarget bestCandidate{};
 
-	auto evaluateCandidate = [&](Enemy* enemy, int turretIndex, const Vector3& worldPos) {
+	auto evaluateCandidate = [&](const Enemy* enemy, int turretIndex, const Vector3& worldPos) {
 		if (context.multiLockChargeState->HasTarget(enemy, turretIndex)) {
 			return;
 		}
@@ -101,19 +103,19 @@ bool MultiLockController::FindNextTarget(
 		}
 	};
 
-	for (const auto& enemy : (*context.enemies)) {
+	for (const auto& enemy : (enemies)) {
 		if (!enemy || enemy->IsDead()) continue;
 
 		const size_t partCount = enemy->GetLockOnPartCount();
 		if (partCount > 0) {
 			for (size_t i = 0; i < partCount; ++i) {
 				if (enemy->IsLockOnPartAvailable(i)) {
-					evaluateCandidate(enemy.get(), static_cast<int>(i), enemy->GetLockOnPartPosition(i));
+					evaluateCandidate(enemy, static_cast<int>(i), enemy->GetLockOnPartPosition(i));
 				}
 			}
-			evaluateCandidate(enemy.get(), -1, enemy->GetBodyLockOnPosition());
+			evaluateCandidate(enemy, -1, enemy->GetBodyLockOnPosition());
 		} else {
-			evaluateCandidate(enemy.get(), -1, enemy->GetAimPosition());
+			evaluateCandidate(enemy, -1, enemy->GetAimPosition());
 		}
 	}
 
@@ -129,13 +131,15 @@ void MultiLockController::Begin(const LockOnSceneContext& context) const {
 }
 
 void MultiLockController::PruneTargets(const LockOnSceneContext& context) const {
-	auto isTargetAlive = [&context](const MultiLockTarget& target) {
+	const auto enemies = context.readEnemies ? context.readEnemies() : ObjectView<const Enemy>{};
+
+	auto isTargetAlive = [&enemies](const MultiLockTarget& target) {
 		if (!target.enemy) {
 			return false;
 		}
 		bool enemyFound = false;
-		for (const auto& enemy : (*context.enemies)) {
-			if (enemy.get() == target.enemy) {
+		for (const auto& enemy : (enemies)) {
+			if (enemy == target.enemy) {
 				if (enemy->IsDead()) {
 					return false;
 				}
@@ -168,16 +172,7 @@ void MultiLockController::Update(const LockOnSceneContext& context, Camera* acti
 	PruneTargets(context);
 
 	// 既存ロックターゲットの位置を最新に更新
-	context.multiLockChargeState->ForEachTargetMutable([](MultiLockTarget& target) {
-		if (target.enemy) {
-			if (target.turretIndex >= 0 && target.enemy->GetLockOnPartCount() > 0) {
-				target.targetPoint = target.enemy->GetLockOnPartPosition(static_cast<size_t>(target.turretIndex));
-				target.hasTargetPoint = true;
-			} else {
-				target.targetPoint = target.enemy->GetAimPosition();
-			}
-		}
-	});
+	context.multiLockChargeState->RefreshTargetPositions();
 
 	PlayerModeParams p = context.player->GetModeParams(context.player->GetCurrentMode());
 	const float acquireRate = (std::max)(0.1f, p.multiLockAcquireRateMultiplier);
@@ -189,7 +184,7 @@ void MultiLockController::Update(const LockOnSceneContext& context, Camera* acti
 		if (FindNextTarget(context, activeCamera, nextTarget)) {
 			context.multiLockChargeState->AddTarget(nextTarget, true);
 			if (nextTarget.enemy) {
-				nextTarget.enemy->StartChasingPlayer();
+				if (context.notifyEnemyLocked) context.notifyEnemyLocked(nextTarget.enemy);
 			}
 		}
 	}
@@ -207,14 +202,14 @@ void MultiLockController::FireMissiles(
 
 	PruneTargets(context);
 	if (!context.multiLockChargeState->HasTargets()) {
-		if (Enemy* aimAssistEnemy = context.targetSelection->GetAimAssistEnemy()) {
+		if (const Enemy* aimAssistEnemy = context.targetSelection->GetAimAssistEnemy()) {
 			MultiLockTarget altTarget{};
 			altTarget.enemy = aimAssistEnemy;
 			altTarget.turretIndex = -1;
 			altTarget.targetPoint = aimAssistEnemy->GetAimPosition();
 			altTarget.hasTargetPoint = false;
 			context.multiLockChargeState->AddTarget(altTarget);
-		} else if (Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy(); lockedEnemy && isLockedEnemyAlive) {
+		} else if (const Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy(); lockedEnemy && isLockedEnemyAlive) {
 			const int turretIndex = context.targetSelection->GetLockedBossTurretIndex();
 			MultiLockTarget altTarget{};
 			altTarget.enemy = lockedEnemy;

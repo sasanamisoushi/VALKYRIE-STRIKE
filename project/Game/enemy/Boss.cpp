@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "Boss.h"
 #include "3D/ModelManager.h"
 #include "3D/Object3dCommon.h"
@@ -241,7 +242,6 @@ void Boss::Initialize(const Vector3 &position) {
     InitializeSideShields();
     InitializeRearThrusters();
 
-    SetIsBoss(true);
     // 本体と砲台が同じ戦艦スケールを使用するよう、描画だけでなく当たり判定の
     // 基準になる Enemy::scale_ も同期する。
     SetScale(kBossScale);
@@ -269,7 +269,7 @@ void Boss::Initialize(const Vector3 &position) {
     UpdateModel();
 }
 
-void Boss::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void Boss::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
     if (IsDead()) return;
 
     const Vector3 prevPos = GetPosition();

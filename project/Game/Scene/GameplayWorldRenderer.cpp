@@ -36,9 +36,9 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	const bool shouldDrawPlayer = context.showTestPlayer && context.player && context.player->GetPresentationAlpha() > 0.001f;
 	if (shouldDrawPlayer) {
 		// 機体・ノズルは不透明パス。炎は地形の深度が完成してから描く。
-		if (context.isEditorPreviewPlaying && context.player->GetBoosterEffect()) {
+		if (context.isEditorPreviewPlaying) {
 			// 編集UIを閉じて再生した際に位置確認用の黄色い球を残さない。
-			context.player->GetBoosterEffect()->SetPlacementMarkersVisible(false);
+			context.player->SetBoosterPlacementMarkersVisible(false);
 		}
 		context.player->Draw(context.renderCamera, false);
 	}
@@ -55,7 +55,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	MyMath::ExtractFrustumPlanes(context.renderCamera->GetViewProjectionMatrix(), frustumPlanes);
 
 	if (context.showTestBoss && context.enemies) {
-		for (const auto& enemy : *context.enemies) {
+		for (const auto& enemy : context.enemies) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
 			enemySphere.radius = enemy->GetCollisionRadius();
@@ -72,7 +72,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	if (context.showTestStage && context.obstacles) {
-		for (const auto& obstacle : *context.obstacles) {
+		for (const auto& obstacle : context.obstacles) {
 			if (obstacle->IsTerrainModel()) {
 				// 当たり判定用の地形は固定したまま、見た目だけを周囲へ循環配置する。
 				const Vector3 focusPosition = context.player ? context.player->GetPosition() : obstacle->GetPosition();
@@ -109,12 +109,12 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 
 	// 地形・障害物を含む不透明物の深度を書き終えてから、敵の半透明部位を描く。
 	if (context.showTestBoss && context.enemies) {
-		for (const auto& enemy : *context.enemies) {
+		for (const auto& enemy : context.enemies) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
 			// 本体が画面外でも、展開した磁場の一部が画面内なら描画する。
 			float effectRadius = enemy->GetJammingRadius();
-			if (const auto* jammer = dynamic_cast<const JammerEnemy*>(enemy.get())) effectRadius = jammer->GetJammingVisualRadius();
+			if (const auto* jammer = dynamic_cast<const JammerEnemy*>(enemy)) effectRadius = jammer->GetJammingVisualRadius();
 			enemySphere.radius = (std::max)(enemy->GetCollisionRadius(), effectRadius);
 			if (MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
 				enemy->DrawTransparent();

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <functional>
 #include <list>
@@ -20,7 +21,8 @@ class TutorialProgressTracker;
 
 struct LockOnSceneContext {
 	Player* player = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	std::function<ObjectView<const Enemy>()> readEnemies;
+	std::function<void(const Enemy*)> notifyEnemyLocked;
 	TargetSelectionState* targetSelection = nullptr;
 	MultiLockChargeState* multiLockChargeState = nullptr;
 	MissilePresetManager* missilePresetManager = nullptr;
@@ -35,9 +37,9 @@ public:
 	explicit LockOnManager(LockOnSceneContext context);
 	void UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame);
 	void SwitchLockOnTarget(Camera *activeCamera);
-	Enemy *FindLockOnTarget(Camera *activeCamera);
+	const Enemy*FindLockOnTarget(Camera *activeCamera);
 	bool IsLockedEnemyAlive() const;
-	Enemy *FindAimAssistTarget(Camera *activeCamera);
+	const Enemy*FindAimAssistTarget(Camera *activeCamera);
 	bool IsPlayerJammed(Camera *activeCamera) const;
 	bool FindNextMultiLockTarget(Camera *activeCamera, MultiLockTarget &outTarget) const;
 	bool IsFighterLockDanger() const { return isFighterLockDanger_; }
@@ -58,7 +60,7 @@ private:
 	void ReleaseCurrentLock(bool preventImmediateReacquire);
 
 	LockOnSceneContext context_;
-	Enemy *fighterRecentlyReleasedEnemy_ = nullptr;
+	const Enemy*fighterRecentlyReleasedEnemy_ = nullptr;
 	int fighterReacquireCooldownFrames_ = 0;
 	bool isFighterLockDanger_ = false;
 };

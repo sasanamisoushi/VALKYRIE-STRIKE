@@ -18,7 +18,6 @@
 #pragma comment(lib,"dxgi.lib")
 
 using namespace Microsoft::WRL;
-StringUtility su;
 
 const uint32_t DirectXCommon::kMaxSRVCount = 512;
 
@@ -115,7 +114,7 @@ void DirectXCommon::CreateDevice() {
 		if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) {
 
 			//採用したアダプタの情報をログに出力
-			GetLogger().Log(su.ConvertString(std::format(L"Use Adapter: {}\n", adapterDesc.Description)));
+			GetLogger().Log(StringUtility::ConvertString(std::format(L"Use Adapter: {}\n", adapterDesc.Description)));
 			break;
 		}
 

@@ -1,4 +1,4 @@
-﻿#include "GameCameraManager.h"
+#include "GameCameraManager.h"
 #include "Game/Player/Player.h"
 #include "engine/Input/Input.h"
 #include "engine/Debug/ImGuiManager.h"
@@ -86,7 +86,7 @@ Camera* GameCameraManager::GetActiveCamera() const {
 	return camera_.get();
 }
 
-void GameCameraManager::Update(Enemy* lockedEnemy, const Vector3& playerPosition) {
+void GameCameraManager::Update(const Enemy* lockedEnemy, const Vector3& playerPosition) {
 	if (isDebugCameraActive_) {
 		// FlyCameraが自分で入力を消化して自分を更新する
 		debugFlyCamera_->Update();
@@ -120,7 +120,7 @@ void GameCameraManager::UpdateGameplayCamera(const Vector3& playerPosition) {
 	// 呼び出し元(PlayerのUpdate等)でCameraの位置を更新する必要があります。
 }
 
-void GameCameraManager::UpdateCinematicLockOnCamera(Camera* targetCamera, Enemy* lockedEnemy, const Vector3& playerPosition) {
+void GameCameraManager::UpdateCinematicLockOnCamera(Camera* targetCamera, const Enemy* lockedEnemy, const Vector3& playerPosition) {
 	if (!targetCamera || !lockedEnemy) {
 		return;
 	}

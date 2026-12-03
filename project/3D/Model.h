@@ -41,7 +41,11 @@ struct SkinningInformation {
 	uint32_t padding[62];
 };
 
-struct SkinCluster {
+struct Skeleton;
+struct ModelData;
+
+class SkinCluster {
+public:
 	SkinCluster() = default;
 	~SkinCluster();
 	SkinCluster(const SkinCluster&) = delete;
@@ -49,6 +53,16 @@ struct SkinCluster {
 	SkinCluster(SkinCluster&& other) noexcept;
 	SkinCluster& operator=(SkinCluster&& other) noexcept;
 
+	static SkinCluster Create(const ModelData& modelData, const Skeleton& skeleton, ModelCommon* modelCommon, ID3D12Resource* inputVertexResource, ID3D12Resource* vertexResource);
+	void UpdatePose(const Skeleton& skeleton);
+	bool Dispatch();
+	bool IsValid() const { return isValid; }
+	D3D12_GPU_VIRTUAL_ADDRESS GetPaletteAddress() const { return isValid ? paletteAddress : 0; }
+
+private:
+	ModelCommon* modelCommon_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> outputVertexResource_;
+	uint32_t vertexCount_ = 0;
 	std::vector<Matrix4x4> inverseBindMatrices;
 	Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
 	WellKnownPalette* mappedPalette = nullptr;
@@ -66,8 +80,6 @@ struct SkinCluster {
 	std::vector<int32_t> boneIndexToJointIndex; // モデルのボーンIndexからSkeletonのJointIndexへのマッピング
 	bool isValid = false;
 	bool isUpdated = false; // フレーム内更新フラグ
-
-private:
 	void ReleaseDescriptorIndices() noexcept;
 };
 

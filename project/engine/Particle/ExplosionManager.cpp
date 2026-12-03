@@ -323,9 +323,30 @@ void ExplosionManager::CreateEffects(const std::vector<Vector3> &hitPositions, b
     }
 }
 
-ExplosionManager::ExplosionConfig& ExplosionManager::GetConfig(EffectTarget target) {
+void ExplosionManager::SetConfig(const ExplosionConfig& config, EffectTarget target) {
 	const size_t index = static_cast<size_t>(target);
-	return (index >= targetConfigs_.size() || useCommonConfig_[index]) ? commonConfig_ : targetConfigs_[index];
+	ExplosionConfig validated = config;
+	validated.count = std::clamp(validated.count, 0, 1000);
+	validated.destructionParticleType = std::clamp(validated.destructionParticleType, 0, 3);
+	auto nonnegative = [](float value) { return std::isfinite(value) ? (std::max)(value, 0.0f) : 0.0f; };
+	validated.speed = nonnegative(validated.speed);
+	validated.speedVariance = nonnegative(validated.speedVariance);
+	validated.scale = nonnegative(validated.scale);
+	validated.scaleVariance = nonnegative(validated.scaleVariance);
+	validated.lifeTimeMin = (std::max)(nonnegative(validated.lifeTimeMin), 0.01f);
+	validated.lifeTimeMax = (std::max)(nonnegative(validated.lifeTimeMax), validated.lifeTimeMin);
+	validated.posVariance = nonnegative(validated.posVariance);
+	validated.flameToSmokeScale = (std::max)(nonnegative(validated.flameToSmokeScale), 1.0f);
+	validated.flameToSmokeTransition = std::clamp(nonnegative(validated.flameToSmokeTransition), 0.0f, 0.95f);
+	for (int channel = 0; channel < 4; ++channel) {
+		validated.color[channel] = std::clamp(nonnegative(validated.color[channel]), 0.0f, 1.0f);
+		validated.smokeColor[channel] = std::clamp(nonnegative(validated.smokeColor[channel]), 0.0f, 1.0f);
+	}
+	if (index >= targetConfigs_.size() || useCommonConfig_[index]) {
+		commonConfig_ = validated;
+	} else {
+		targetConfigs_[index] = validated;
+	}
 }
 
 const ExplosionManager::ExplosionConfig& ExplosionManager::GetConfig(EffectTarget target) const {

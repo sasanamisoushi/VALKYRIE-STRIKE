@@ -11,21 +11,38 @@
 #include "Game/enemy/Boss.h"
 
 class GamePlayScene;
+class ExplosionManager;
+struct SimulationBossEditorContext;
 
 // ゲームプレイUIおよびシミュレーションツールのUI描画を管理するクラス
 class GamePlayUIManager {
 public:
-	friend class SimulationManager;
+	struct EditorPanels {
+		EditorToolbarContext toolbar;
+		BossEditorPanelContext boss;
+		StagePlacementPanelContext placement;
+		CameraDebugPanelContext camera;
+		PlayerBalancePanelContext balance;
+		SimulationManager* simulation = nullptr;
+		ExplosionManager* explosions = nullptr;
+		AmmoManager* ammo = nullptr;
+		BoundaryShieldSettingsManager* boundarySettings = nullptr;
+		TutorialRequirementsManager* tutorialRequirements = nullptr;
+	};
+
 	GamePlayUIManager(GamePlayScene* scene);
 	~GamePlayUIManager() = default;
 
 	void Initialize();
-	void UpdateUI();
+	void UpdateUI(EditorPanels panels);
 	// 編集停止中でも撃破エフェクトの更新を許可するためのフラグ。
 	bool IsDestructionEffectPreviewActive() const { return effectTuningPanel_.IsDestructionEffectPreviewActive(); }
 
-	void DrawGameplayActionControls();
-	void DrawAmmoSettingsUI();
+	bool SaveBossSettings(const std::string& path, SimulationBossEditorContext context);
+	bool LoadBossSettings(const std::string& path, bool verbose, SimulationBossEditorContext context);
+	void DrawBossControls(SimulationBossEditorContext context);
+	const std::string& GetBossTuningMessage() const { return bossTuningMessage_; }
+	void DrawAmmoSettingsUI(AmmoManager* ammo);
 
 	bool IsEnemyMousePlacementEnabled() const { return enemyMousePlacementEnabled_; }
 	float GetEnemyMousePlacementHeight() const { return enemyMousePlacementHeight_; }
@@ -48,14 +65,13 @@ public:
 	Vector3 GetBossBattlePosition() const { return { bossBattlePosition_[0], bossBattlePosition_[1], bossBattlePosition_[2] }; }
 	const Boss::Tuning& GetBossTuning() const { return bossTuning_; }
 	int GetCurrentSimulationTarget() const { return currentSimulationTarget_; }
-	void SetCurrentSimulationTarget(int target) { currentSimulationTarget_ = target; }
+	void SetCurrentSimulationTarget(int target) { currentSimulationTarget_ = (target >= 0 && target <= 7) ? target : 0; }
 
 private:
-	void DrawEditorToolbar();
+	void BindBossSettings(SimulationBossEditorContext& context);
 
 	GamePlayScene* scene_ = nullptr;
 
-	bool showSimulationWindow_ = false;
 	int currentSimulationTarget_ = 0;
 	int currentEngineSettingsTarget_ = 0;
 	std::string simulationSaveMessage_;
@@ -65,11 +81,7 @@ private:
 	float blenderEnemyRotationDegrees_[3] = { 0.0f, 0.0f, 0.0f };
 	bool enemyMousePlacementEnabled_ = false;
 	float enemyMousePlacementHeight_ = 3.0f;
-	char simulationActionName_[64] = "Action1";
-	std::vector<std::string> simulationActionNames_;
-	int selectedSimulationActionIndex_ = 0;
-	std::string simulationActionMessage_;
-	int simulationPlaybackMode_ = 0;
+
 	PlayerTuningPanel playerTuningPanel_;
 	SimulationControlPanel simulationControlPanel_;
 	StageEditorPanel stageEditorPanel_;

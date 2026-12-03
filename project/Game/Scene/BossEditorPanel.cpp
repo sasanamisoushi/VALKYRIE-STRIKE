@@ -12,13 +12,13 @@
 #include <string>
 #include <vector>
 
-void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
+void BossEditorPanel::Draw(BossEditorPanelContext context) {
 #ifdef ENABLE_IMGUI
 	ImGui::Text("敵イベント");
 	ImGui::TextDisabled("敵撃破後に別の敵を出現させる増援イベントを作成します。");
 
-	if (context.enemySpawns && context.enemyEventManager) {
-		auto& enemySpawns = *context.enemySpawns;
+	if (context.enemyEventManager) {
+		const auto& enemySpawns = context.enemySpawns;
 		auto& enemyEventManager = *context.enemyEventManager;
 		std::vector<const char*> enemyNames;
 		for (const auto& spawn : enemySpawns) {
@@ -33,8 +33,7 @@ void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 			ImGui::Combo("出現する敵##event", &selectedTarget_, enemyNames.data(), static_cast<int>(enemyNames.size()));
 			ImGui::DragInt("出現までのディレイ（フレーム）##event", &eventDelay_, 1, 0, 600);
 			if (ImGui::Button("イベントを追加##event")) {
-				enemyEventManager.AddEvent(enemyNames[selectedTrigger_], enemyNames[selectedTarget_], eventDelay_);
-				enemySpawns[selectedTarget_].isInitialSpawn = false;
+				if (context.addReinforcement) context.addReinforcement(selectedTrigger_, selectedTarget_, eventDelay_);
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("イベントを保存##event")) {
@@ -62,20 +61,8 @@ void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 	ImGui::Text("選択中のボス部位");
 	ImGui::TextDisabled("Game Viewで本体または推進炎を左クリックし、ドラッグで移動します。");
 
-	Boss* activeBoss = nullptr;
-	if (context.enemies) {
-		for (const auto& enemy : *context.enemies) {
-			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
-				activeBoss = dynamic_cast<Boss*>(enemy.get());
-				if (activeBoss) break;
-			}
-		}
-	}
-
-	if (!context.selectedBossEditorPart) {
-		return;
-	}
-	int& selectedPart = *context.selectedBossEditorPart;
+	Boss* activeBoss = context.findActiveBoss ? context.findActiveBoss() : nullptr;
+	int& selectedPart = context.selectedBossEditorPart;
 
 	if (!activeBoss) {
 		selectedPart = -1;
@@ -86,11 +73,7 @@ void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 		if (ImGui::DragFloat3("位置 (X, Y, Z)##selectedBossBody", &position.x, 0.05f)) {
 			activeBoss->SetPosition(position);
 			activeBoss->UpdateModel();
-			if (context.bossBattlePosition) {
-				context.bossBattlePosition[0] = position.x;
-				context.bossBattlePosition[1] = position.y;
-				context.bossBattlePosition[2] = position.z;
-			}
+			if (context.setBossPosition) context.setBossPosition(position);
 		}
 		if (ImGui::Button("ボスの位置を保存##saveBossBodyPosition") && context.simulationManager) {
 			context.simulationManager->SaveBossThrusterSettings("resources/boss_thruster_settings.json");
@@ -110,17 +93,13 @@ void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 		if (ImGui::DragFloat3("個別位置補正 (X, Y, Z)##selectedBossThruster", &individualOffset.x, 0.02f)) {
 			activeBoss->SetTuning(tuning);
 			activeBoss->UpdateModel();
-			if (context.bossTuning) {
-				*context.bossTuning = tuning;
-			}
+			if (context.setBossTuning) context.setBossTuning(tuning);
 		}
 		if (ImGui::Button("このスラスターの位置補正を戻す")) {
 			tuning.rearThrusterIndividualOffsets[thrusterIndex] = { 0.0f, 0.0f, 0.0f };
 			activeBoss->SetTuning(tuning);
 			activeBoss->UpdateModel();
-			if (context.bossTuning) {
-				*context.bossTuning = tuning;
-			}
+			if (context.setBossTuning) context.setBossTuning(tuning);
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("スラスター位置を保存##saveThrusterPosition") && context.simulationManager) {
@@ -131,6 +110,7 @@ void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 		selectedPart = -1;
 		ImGui::TextDisabled("Game Viewで編集する部位を選択してください。");
 	}
+	if (context.setSelectedBossEditorPart) context.setSelectedBossEditorPart(selectedPart);
 #else
 	(void)context;
 #endif

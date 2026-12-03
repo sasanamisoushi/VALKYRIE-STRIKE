@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "GroundEnemy.h"
 
 #include <algorithm>
@@ -63,7 +64,7 @@ void GroundEnemy::TakeDamage(int damage, const Vector3& hitDirection) {
 	}
 }
 
-void GroundEnemy::UpdateHitReaction(const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void GroundEnemy::UpdateHitReaction(ObjectView<const Obstacle> obstacles) {
 	MoveBy({ skidVelocity_.x, 0.0f, skidVelocity_.z });
 	skidVelocity_.x *= trackBlend_ > 0.1f ? 0.91f : 0.78f;
 	skidVelocity_.z *= trackBlend_ > 0.1f ? 0.91f : 0.78f;
@@ -206,10 +207,9 @@ void GroundEnemy::UpdateDamageGlow() {
 
 	auto setGlow = [glow](Object3d* part) {
 		if (!part) return;
-		if (DirectionalLight* light = part->GetDirectionalLightData()) {
-			light->color = glow > 0.0f ? Vector4{ 1.0f, 0.33f + glow * 0.22f, 0.06f, 1.0f } : Vector4{ 1.0f, 1.0f, 1.0f, 1.0f };
-			light->intensity = 1.0f + glow * 2.4f;
-		}
+		part->SetDirectionalLightAppearance(
+			glow > 0.0f ? Vector4{ 1.0f, 0.33f + glow * 0.22f, 0.06f, 1.0f } : Vector4{ 1.0f, 1.0f, 1.0f, 1.0f },
+			1.0f + glow * 2.4f);
 	};
 	setGlow(GetObject3d());
 	setGlow(turret_.get());

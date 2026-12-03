@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "BossClearSequenceController.h"
 
 #include "Game/Player/Player.h"
@@ -96,12 +97,11 @@ bool BossClearSequenceController::TryBegin(
 			defeatedBossModel->GetBodyLockOnPosition(), defeatedBossModel->GetCollisionRadius());
 		const float horizSpeed = std::hypot(crashState_.GetVelocity().x, crashState_.GetVelocity().z);
 		if (horizSpeed < 2.0f) {
-			crashState_.Velocity().x = std::sin(crashState_.GetInitialRotation().y) * 14.0f;
-			crashState_.Velocity().z = std::cos(crashState_.GetInitialRotation().y) * 14.0f;
+			crashState_.SetHorizontalVelocity(
+				std::sin(crashState_.GetInitialRotation().y) * 14.0f,
+				std::cos(crashState_.GetInitialRotation().y) * 14.0f);
 		}
-		if (crashState_.GetVelocity().y > -2.5f) {
-			crashState_.Velocity().y = -2.5f;
-		}
+		crashState_.SetMinimumDownwardSpeed(-2.5f);
 		smokeTrailManager_.SetOrigin(0, focusState_.GetPosition());
 		const size_t thrusterCount = defeatedBossModel->GetRearThrusterCount();
 		if (thrusterCount > 0) {
@@ -125,7 +125,7 @@ bool BossClearSequenceController::TryBegin(
 bool BossClearSequenceController::Update(
 	bool isPaused,
 	std::list<std::unique_ptr<Enemy>>& enemies,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles,
+	ObjectView<const Obstacle> obstacles,
 	Player* player,
 	ExplosionManager* explosionManager,
 	ParticleManager* particles,
@@ -155,10 +155,8 @@ bool BossClearSequenceController::Update(
 
 		// 慣性の法則と重力落下（回転は加えず、撃破時の姿勢のままくっついて地面へ落下する）
 		constexpr float kCrashGravity = 16.0f;
-		crashState_.Velocity().y -= kCrashGravity * dt;
 		const float airDrag = std::pow(0.992f, dt * 60.0f);
-		crashState_.Velocity().x *= airDrag;
-		crashState_.Velocity().z *= airDrag;
+		crashState_.AdvanceFall(kCrashGravity, airDrag, dt);
 
 		Vector3 bossPos = cinematicBoss->GetPosition();
 		bossPos.x += crashState_.GetVelocity().x * dt;
