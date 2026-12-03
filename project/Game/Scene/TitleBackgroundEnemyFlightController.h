@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -13,6 +14,6 @@ class TitleBackgroundEnemyState;
 class TitleBackgroundEnemyFlightController {
 public:
 	void Update(Player& player, Enemy& enemy, Camera& camera,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles,
+		ObjectView<const Obstacle> obstacles,
 		TitleBackgroundEnemyState& state, int titleBackgroundFrame) const;
 };

@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "TutorialGoalMarker.h"
 
 #include "3D/Model.h"
@@ -11,7 +12,7 @@ void TutorialGoalMarker::Reset() {
 	ring_.reset();
 }
 
-bool TutorialGoalMarker::Activate(Player* player, const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+bool TutorialGoalMarker::Activate(Player* player, ObjectView<const Obstacle> obstacles) {
 	if (active_ || !player) {
 		return false;
 	}

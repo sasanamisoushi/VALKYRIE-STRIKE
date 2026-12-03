@@ -222,11 +222,11 @@ CombatHudLayout CombatHudSpriteRenderer::DrawBaseHud(const CombatHudSpriteContex
 	}
 
 	// ボスが生存している間だけ、画面上部中央に専用HPバーを表示する。
-	Boss* activeBoss = nullptr;
+	const Boss* activeBoss = nullptr;
 	if (context.enemies) {
-		for (const auto& enemy : *context.enemies) {
+		for (const auto& enemy : context.enemies) {
 			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
-				activeBoss = static_cast<Boss*>(enemy.get());
+				activeBoss = static_cast<const Boss*>(enemy);
 				break;
 			}
 		}

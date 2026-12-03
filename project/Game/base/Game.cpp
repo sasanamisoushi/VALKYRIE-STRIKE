@@ -88,7 +88,7 @@ void Game::Finalize() {
 	SrvManager::GetInstance()->Finalize();
 
 	Framework::Finalize();
-	winApp->Finalize();
+	FinalizeWindow();
 	
 }
 
@@ -100,17 +100,17 @@ void Game::Update() {
 	Input::GetInstance()->SetMouseCursorClipEnabled(false);
 	// タイトル・ポーズ・ゲームオーバーなど、マウスを使わない画面ではカーソルを隠す。
 	// 編集UIを開いている間だけOSカーソルを表示する。
-	winApp->SetCursorVisible(showImGui_);
+	SetCursorVisible(showImGui_);
 
 #ifdef CG2_ENABLE_GAME_UI
 	// ReleaseでもHUD・チュートリアル・リザルト用の描画フレームを生成する。
-	imGuiManager->BeginFrame();
+	BeginUiFrame();
 #endif
 #ifdef ENABLE_IMGUI
 	// F1キーでImGuiの表示・非表示を切り替え
 	// DirectInputではなく、ゲームウィンドウが受け取ったWM_KEYDOWNを使う。
 	// これならVisual Studioからの起動時やImGuiの入力捕捉中でも取りこぼさない。
-	if (winApp->ConsumeF1Pressed()) {
+	if (ConsumeF1Pressed()) {
 		showImGui_ = !showImGui_;
 		ImGuiManager::SetVisible(showImGui_);
 	}
@@ -241,7 +241,7 @@ void Game::Draw() {
 
 
 		// ImGuiの描画コマンドを確定して、コマンドリストに積む
-		imGuiManager->EndFrame(DirectXCommon::GetInstance()->GetCommandList());
+		EndUiFrame(DirectXCommon::GetInstance()->GetCommandList());
 	} else 
 #endif
 	{
@@ -268,7 +268,7 @@ void Game::Draw() {
 
 #ifdef CG2_ENABLE_GAME_UI
 		// 通常プレイ用の HUD オーバーレイをスワップチェーンへ重ねる。
-		imGuiManager->EndFrame(DirectXCommon::GetInstance()->GetCommandList());
+		EndUiFrame(DirectXCommon::GetInstance()->GetCommandList());
 #endif
 	}
 

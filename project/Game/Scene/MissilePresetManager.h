@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GameplayBalanceSettingsManager.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -16,17 +17,8 @@ struct MissilePresetSceneContext {
 	Player* player = nullptr;
 	AmmoManager* ammoManager = nullptr;
 	MissileManager* missileManager = nullptr;
-	float* missileNormalSpeed = nullptr;
-	float* missileNormalScale = nullptr;
-	float* missileNormalCollisionRadius = nullptr;
-	int* missileNormalLifeTime = nullptr;
-	float* missileSpeed = nullptr;
-	float* missileHomingStrength = nullptr;
-	float* missileHomingScale = nullptr;
-	float* missileHomingCollisionRadius = nullptr;
-	float* missileTrailWidth = nullptr;
-	int* missileLifeTime = nullptr;
-	float* missileMuzzleOffset = nullptr;
+	std::function<GameplayBalanceMissileSettings()> readSettings;
+	std::function<void(const GameplayBalanceMissileSettings&)> applySettings;
 	std::function<MissileTuning(MissileType)> makeMissileTuning;
 	std::function<bool(MissileType)> tryConsumeAmmo;
 	std::function<void()> drawAmmoSettingsUI;
@@ -39,7 +31,7 @@ public:
 	bool SaveMissilePreset(const std::string &filePath, int missileTypeIndex, const std::string &presetName);
 	bool ApplyMissilePreset(const std::string &filePath, int missileTypeIndex, const std::string &presetName);
 	void DrawMissileSettingsUI();
-	bool FirePlayerMissile(MissileType type, Enemy *target = nullptr, float horizontalOffset = 0.0f,
+	bool FirePlayerMissile(MissileType type, const Enemy*target = nullptr, float horizontalOffset = 0.0f,
 		bool consumeAmmo = true, const Vector3* targetPoint = nullptr);
 
 private:

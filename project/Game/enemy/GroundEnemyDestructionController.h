@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "engine/math/MyMath.h"
 #include <list>
@@ -11,7 +12,7 @@ class Obstacle;
 class GroundEnemyDestructionController {
 public:
 	void TakeDamage(GroundEnemy& enemy, int damage, const Vector3& hitDirection) const;
-	void UpdateHitReaction(GroundEnemy& enemy, const std::list<std::unique_ptr<Obstacle>>& obstacles) const;
+	void UpdateHitReaction(GroundEnemy& enemy, ObjectView<const Obstacle> obstacles) const;
 	void BeginDestruction(GroundEnemy& enemy, const Vector3& hitDirection) const;
 	void UpdateDetachedParts(GroundEnemy& enemy) const;
 	void UpdateDestruction(GroundEnemy& enemy) const;

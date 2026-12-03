@@ -3,6 +3,92 @@
 #include "3D/Object3dCommon.h"
 #include "engine/math/MyMath.h"
 #include <cmath>
+#include "SimulationControlPanel.h"
+#include <externals/imgui/imgui.h>
+
+#ifdef ENABLE_IMGUI
+void EnvironmentRenderer::DrawVisibilityControls(const SimulationControlPanel& panel, DebugDisplayControlsContext controls) {
+	controls.showSkybox = showSkybox_;
+	controls.showParticles = showParticles_;
+	controls.showCylinder = showCylinder_;
+	controls.showPartialRing = showPartialRing_;
+	controls.showNormalRing = showNormalRing_;
+	const auto applyScene = controls.apply;
+	controls.apply = [this, applyScene](const DebugDisplayControlsContext& settings) {
+		showSkybox_ = settings.showSkybox;
+		showParticles_ = settings.showParticles;
+		showCylinder_ = settings.showCylinder;
+		showPartialRing_ = settings.showPartialRing;
+		showNormalRing_ = settings.showNormalRing;
+		if (applyScene) applyScene(settings);
+	};
+	panel.DrawDebugDisplayControls(controls);
+}
+
+void EnvironmentRenderer::DrawGeometrySettings() {
+	ImGui::Separator();
+	ImGui::Text("シリンダー設定");
+	ImGui::DragFloat3("シリンダー座標", cylinderPos_, 0.01f);
+	ImGui::DragFloat3("シリンダースケール", cylinderScale_, 0.01f);
+	ImGui::DragFloat2("UVスクロール速度", cylinderUVScrollSpeed_, 0.001f);
+	ImGui::SliderFloat("アルファリファレンス", &cylinderAlphaReference_, 0.0f, 1.0f);
+
+	bool cChanged = false;
+	if (ImGui::SliderInt("Subdivision##Cyl", &cylinderSubdivision_, 3, 128)) cChanged = true;
+	if (ImGui::SliderInt("Vertical Subdivision", &cylinderVerticalSubdivision_, 1, 32)) cChanged = true;
+	if (ImGui::DragFloat("Top Radius X", &cylinderTopRadiusX_, 0.01f)) cChanged = true;
+	if (ImGui::DragFloat("Top Radius Z", &cylinderTopRadiusZ_, 0.01f)) cChanged = true;
+	if (ImGui::DragFloat("Bottom Radius X", &cylinderBottomRadiusX_, 0.01f)) cChanged = true;
+	if (ImGui::DragFloat("Bottom Radius Z", &cylinderBottomRadiusZ_, 0.01f)) cChanged = true;
+	if (ImGui::DragFloat("Height", &cylinderHeight_, 0.01f)) cChanged = true;
+	if (ImGui::ColorEdit4("Top Color", cylinderTopColor_)) cChanged = true;
+	if (ImGui::ColorEdit4("Bottom Color", cylinderBottomColor_)) cChanged = true;
+	if (ImGui::SliderFloat("Start Angle##Cyl", &cylinderStartAngle_, 0.0f, 360.0f)) cChanged = true;
+	if (ImGui::SliderFloat("End Angle##Cyl", &cylinderEndAngle_, 0.0f, 360.0f)) cChanged = true;
+	if (ImGui::Checkbox("Flip UV", &cylinderIsUvFlipped_)) cChanged = true;
+
+	if (myCylinder_ && cChanged) {
+		Model *model = myCylinder_->GetModel();
+		if (model) {
+			model->InitializeCylinder(model->GetModelCommon(),
+				cylinderSubdivision_, cylinderVerticalSubdivision_,
+				cylinderTopRadiusX_, cylinderTopRadiusZ_,
+				cylinderBottomRadiusX_, cylinderBottomRadiusZ_,
+				cylinderHeight_,
+				{ cylinderTopColor_[0], cylinderTopColor_[1], cylinderTopColor_[2], cylinderTopColor_[3] },
+				{ cylinderBottomColor_[0], cylinderBottomColor_[1], cylinderBottomColor_[2], cylinderBottomColor_[3] },
+				cylinderStartAngle_, cylinderEndAngle_,
+				cylinderIsUvFlipped_);
+		}
+	}
+
+	ImGui::Separator();
+	ImGui::Text("Partial Ring Settings");
+
+	bool pRingChanged = false;
+	if (ImGui::SliderInt("Subdivision", &prSubdivision_, 3, 128)) pRingChanged = true;
+	if (ImGui::SliderFloat("Outer Radius", &prOuterRadius_, 0.1f, 5.0f)) pRingChanged = true;
+	if (ImGui::SliderFloat("Inner Radius", &prInnerRadius_, 0.1f, 5.0f)) pRingChanged = true;
+	if (ImGui::Checkbox("UV Horizontal", &prIsUvHorizontal_)) pRingChanged = true;
+	if (ImGui::ColorEdit4("Inner Color", prInnerColor_)) pRingChanged = true;
+	if (ImGui::ColorEdit4("Outer Color", prOuterColor_)) pRingChanged = true;
+	if (ImGui::SliderFloat("Start Angle", &prStartAngle_, 0.0f, 360.0f)) pRingChanged = true;
+	if (ImGui::SliderFloat("End Angle", &prEndAngle_, 0.0f, 360.0f)) pRingChanged = true;
+	if (ImGui::SliderFloat("Fade Angle", &prFadeAngle_, 0.0f, 180.0f)) pRingChanged = true;
+
+	if (pRingChanged && myPartialRing_) {
+		Model *model = myPartialRing_->GetModel();
+		if (model) {
+			model->InitializeRing(
+				model->GetModelCommon(), prSubdivision_, prOuterRadius_, prInnerRadius_,
+				prIsUvHorizontal_, { prInnerColor_[0], prInnerColor_[1], prInnerColor_[2], prInnerColor_[3] },
+				{ prOuterColor_[0], prOuterColor_[1], prOuterColor_[2], prOuterColor_[3] },
+				prStartAngle_, prEndAngle_, prFadeAngle_
+			);
+		}
+	}
+}
+#endif
 
 EnvironmentRenderer::EnvironmentRenderer() {
 }
@@ -45,7 +131,7 @@ if (skybox_ && showSkybox_) {
 	}
 
 	if (myRing_ && showNormalRing_) {
-		static float ringTime = 0.0f;
+
 		if (advanceEffects) {
 			ringTime += 0.05f;
 		}
@@ -67,7 +153,7 @@ if (skybox_ && showSkybox_) {
 	}
 
 	if (myPartialRing_ && showPartialRing_) {
-		static float pRingTime = 0.0f;
+
 		if (advanceEffects) {
 			pRingTime += 0.05f;
 		}

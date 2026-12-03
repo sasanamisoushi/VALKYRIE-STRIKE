@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "GroundEnemy.h"
 #include "Game/obstacle/Obstacle.h"
 
@@ -44,7 +45,7 @@ bool GetTriangleY(const Vector3& p0, const Vector3& p1, const Vector3& p2, float
 	return false;
 }
 
-bool SampleTerrainHeight(const std::list<std::unique_ptr<Obstacle>>& obstacles, const Vector3& probePosition, float& outHeight) {
+bool SampleTerrainHeight(ObjectView<const Obstacle> obstacles, const Vector3& probePosition, float& outHeight) {
 	Sphere probe{};
 	probe.center = probePosition;
 	probe.radius = 1.5f;
@@ -76,7 +77,7 @@ bool SampleTerrainHeight(const std::list<std::unique_ptr<Obstacle>>& obstacles, 
 
 void GroundEnemy::UpdateGroundMovement(
 	const Vector3& playerPos,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+	ObjectView<const Obstacle> obstacles) {
 	const Vector3 scale = GetScale();
 	Vector3 pos = GetPosition();
 
@@ -265,7 +266,7 @@ void GroundEnemy::UpdateGroundMovement(
 	UpdateTerrainPose(obstacles);
 }
 
-void GroundEnemy::UpdateTerrainPose(const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void GroundEnemy::UpdateTerrainPose(ObjectView<const Obstacle> obstacles) {
 	const Vector3 pos = GetPosition();
 	const Vector3 fwd = GetForward();
 	const Vector3 rot = GetRotation();
@@ -311,7 +312,7 @@ void GroundEnemy::UpdateTerrainPose(const std::list<std::unique_ptr<Obstacle>>& 
 	}
 }
 
-void GroundEnemy::SnapToGround(const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void GroundEnemy::SnapToGround(ObjectView<const Obstacle> obstacles) {
 	Vector3 pos = GetPosition();
 	float maxGroundY = -99999.0f;
 	bool foundGround = false;

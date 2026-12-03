@@ -80,21 +80,7 @@ void GameplaySessionFlowController::ApplyInitialStageTransition(const InitialSta
 		context.tutorialGoalMarker->Reset();
 	}
 	if (context.tutorialController && context.tutorialController->IsEnabled()) {
-		if (context.clearAllEnemyReferences) {
-			context.clearAllEnemyReferences();
-		}
-		if (context.enemies) {
-			context.enemies->clear();
-		}
-		if (context.enemySpawns) {
-			context.enemySpawns->clear();
-		}
-		if (context.enemySpawnManager) {
-			context.enemySpawnManager->Clear();
-		}
-		if (context.bossEncounterState) {
-			context.bossEncounterState->Reset();
-		}
+		if (context.clearCombatants) context.clearCombatants();
 	}
 	if (context.warpExitPresentation) {
 		context.warpExitPresentation->Start(*context.player);
@@ -115,14 +101,7 @@ void GameplaySessionFlowController::ActivateFromWarp(const WarpActivationContext
 	if (context.reloadSceneJson) {
 		context.reloadSceneJson();
 	}
-	if (context.obstacles) {
-		for (auto& obstacle : *context.obstacles) {
-			if (obstacle) {
-				obstacle->SetCollisionEnabled(true);
-				obstacle->Update();
-			}
-		}
-	}
+	if (context.prepareStageObstacles) context.prepareStageObstacles();
 
 	if (context.applyAudioSettings) {
 		context.applyAudioSettings();
@@ -143,11 +122,8 @@ void GameplaySessionFlowController::ActivateFromWarp(const WarpActivationContext
 	if (context.combatAlertState) context.combatAlertState->Reset();
 	if (context.damageFeedbackState) context.damageFeedbackState->Reset();
 	if (context.bossClearSequence) context.bossClearSequence->Reset();
-	if (context.defeatedEnemyCount) *context.defeatedEnemyCount = 0;
-	if (context.gameplayElapsedFrames) *context.gameplayElapsedFrames = 0;
+	if (context.resetSessionProgress) context.resetSessionProgress();
 	if (context.pauseMenuState) context.pauseMenuState->Reset();
-	if (context.isEditorPreviewPlaying) *context.isEditorPreviewPlaying = true;
-	if (context.warpFadeInAlpha) *context.warpFadeInAlpha = 1.0f;
 	if (context.tutorialController) context.tutorialController->Reset(context.tutorialController->IsEnabled());
 	if (context.tutorialProgress) context.tutorialProgress->Reset();
 	if (context.tutorialGoalMarker) context.tutorialGoalMarker->Reset();
@@ -168,9 +144,7 @@ void GameplaySessionFlowController::ResetEditorPreview(const EditorPreviewResetC
 		tutorialPlayerMode = context.player->GetCurrentMode();
 	}
 
-	if (context.isEditorPreviewPlaying) {
-		*context.isEditorPreviewPlaying = false;
-	}
+	if (context.stopPreview) context.stopPreview();
 	if (context.gameOverSequence) {
 		context.gameOverSequence->Reset();
 	}
@@ -231,7 +205,7 @@ void GameplaySessionFlowController::ResetEditorPreview(const EditorPreviewResetC
 		Vector3* targetPos = nullptr;
 		Vector3 enemyPos{};
 		if (context.targetSelection) {
-			if (Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy()) {
+			if (const Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy()) {
 				enemyPos = lockedEnemy->GetPosition();
 				targetPos = &enemyPos;
 			}
@@ -241,11 +215,7 @@ void GameplaySessionFlowController::ResetEditorPreview(const EditorPreviewResetC
 
 	if (context.player) {
 		context.player->UpdateModel(false, false);
-		if (context.player->GetBoosterEffect()) {
-			context.player->GetBoosterEffect()->UpdateEditorPreview(
-				context.player->GetPosition(), context.player->GetQuaternion(),
-				static_cast<int>(context.player->GetCurrentMode()));
-		}
+		context.player->UpdateBoosterEditorPreview();
 	}
 	OutputDebugStringA("[EditorPreview] Reset scene and paused.\n");
 }
@@ -350,49 +320,11 @@ bool GameplaySessionFlowController::UpdateReturnToTitleTransition(ReturnToTitleT
 	return false;
 }
 
-void GameplaySessionFlowController::BeginTutorialCombat(const TutorialSessionContext& context) const {
-	if (!context.tutorialController || context.tutorialController->HasCombatTargets() ||
-		!context.player || !context.enemies) {
-		return;
-	}
 
-	// 本編のスポーン情報をチュートリアルへ持ち込まない。ここで生成する3機だけが
-	// 攻撃フェーズの対象になり、プレイヤーを追尾・攻撃しない。
-	if (context.clearAllEnemyReferences) {
-		context.clearAllEnemyReferences();
-	}
-	context.enemies->clear();
-	if (context.enemySpawns) {
-		context.enemySpawns->clear();
-	}
-	if (context.enemySpawnManager) {
-		context.enemySpawnManager->Clear();
-	}
-	if (context.bossEncounterState) {
-		context.bossEncounterState->Reset();
-	}
-
-	const Vector3 playerPosition = context.player->GetPosition();
-	const Vector3 forward = NormalizeOrVec3(context.player->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
-	const Vector3 right = NormalizeOrVec3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
-	const std::array<Vector3, 3> targetOffsets = {
-		AddVec3(ScaleVec3(forward, 22.0f), { 0.0f, 1.5f, 0.0f }),
-		AddVec3(AddVec3(ScaleVec3(forward, 27.0f), ScaleVec3(right, -7.0f)), { 0.0f, 4.5f, 0.0f }),
-		AddVec3(AddVec3(ScaleVec3(forward, 31.0f), ScaleVec3(right, 7.0f)), { 0.0f, -1.5f, 0.0f }),
-	};
-
-	for (const Vector3& offset : targetOffsets) {
-		auto target = std::make_unique<Enemy>();
-		target->Initialize(AddVec3(playerPosition, offset));
-		target->SetTrainingTarget(true);
-		context.enemies->push_back(std::move(target));
-	}
-	context.tutorialController->MarkCombatTargetsSpawned();
-}
 
 bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext& context) const {
 	if (context.isBlocked || !context.tutorialController || !context.tutorialProgress ||
-		!context.tutorialRequirements || !context.tutorialGoalMarker || !context.enemies ||
+		!context.tutorialRequirements || !context.tutorialGoalMarker ||
 		!context.tutorialController->IsEnabled() ||
 		context.tutorialController->GetPhase() == TutorialPhase::Disabled) {
 		return false;
@@ -415,7 +347,7 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 	tutorialInput.gerwalkStrafeTriggered = tutorialInput.turnTriggered;
 	tutorialInput.isLocked = context.targetSelection && context.targetSelection->HasAliveLockedEnemy();
 	tutorialInput.isFighter = context.player && context.player->GetCurrentMode() == PlayerMode::Fighter;
-	tutorialInput.combatTargetsDefeated = context.enemies->empty();
+	tutorialInput.combatTargetsDefeated = context.combatTargetsDefeated;
 	tutorialInput.goalReached = context.tutorialGoalMarker->IsActive() && context.player &&
 		MyMath::Length(SubtractVec3(context.player->GetPosition(), context.tutorialGoalMarker->GetPosition())) <= 3.5f;
 	tutorialInput.completeConfirmed = input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE) ||
@@ -427,10 +359,10 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 		context.tutorialGoalMarker->Deactivate();
 	}
 	if (result.beginCombat) {
-		BeginTutorialCombat(context);
+		if (context.beginCombatTargets) context.beginCombatTargets();
 	}
 	if (result.activateGoal && context.obstacles) {
-		context.tutorialGoalMarker->Activate(context.player, *context.obstacles);
+		context.tutorialGoalMarker->Activate(context.player, context.obstacles);
 	}
 	if (result.clearMission && context.player) {
 		SceneManager::GetInstance()->SetMissionResult({

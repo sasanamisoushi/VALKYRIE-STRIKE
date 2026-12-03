@@ -133,7 +133,7 @@ void Object3d::Draw() {
 	}
 
 	// スキニング実行
-	if (skinCluster.isValid) {
+	if (skinCluster.IsValid()) {
 		if (model->Skinning(skinCluster)) {
 			// スキニング(ComputeShader)実行後にグラフィックスパイプラインを再セット
 			object3dCommon->SetCommonDrawSettings();
@@ -154,8 +154,8 @@ void Object3d::Draw() {
 
 	object3dCommon->GetDxCommon()->GetCommandList()->SetGraphicsRootConstantBufferView(6, envMapParamResource_->GetGPUVirtualAddress());
 
-	if (skinCluster.isValid && skinCluster.paletteResource) {
-		object3dCommon->GetDxCommon()->GetCommandList()->SetGraphicsRootShaderResourceView(7, skinCluster.paletteAddress);
+	if (skinCluster.GetPaletteAddress() != 0) {
+		object3dCommon->GetDxCommon()->GetCommandList()->SetGraphicsRootShaderResourceView(7, skinCluster.GetPaletteAddress());
 	} else {
 		object3dCommon->GetDxCommon()->GetCommandList()->SetGraphicsRootShaderResourceView(7, wvpResource->GetGPUVirtualAddress());
 	}
@@ -245,7 +245,7 @@ void Object3d::CreateSkinCluster(const Skeleton& skeleton) {
 }
 
 void Object3d::UpdateSkinCluster(const Skeleton& skeleton) {
-	if (!model || !skinCluster.isValid) {
+	if (!model || !skinCluster.IsValid()) {
 		return;
 	}
 	model->UpdateSkinCluster(skinCluster, skeleton);

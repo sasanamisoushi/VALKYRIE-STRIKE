@@ -48,7 +48,7 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 			: "この対象専用の設定を編集中です。");
 	}
 
-	auto& config = explosionManager->GetConfig(target);
+	auto config = explosionManager->GetConfig(target);
 	auto applyQuickPreset = [&](ExplosionManager::DestructionParticleType particleType,
 		int count, float scale, float speed, float lifeTime, const float (&color)[4]) {
 		config.destructionParticleType = static_cast<int>(particleType);
@@ -83,6 +83,7 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 		return player ? player->GetPosition() : Vector3{ 0.0f, 3.0f, 20.0f };
 	};
 	auto playPreview = [&]() {
+		explosionManager->SetConfig(config, target);
 		if (destructionEffectClearBeforePreview_) {
 			explosionManager->ClearEffects();
 		}
@@ -166,6 +167,7 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 		ImGui::DragFloat("位置ばらつき", &config.posVariance, 0.01f, 0.0f, 5.0f); noteEdit();
 	}
 
+	explosionManager->SetConfig(config, target);
 	if (ImGui::CollapsingHeader("プレビュー", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::DragFloat("カメラ前の距離", &destructionEffectPreviewDistance_, 0.1f, 2.0f, 80.0f);
 		ImGui::Checkbox("再生前に前回のエフェクトを消す", &destructionEffectClearBeforePreview_);

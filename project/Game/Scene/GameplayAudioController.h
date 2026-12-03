@@ -8,12 +8,10 @@ public:
 	void Initialize(bool isTitleBackgroundMode, bool songIsActive);
 	void Finalize();
 	void ApplySettings(bool isTitleBackgroundMode, bool songIsActive);
+	void SetSongActive(bool active);
 	void SetSongPaused(bool songIsActive, bool paused);
 	void StopBgmForGameOver();
 	void MuteAllForShutdown();
-
-	IXAudio2SourceVoice* GetBgmVoice() const { return bgmVoice_; }
-	IXAudio2SourceVoice* GetSongVoice() const { return songVoice_; }
 
 private:
 	static void StopAndDestroyVoice(IXAudio2SourceVoice*& voice);

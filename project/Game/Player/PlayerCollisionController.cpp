@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "Player.h"
 #include "Game/obstacle/Obstacle.h"
 
@@ -131,7 +132,7 @@ OBB Player::GetOBB() const {
 	return obb;
 }
 
-void Player::CheckCollision(const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void Player::CheckCollision(ObjectView<const Obstacle> obstacles) {
 	OBB playerOBB = GetOBB();
 
 	for (const auto& obstacle : obstacles) {

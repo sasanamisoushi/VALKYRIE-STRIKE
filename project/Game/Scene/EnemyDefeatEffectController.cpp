@@ -70,15 +70,11 @@ void EnemyDefeatEffectController::SpawnNormalEnemyDebris(Enemy& enemy, ParticleM
 }
 
 void EnemyDefeatEffectController::SpawnHomingEnemyImplosion(Enemy& enemy) {
-	Model* model = enemy.GetPresentationModel();
-	if (!model) {
+	HomingEnemyImplosion implosion;
+	implosion.object = enemy.CreatePresentationObject();
+	if (!implosion.object) {
 		return;
 	}
-
-	HomingEnemyImplosion implosion;
-	implosion.object = std::make_unique<Object3d>();
-	implosion.object->Initialize(Object3dCommon::GetInstance());
-	implosion.object->SetModelPointer(model);
 	implosion.baseScale = enemy.GetScale();
 	implosion.rotation = enemy.GetRotation();
 	// The ring animation uses the same 30-frame duration in ExplosionManager.

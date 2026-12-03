@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "3D/Animation.h"
 #include "3D/Object3d.h"
@@ -41,7 +42,8 @@ struct GameplayGameOverUpdateContext {
 	bool isAttractClearCinematic = false;
 	bool isBossClearSequenceActive = false;
 	int defeatedEnemyCount = 0;
-	int* gameplayElapsedFrames = nullptr;
+	int gameplayElapsedFrames = 0;
+	std::function<void()> advanceGameplayClock;
 	Player* player = nullptr;
 	ExplosionManager* explosionManager = nullptr;
 	ParticleManager* particleManager = nullptr;
@@ -60,12 +62,11 @@ struct GameplayDebugAnimationContext {
 	bool showBones = false;
 	bool showModel = false;
 	float modelScale = 1.0f;
-	float* animationTime = nullptr;
+	std::function<void(bool)> updateAnimationPose;
 	Primitive* myBox = nullptr;
 	Object3d* myModelObject = nullptr;
 	Object3d* skeletonLinesObject = nullptr;
-	Animation* animationData = nullptr;
-	Skeleton* skeleton = nullptr;
+	const Skeleton* skeleton = nullptr;
 	const Player* player = nullptr;
 	const SimulationManager* simulationManager = nullptr;
 };
@@ -78,7 +79,7 @@ struct GameplayCameraUpdateContext {
 	Camera* camera = nullptr;
 	FlyCamera* debugFlyCamera = nullptr;
 	Player* player = nullptr;
-	std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	ObjectView<Obstacle> obstacles;
 	CinematicCameraCoordinator* cinematicCameraCoordinator = nullptr;
 	const GameOverSequence* gameOverSequence = nullptr;
 	BossClearSequenceController* bossClearSequence = nullptr;
@@ -99,8 +100,8 @@ struct GameplayMissileUpdateContext {
 	bool updateSelectedParticles = false;
 	bool isDestructionEffectPreviewActive = false;
 	Camera* activeCamera = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	ObjectView<Enemy> enemies;
+	ObjectView<const Obstacle> obstacles = nullptr;
 	MissileManager* missileManager = nullptr;
 	ExplosionManager* explosionManager = nullptr;
 	ParticleManager* particleManager = nullptr;
@@ -121,45 +122,9 @@ class TitleBackgroundEnemyState;
 class TitleBackgroundEnemyWeaponController;
 struct EnemySpawnData;
 
-struct GameplayEnemyPhaseContext {
-	bool updateSelectedEnemies = false;
-	bool isAutoFlightMode = false;
-	bool isGameOverActive = false;
-	int bossMaxActiveMinions = 0;
-	int titleBackgroundFrame = 0;
-	Camera* camera = nullptr;
-	Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	EnemyBulletManager* enemyBulletManager = nullptr;
-	ExplosionManager* explosionManager = nullptr;
-	ParticleManager* particleManager = nullptr;
-	CombatAlertState* combatAlertState = nullptr;
-	EnemyEventManager* enemyEventManager = nullptr;
-	EnemySpawnManager* enemySpawnManager = nullptr;
-	EnemyUpdateCoordinator* enemyUpdateCoordinator = nullptr;
-	EnemyDefeatEffectController* enemyDefeatEffectController = nullptr;
-	SongState* songState = nullptr;
-	BossClearSequenceController* bossClearSequence = nullptr;
-	BossEncounterState* bossEncounterState = nullptr;
-	TargetSelectionState* targetSelection = nullptr;
-	TitleBackgroundEnemyState* titleBackgroundEnemyState = nullptr;
-	TitleBackgroundEnemyController* titleBackgroundEnemyController = nullptr;
-	TitleBackgroundEnemyFlightController* titleBackgroundEnemyFlightController = nullptr;
-	TitleBackgroundEnemyWeaponController* titleBackgroundEnemyWeaponController = nullptr;
-	MissilePresetManager* missilePresetManager = nullptr;
-	const GamePlayUIManager* uiManager = nullptr;
-	int* defeatedEnemyCount = nullptr;
-	std::function<void(Enemy*)> clearEnemyReferences;
-    bool suppressWaveProgression = false;
-};
-
 // GamePlayScene::Update() 内の各更新フェーズ（ゲームオーバー・ボーンプレビュー・敵/ウェーブ・カメラ・弾/撃破演出）を統括する。
 class GameplayUpdateCoordinator {
 public:
-	// 敵更新・撃破処理・タイトル背景敵・ウェーブ/ボス進行を処理する。CLEAR遷移を要求したら true を返す。
-	bool UpdateEnemyAndWavePhase(const GameplayEnemyPhaseContext& context) const;
 	// ゲームオーバー開始・スロー演出・遷移を処理する。GAMEOVER遷移を要求したら true を返す。
 	bool UpdateGameOverPhase(const GameplayGameOverUpdateContext& context, bool& shouldUpdateGame) const;
 

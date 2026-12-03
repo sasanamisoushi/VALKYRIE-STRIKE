@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "Game/enemy/Enemy.h"
 #include "3D/Model.h"
 #include "3D/Animation.h"
@@ -14,12 +15,12 @@ public:
     ~GroundEnemy() override = default;
 
     void Initialize(const Vector3 &position) override;
-    void OnSpawned(const std::list<std::unique_ptr<Obstacle>>& obstacles) override;
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) override;
+    void OnSpawned(ObjectView<const Obstacle> obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
     void Draw() override;
     void UpdateModel() override;
-    void UpdateGroundMovement(const Vector3 &playerPos, const std::list<std::unique_ptr<Obstacle>> &obstacles);
-    void SnapToGround(const std::list<std::unique_ptr<Obstacle>> &obstacles);
+    void UpdateGroundMovement(const Vector3 &playerPos, ObjectView<const Obstacle> obstacles);
+    void SnapToGround(ObjectView<const Obstacle> obstacles);
     void UpdateFlightPathMovement();
     void TakeDamage(int damage, const Vector3 &hitDirection = { 0.0f, 0.0f, 0.0f }) override;
     bool CanReceiveDamage() const override;
@@ -56,11 +57,11 @@ public:
 private:
     void UpdateAttackAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager);
     void UpdateLocomotionPose();
-    void UpdateTerrainPose(const std::list<std::unique_ptr<Obstacle>> &obstacles);
+    void UpdateTerrainPose(ObjectView<const Obstacle> obstacles);
     void UpdateRiggedPose();
     void UpdateTurretPose();
     void UpdateLegsPose();
-    void UpdateHitReaction(const std::list<std::unique_ptr<Obstacle>> &obstacles);
+    void UpdateHitReaction(ObjectView<const Obstacle> obstacles);
     void BeginDestruction(const Vector3 &hitDirection);
     void UpdateDestruction();
     void UpdateDetachedParts();

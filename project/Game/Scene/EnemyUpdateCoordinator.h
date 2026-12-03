@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "BossMinionSpawner.h"
 #include "BossSpawnController.h"
@@ -35,43 +36,15 @@ struct EnemyBehaviorUpdateContext {
 	bool isAutoFlightMode = false;
 	int bossMaxActiveMinions = 0;
 	Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	ObjectView<Enemy> enemies;
+	ObjectView<const Obstacle> obstacles = nullptr;
 	EnemyBulletManager* enemyBulletManager = nullptr;
 	ExplosionManager* explosionManager = nullptr;
 	ParticleManager* particleManager = nullptr;
 	CombatAlertState* combatAlertState = nullptr;
 	std::function<void(GroundEnemy&)> onGroundEnemyNormalShotDefeat;
 	std::function<void(GroundEnemy&)> onGroundEnemyHomingMissileDefeat;
-};
-
-// 撃破処理（ボス撃破演出開始・タイトル背景再湧き・通常敵撃破イベントと削除）に必要な文脈。
-struct EnemyDefeatHandlingContext {
-	bool isAutoFlightMode = false;
-	bool isGameOverActive = false;
-	Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	EnemyEventManager* enemyEventManager = nullptr;
-	EnemySpawnManager* enemySpawnManager = nullptr;
-	SongState* songState = nullptr;
-	BossClearSequenceController* bossClearSequence = nullptr;
-	TitleBackgroundEnemyState* titleBackgroundEnemyState = nullptr;
-	int* defeatedEnemyCount = nullptr;
-	std::function<void(Enemy*)> clearEnemyReferences;
-};
-
-// ウェーブ湧き・全滅時のボス出現およびクリア判定に必要な文脈。
-struct EnemyWaveProgressionContext {
-	bool isAutoFlightMode = false;
-	bool isGameOverActive = false;
-	Vector3 targetBossPos{};
-	const Boss::Tuning* bossTuning = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	EnemySpawnManager* enemySpawnManager = nullptr;
-	BossEncounterState* bossEncounterState = nullptr;
+	std::function<ObjectView<Enemy>(Boss&)> spawnBossMinions;
 };
 
 // 敵更新・撃破処理・ボス進行の3責務を明確に分けて統括する。
@@ -80,18 +53,11 @@ public:
 	// 敵弾・分離・接触・近接・AI更新を実行する。
 	void UpdateEnemies(const EnemyBehaviorUpdateContext& context, Vector3& playerPos);
 
-	// 撃破済み敵の演出開始・増援イベント・削除を実行する。
-	void ProcessDefeatedEnemies(const EnemyDefeatHandlingContext& context);
 
-	// 敵ウェーブとボス出現判定を更新する。ボス撃破後のフォールバックCLEAR遷移が必要なら true を返す。
-	bool UpdateWaveAndBossProgression(const EnemyWaveProgressionContext& context);
 
 private:
 	EnemySeparationResolver enemySeparationResolver_;
 	PlayerEnemyContactResolver playerEnemyContactResolver_;
 	GroundEnemyEffectProcessor groundEnemyEffectProcessor_;
-	BossMinionSpawner bossMinionSpawner_;
-	BossSpawnController bossSpawnController_;
-	EnemyDefeatProcessor enemyDefeatProcessor_;
 	uint64_t observedEnemyAttackSerial_ = 0;
 };

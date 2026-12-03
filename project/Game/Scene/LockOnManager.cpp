@@ -112,7 +112,7 @@ void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
 
 	if (!IsLockedEnemyAlive()) {
 		if (context_.targetSelection->HasLockedBossTurret()) {
-			Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
+			const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
 			if (lockedEnemy && lockedEnemy->GetLockOnPartCount() > 0 && !lockedEnemy->IsDead()) {
 				SelectBossTurretForLock(activeCamera);
 			} else {
@@ -154,12 +154,14 @@ void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
 		return;
 	}
 
-	if (Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy()) {
-		lockedEnemy->StartChasingPlayer();
+	if (const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy()) {
+		if (context_.notifyEnemyLocked) context_.notifyEnemyLocked(lockedEnemy);
 	}
 }
 
 void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		ReleaseCurrentLock(false);
 		return;
@@ -191,7 +193,7 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 	}
 
 	struct Candidate {
-		Enemy *enemy = nullptr;
+		const Enemy*enemy = nullptr;
 		int turretIndex = -1;
 		Vector3 worldPos{};
 		Vector3 screenPos{};
@@ -199,7 +201,7 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 
 	std::vector<Candidate> candidates;
 
-	auto addCandidateIfValid = [&](Enemy *enemy, int turretIndex, const Vector3 &worldPos) {
+	auto addCandidateIfValid = [&](const Enemy*enemy, int turretIndex, const Vector3 &worldPos) {
 		const Vector3 toTarget = SubtractVector3(worldPos, playerPosition);
 		const float distSq = LengthSqVector3(toTarget);
 		if (distSq > maxDistSq) {
@@ -236,20 +238,20 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 		candidates.push_back({ enemy, turretIndex, worldPos, screenPos });
 	};
 
-	for (const auto &enemy : (*context_.enemies)) {
+	for (const auto &enemy : (enemies)) {
 		if (!enemy || enemy->IsDead()) continue;
-		if (IsFighterReacquireBlocked(enemy.get())) continue;
+		if (IsFighterReacquireBlocked(enemy)) continue;
 
 		const size_t partCount = enemy->GetLockOnPartCount();
 		if (partCount > 0) {
 			for (size_t i = 0; i < partCount; ++i) {
 				if (enemy->IsLockOnPartAvailable(i)) {
-					addCandidateIfValid(enemy.get(), static_cast<int>(i), enemy->GetLockOnPartPosition(i));
+					addCandidateIfValid(enemy, static_cast<int>(i), enemy->GetLockOnPartPosition(i));
 				}
 			}
-			addCandidateIfValid(enemy.get(), -1, enemy->GetBodyLockOnPosition());
+			addCandidateIfValid(enemy, -1, enemy->GetBodyLockOnPosition());
 		} else {
-			addCandidateIfValid(enemy.get(), -1, enemy->GetAimPosition());
+			addCandidateIfValid(enemy, -1, enemy->GetAimPosition());
 		}
 	}
 
@@ -300,14 +302,16 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 		context_.targetSelection->SetLockedTarget(candidates[bestIdx].enemy, candidates[bestIdx].turretIndex);
 	}
 
-	if (Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy()) {
-		lockedEnemy->StartChasingPlayer();
+	if (const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy()) {
+		if (context_.notifyEnemyLocked) context_.notifyEnemyLocked(lockedEnemy);
 	}
 	context_.targetSelection->ClearAimAssist();
 	if (context_.resetCinematicLockOnCamera) { context_.resetCinematicLockOnCamera(); }
 }
 
-Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
+const Enemy*LockOnManager::FindLockOnTarget(Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		return nullptr;
 	}
@@ -317,11 +321,11 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 
 	const Vector3 playerPosition = context_.player->GetPosition();
 	const Vector3 playerForward = MyMath::Normalize(context_.player->GetForwardVector());
-	Enemy *nearestAliveEnemy = nullptr;
+	const Enemy*nearestAliveEnemy = nullptr;
 	float nearestAliveDistSq = (std::numeric_limits<float>::max)();
-	Enemy *bestFrontEnemy = nullptr;
+	const Enemy*bestFrontEnemy = nullptr;
 	float bestFrontScore = (std::numeric_limits<float>::max)();
-	Enemy *bestScreenEnemy = nullptr;
+	const Enemy*bestScreenEnemy = nullptr;
 	float bestScreenScore = (std::numeric_limits<float>::max)();
 
 	PlayerModeParams p = context_.player->GetModeParams(context_.player->GetCurrentMode());
@@ -339,9 +343,9 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 	const float screenWidth = maxX - minX;
 	const float screenHeight = maxY - minY;
 
-	for (const auto &enemy : (*context_.enemies)) {
+	for (const auto &enemy : (enemies)) {
 		if (!enemy || enemy->IsDead()) continue;
-		if (IsFighterReacquireBlocked(enemy.get())) continue;
+		if (IsFighterReacquireBlocked(enemy)) continue;
 
 		const Vector3 toEnemy = SubtractVector3(enemy->GetPosition(), playerPosition);
 		const float distSq = LengthSqVector3(toEnemy);
@@ -356,7 +360,7 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 
 		if (distSq < nearestAliveDistSq) {
 			nearestAliveDistSq = distSq;
-			nearestAliveEnemy = enemy.get();
+			nearestAliveEnemy = enemy;
 		}
 
 		const Vector3 direction = MyMath::Normalize(toEnemy);
@@ -365,7 +369,7 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 			const float frontScore = distSq * 0.01f - forwardDot * 1000.0f;
 			if (frontScore < bestFrontScore) {
 				bestFrontScore = frontScore;
-				bestFrontEnemy = enemy.get();
+				bestFrontEnemy = enemy;
 			}
 		}
 
@@ -388,7 +392,7 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 				const float screenScore = centerScore * 10000.0f + distSq * 0.002f - forwardDot * 150.0f;
 				if (screenScore < bestScreenScore) {
 					bestScreenScore = screenScore;
-					bestScreenEnemy = enemy.get();
+					bestScreenEnemy = enemy;
 				}
 			}
 		}
@@ -404,7 +408,9 @@ Enemy *LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 }
 
 bool LockOnManager::IsLockedEnemyAlive() const {
-	Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+
+	const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
 	if (!lockedEnemy) {
 		return false;
 	}
@@ -414,8 +420,8 @@ bool LockOnManager::IsLockedEnemyAlive() const {
 		return lockedEnemy->IsLockOnPartAvailable(static_cast<size_t>(turretIndex));
 	}
 
-	for (const auto &enemy : (*context_.enemies)) {
-		if (enemy.get() == lockedEnemy) {
+	for (const auto &enemy : (enemies)) {
+		if (enemy == lockedEnemy) {
 			return !enemy->IsDead();
 		}
 	}
@@ -425,7 +431,7 @@ bool LockOnManager::IsLockedEnemyAlive() const {
 
 void LockOnManager::SelectBossTurretForLock(Camera *activeCamera) {
 	context_.targetSelection->SetLockedBossTurretIndex(-1);
-	Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
+	const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
 	if (!lockedEnemy || lockedEnemy->GetLockOnPartCount() == 0 || !activeCamera) return;
 
 	float minX = 0.0f;
@@ -489,7 +495,9 @@ bool LockOnManager::IsPlayerJammed(Camera* activeCamera) const {
 	return context_.player && context_.player->IsJammed();
 }
 
-Enemy *LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
+const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		return nullptr;
 	}
@@ -517,12 +525,12 @@ Enemy *LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 	}
 	const float centerX = screenWidth * 0.5f;
 	const float centerY = screenHeight * 0.5f;
-	Enemy *bestTarget = nullptr;
+	const Enemy*bestTarget = nullptr;
 	float bestScore = (std::numeric_limits<float>::max)();
 
-	for (const auto &enemy : (*context_.enemies)) {
+	for (const auto &enemy : (enemies)) {
 		if (!enemy || enemy->IsDead()) continue;
-		if (IsFighterReacquireBlocked(enemy.get())) continue;
+		if (IsFighterReacquireBlocked(enemy)) continue;
 
 		const Vector3 toEnemy = SubtractVector3(enemy->GetPosition(), playerPosition);
 		const float distSq = LengthSqVector3(toEnemy);
@@ -568,7 +576,7 @@ Enemy *LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 		const float score = screenDistanceSq + distSq * 0.01f - forwardDot * 40.0f;
 		if (score < bestScore) {
 			bestScore = score;
-			bestTarget = enemy.get();
+			bestTarget = enemy;
 		}
 	}
 
