@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "3D/Object3d.h"
 #include "engine/math/MyMath.h"
 #include <cstddef>
@@ -29,10 +30,10 @@ public:
     virtual void Initialize(const Vector3 &position);
 
     // スポーン直後に必要な種類固有の配置補正。通常敵は何もしない。
-    virtual void OnSpawned(const std::list<std::unique_ptr<Obstacle>>& obstacles) { (void)obstacles; }
+    virtual void OnSpawned(ObjectView<const Obstacle> obstacles) { (void)obstacles; }
 
     // 毎フレームの更新
-    virtual void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles);
+    virtual void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles);
 
     // 描画
     virtual void Draw();
@@ -52,8 +53,8 @@ public:
     Vector3 GetRotation() const { return rotation_; }
     Vector3 GetScale() const { return scale_; }
     Vector3 GetVelocity() const { return velocity_; }
-	// 撃破演出で元の敵モデルを一時的に使うための描画情報。
-	Model* GetPresentationModel() const { return object_ ? object_->GetModel() : nullptr; }
+	// 撃破演出で元の敵モデルを複製表示するための専用オブジェクトを生成する。
+	std::unique_ptr<Object3d> CreatePresentationObject();
 	void SetPresentationVisible(bool visible) { presentationVisible_ = visible; }
 
     virtual Vector3 GetWorldHalfExtents() const;
@@ -104,11 +105,10 @@ public:
     void UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager); 
    
     // 当たり判定処理
-    void CheckCollision(const std::list<std::unique_ptr<Obstacle>> &obstacles); 
+    void CheckCollision(ObjectView<const Obstacle> obstacles);
 
-    // ボス判定
-    bool IsBoss() const { return isBoss_; }
-    void SetIsBoss(bool isBoss) { isBoss_ = isBoss; }
+    // ボス判定（種類は派生クラスのオーバーライドで固定し、外部からの書き換えを防ぐ）
+    virtual bool IsBoss() const { return false; }
     bool IsBossMinion() const { return isBossMinion_; }
     void SetIsBossMinion(bool isBossMinion) { isBossMinion_ = isBossMinion; }
 
@@ -187,7 +187,6 @@ private:
     // 死んだかどうかのフラグ
     bool isDead_ = false;
 	bool presentationVisible_ = true;
-    bool isBoss_ = false; // ボスフラグ
     bool isBossMinion_ = false;
     size_t spawnPointIndex_ = kNoSpawnPoint;
 

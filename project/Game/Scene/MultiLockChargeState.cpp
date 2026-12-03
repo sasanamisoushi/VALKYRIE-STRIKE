@@ -1,4 +1,5 @@
 #include "MultiLockChargeState.h"
+#include "Game/enemy/Enemy.h"
 
 void MultiLockChargeState::Reset() {
 	CancelCharge();
@@ -36,6 +37,20 @@ void MultiLockChargeState::RemoveTargetsByEnemy(const Enemy* enemy) {
 
 void MultiLockChargeState::ClearTargets() {
 	targets_.clear();
+}
+
+void MultiLockChargeState::RefreshTargetPositions() {
+	for (auto& target : targets_) {
+		if (!target.enemy) {
+			continue;
+		}
+		if (target.turretIndex >= 0 && target.enemy->GetLockOnPartCount() > 0) {
+			target.targetPoint = target.enemy->GetLockOnPartPosition(static_cast<size_t>(target.turretIndex));
+			target.hasTargetPoint = true;
+		} else {
+			target.targetPoint = target.enemy->GetAimPosition();
+		}
+	}
 }
 
 bool MultiLockChargeState::HasTarget(const Enemy* enemy, int turretIndex) const {

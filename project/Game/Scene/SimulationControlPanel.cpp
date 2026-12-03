@@ -15,15 +15,7 @@ void SimulationControlPanel::DrawEditorToolbar(const EditorToolbarContext& conte
 		return;
 	}
 
-	bool isBossBattleActive = false;
-	if (context.enemies) {
-		for (const auto& enemy : *context.enemies) {
-			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
-				isBossBattleActive = true;
-				break;
-			}
-		}
-	}
+	const bool isBossBattleActive = context.isBossBattleActive;
 
 	if (ImGui::Button("再生")) {
 		// ボス戦を編集停止した後は、現在の位置・HP・設定を保ったまま再開する。
@@ -31,16 +23,16 @@ void SimulationControlPanel::DrawEditorToolbar(const EditorToolbarContext& conte
 		if (!isBossBattleActive && context.resetEditorPreview) {
 			context.resetEditorPreview();
 		}
-		if (context.isEditorPreviewPlaying) {
-			*context.isEditorPreviewPlaying = true;
+		if (context.setEditorPreviewPlaying) {
+			context.setEditorPreviewPlaying(true);
 		}
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("編集に戻す")) {
 		if (isBossBattleActive) {
 			// ボスを削除せず、その場の状態を保持して停止する。
-			if (context.isEditorPreviewPlaying) {
-				*context.isEditorPreviewPlaying = false;
+			if (context.setEditorPreviewPlaying) {
+				context.setEditorPreviewPlaying(false);
 			}
 		} else if (context.resetEditorPreview) {
 			context.resetEditorPreview();
@@ -62,7 +54,7 @@ void SimulationControlPanel::DrawEditorToolbar(const EditorToolbarContext& conte
 	}
 
 	ImGui::SameLine();
-	const bool isPlaying = context.isEditorPreviewPlaying && *context.isEditorPreviewPlaying;
+	const bool isPlaying = context.readEditorPreviewPlaying ? context.readEditorPreviewPlaying() : context.isEditorPreviewPlaying;
 	ImGui::TextDisabled(isPlaying ? "再生中" :
 		(isBossBattleActive ? "ボス戦編集モード（停止中）" : "編集モード（停止中）"));
 	ImGui::EndMainMenuBar();
@@ -93,21 +85,21 @@ void SimulationControlPanel::DrawCategorySidebar(const char* const* categories, 
 #endif
 }
 
-void SimulationControlPanel::DrawDebugDisplayControls(const DebugDisplayControlsContext& context) const {
+void SimulationControlPanel::DrawDebugDisplayControls(DebugDisplayControlsContext context) const {
 #ifdef ENABLE_IMGUI
 	ImGui::Text("表示設定");
-	if (context.showSkybox) ImGui::Checkbox("スカイボックスを表示", context.showSkybox);
-	if (context.showPlane) ImGui::Checkbox("平面を表示", context.showPlane);
-	if (context.showSphere) ImGui::Checkbox("球体（ミサイル頭）を表示", context.showSphere);
-	if (context.showNormalRing) ImGui::Checkbox("通常リングを表示", context.showNormalRing);
-	if (context.showPartialRing) ImGui::Checkbox("部分リングを表示", context.showPartialRing);
-	if (context.showCylinder) ImGui::Checkbox("シリンダーを表示", context.showCylinder);
-	if (context.showTrail) ImGui::Checkbox("トレイルを表示", context.showTrail);
-	if (context.showModel) ImGui::Checkbox("モデルを表示", context.showModel);
-	if (context.showParticles) ImGui::Checkbox("パーティクルを表示", context.showParticles);
-	if (context.showBones) ImGui::Checkbox("ボーンを表示", context.showBones);
-	if (context.showSprite) ImGui::Checkbox("スプライトを表示", context.showSprite);
-	if (context.showDebugColliders) ImGui::Checkbox("Show Debug Colliders", context.showDebugColliders);
+	ImGui::Checkbox("スカイボックスを表示", &context.showSkybox);
+	ImGui::Checkbox("平面を表示", &context.showPlane);
+	ImGui::Checkbox("球体（ミサイル頭）を表示", &context.showSphere);
+	ImGui::Checkbox("通常リングを表示", &context.showNormalRing);
+	ImGui::Checkbox("部分リングを表示", &context.showPartialRing);
+	ImGui::Checkbox("シリンダーを表示", &context.showCylinder);
+	ImGui::Checkbox("トレイルを表示", &context.showTrail);
+	ImGui::Checkbox("モデルを表示", &context.showModel);
+	ImGui::Checkbox("パーティクルを表示", &context.showParticles);
+	ImGui::Checkbox("ボーンを表示", &context.showBones);
+	ImGui::Checkbox("スプライトを表示", &context.showSprite);
+	ImGui::Checkbox("Show Debug Colliders", &context.showDebugColliders);
 	bool showEnemyPaths = Enemy::IsPathVisualizationEnabled();
 	if (ImGui::Checkbox("敵の飛行ルートを表示", &showEnemyPaths)) {
 		Enemy::SetPathVisualizationEnabled(showEnemyPaths);
@@ -122,6 +114,7 @@ void SimulationControlPanel::DrawDebugDisplayControls(const DebugDisplayControls
 	}
 	ImGui::SameLine();
 	ImGui::Text("%s", context.isDebugCameraActive ? "Active: Debug Camera" : "Active: Player Camera");
+	if (context.apply) context.apply(context);
 #else
 	(void)context;
 #endif

@@ -27,12 +27,7 @@ public:
 			targets_.end());
 	}
 
-	template <typename Callback>
-	void ForEachTargetMutable(Callback&& callback) {
-		for (auto& target : targets_) {
-			callback(target);
-		}
-	}
+	void RefreshTargetPositions();
 
 	bool IsCharging() const { return isCharging_; }
 	int GetChargeFrames() const { return chargeFrames_; }

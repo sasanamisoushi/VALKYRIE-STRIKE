@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "BossSpawnController.h"
 
 #include "Game/enemy/Enemy.h"
@@ -6,7 +7,7 @@
 #include <algorithm>
 
 void BossSpawnController::Spawn(const Vector3& requestedPosition, const Boss::Tuning* tuning,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles,
+	ObjectView<const Obstacle> obstacles,
 	std::list<std::unique_ptr<Enemy>>& enemies) const {
 	auto boss = std::make_unique<Boss>();
 	boss->Initialize(requestedPosition);
@@ -15,7 +16,7 @@ void BossSpawnController::Spawn(const Vector3& requestedPosition, const Boss::Tu
 	}
 
 	if (const auto stageBoundsIt = std::find_if(obstacles.begin(), obstacles.end(),
-		[](const std::unique_ptr<Obstacle>& obstacle) { return obstacle && obstacle->IsStageBounds(); });
+		[](const Obstacle* obstacle) { return obstacle && obstacle->IsStageBounds(); });
 		stageBoundsIt != obstacles.end()) {
 		const Obstacle& stageBounds = **stageBoundsIt;
 		const Vector3 center = stageBounds.GetPosition();

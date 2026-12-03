@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "2D/Sprite.h"
 
@@ -36,7 +37,7 @@ struct CombatHudSpriteContext {
 	float screenHeight = 0.0f;
 	int songDurationFrames = 900;
 	const Player* player = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	ObjectView<const Enemy> enemies = nullptr;
 	const AmmoManager* ammoManager = nullptr;
 	const SongState* songState = nullptr;
 	const SpecialAttackState* specialAttackState = nullptr;

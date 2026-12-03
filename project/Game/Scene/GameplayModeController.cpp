@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "GameplayModeController.h"
 
 #include "AttractDemoController.h"
@@ -92,14 +93,14 @@ void GameplayModeController::UpdateTitleLaunchPlayer(Player& player, TitleLaunch
 	titleLaunchState.AdvanceFrame();
 }
 
-void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, ObjectView<const Obstacle> obstacles) {
 	// StageBounds 内を「直線 + 壁際のUターン」で周回する。
 	// 壁の手前で大きくバンクして旋回するため、タイトルを放置しても
 	// フィールド外へ飛び出さず、直線飛行の見せ場も作れる。
 	Vector3 stageCenter = { 0.0f, 0.0f, 0.0f };
 	Vector3 stageHalfExtents = { 50.0f, 30.0f, 50.0f };
 	if (const auto stageBoundsIt = std::find_if(obstacles.begin(), obstacles.end(),
-		[](const std::unique_ptr<Obstacle>& obstacle) {
+		[](const Obstacle* obstacle) {
 			return obstacle && obstacle->IsStageBounds();
 		}); stageBoundsIt != obstacles.end()) {
 		stageCenter = (*stageBoundsIt)->GetPosition();
@@ -162,7 +163,7 @@ void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, con
 }
 
 void GameplayModeController::PrimeTitleBackgroundPlayer(
-	Player& player, const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+	Player& player, ObjectView<const Obstacle> obstacles) {
 	// scene.json の PLAYER 姿勢を一度描いてから自動飛行へ切り替えると、タイトルへ
 	// 戻る瞬間だけ機首が不自然に折れたように見える。最初の Draw より前に軌道へ置く。
 	titleBackgroundFrame_ = 0;
@@ -175,7 +176,7 @@ void GameplayModeController::UpdatePlayerForMode(const GameplayPlayerModeContext
 	}
 
 	Player& player = *context.player;
-	const auto& obstacles = *context.obstacles;
+	const auto& obstacles = context.obstacles;
 
 	if (context.mode == GameplayRunMode::TitleBackground &&
 		context.titleLaunchState && context.titleLaunchState->IsActive()) {
@@ -212,8 +213,7 @@ void GameplayModeController::UpdatePlayerForMode(const GameplayPlayerModeContext
 
 	// ゲーム／シミュレーション共通の編集停止中はプレイヤーの状態を動かさず、
 	// スラスターだけを専用プレビューとして更新する。
-	if (!context.isEditorPreviewPlaying && context.mode != GameplayRunMode::TitleBackground && player.GetBoosterEffect()) {
-		player.GetBoosterEffect()->UpdateEditorPreview(player.GetPosition(), player.GetQuaternion(),
-			static_cast<int>(player.GetCurrentMode()));
+	if (!context.isEditorPreviewPlaying && context.mode != GameplayRunMode::TitleBackground) {
+		player.UpdateBoosterEditorPreview();
 	}
 }

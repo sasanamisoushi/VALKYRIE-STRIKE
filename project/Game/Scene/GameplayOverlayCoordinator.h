@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "2D/Sprite.h"
 #include "AttractDemoOverlayRenderer.h"
@@ -51,7 +52,7 @@ struct GameplayOverlayDrawContext {
 	int songDurationFrames = 0;
 	int gameplayElapsedFrames = 0;
 	Player* player = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	ObjectView<const Enemy> enemies = nullptr;
 	const AmmoManager* ammoManager = nullptr;
 	const MissileManager* missileManager = nullptr;
 	LockOnManager* lockOnManager = nullptr;

@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "RadarRenderer.h"
 
 #include "2D/SpriteCommon.h"
@@ -66,7 +67,7 @@ void RadarRenderer::DrawAltitudeSpriteElement(const Vector2& position, const Vec
 
 void RadarRenderer::Draw(
 	const Player* player,
-	const std::list<std::unique_ptr<Enemy>>& enemies,
+	ObjectView<const Enemy> enemies,
 	const Enemy* lockedEnemy,
 	const MultiLockChargeState& multiLockChargeState,
 	const MissileManager* missileManager) {
@@ -225,11 +226,11 @@ void RadarRenderer::Draw(
 		});
 		int multiLockCount = 0;
 		if (multiLockChargeState.IsCharging()) {
-			multiLockCount = multiLockChargeState.CountTargetsForEnemy(enemy.get());
+			multiLockCount = multiLockChargeState.CountTargetsForEnemy(enemy);
 		} else if (missileManager) {
 			// 発射後も着弾するまでマーカーを残し、どの敵に誘導弾が向かっているか分かるようにする。
 			for (const auto& missile : missileManager->GetMissiles()) {
-				if (missile && !missile->IsDead() && missile->GetTarget() == enemy.get()) {
+				if (missile && !missile->IsDead() && missile->GetTarget() == enemy) {
 					++multiLockCount;
 				}
 			}
@@ -237,12 +238,12 @@ void RadarRenderer::Draw(
 
 		const float multiLockPulse = 0.78f + 0.22f * std::sin(sweepAngle_ * 5.0f);
 		const float blipSize = multiLockCount > 0 ? 12.0f + multiLockPulse * 3.0f
-			: (enemy->IsBoss() ? 12.0f : (enemy.get() == lockedEnemy ? 9.0f : 6.0f));
+			: (enemy->IsBoss() ? 12.0f : (enemy == lockedEnemy ? 9.0f : 6.0f));
 		blip->SetSize({ blipSize, blipSize });
 		Vector4 markerColor{};
 		if (multiLockCount > 0) {
 			markerColor = { 1.0f, 0.10f, 0.12f, multiLockPulse };
-		} else if (enemy.get() == lockedEnemy) {
+		} else if (enemy == lockedEnemy) {
 			markerColor = { 1.0f, 0.95f, 0.05f, 1.0f };
 		} else if (enemy->IsBoss()) {
 			markerColor = { 1.0f, 0.12f, 0.05f, 1.0f };
@@ -255,7 +256,7 @@ void RadarRenderer::Draw(
 		} else if (multiLockCount > 0) {
 			// 赤い脈動点は、マルチロックされた敵（または同敵へ飛行中の誘導弾）を表す。
 			blip->SetColor(markerColor);
-		} else if (enemy.get() == lockedEnemy) {
+		} else if (enemy == lockedEnemy) {
 			blip->SetColor({ 1.0f, 0.95f, 0.05f, 1.0f });
 		} else if (enemy->IsBoss()) {
 			blip->SetColor({ 1.0f, 0.12f, 0.05f, 1.0f });

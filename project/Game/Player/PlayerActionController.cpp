@@ -35,6 +35,7 @@ void Player::Destroy() {
 }
 
 void Player::TakeDamage(int damage) {
+    if (damage <= 0) return;
     if (isDead_ || isSpecialAttackActive_ || IsDodging() || IsGuarding()) return;
     hp_ -= damage;
     if (hp_ <= 0) {

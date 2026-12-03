@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -37,9 +38,9 @@ struct GameplayWorldDrawContext {
 	Player* player = nullptr;
 	MissileManager* missileManager = nullptr;
 	EnemyBulletManager* enemyBulletManager = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	ObjectView<Enemy> enemies = nullptr;
 	const EnemyDefeatEffectController* enemyDefeatEffectController = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	ObjectView<Obstacle> obstacles = nullptr;
 	const std::vector<Object3d*>* objects = nullptr;
 	Object3d* myModelObject = nullptr;
 	TutorialGoalMarker* tutorialGoalMarker = nullptr;

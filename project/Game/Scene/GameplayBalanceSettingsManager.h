@@ -66,8 +66,9 @@ public:
 	bool Load(const std::string& filePath, Player* player, GameplayBalanceMissileSettings* missileSettings = nullptr);
 	bool Save(const std::string& filePath, const GameplayBalanceMissileSettings* missileSettings = nullptr) const;
 
+static void ClampMissileSettings(GameplayBalanceMissileSettings& missileSettings);
+
 private:
-	static void ClampMissileSettings(GameplayBalanceMissileSettings& missileSettings);
 
 	GameplayBalanceSettings settings_;
 };

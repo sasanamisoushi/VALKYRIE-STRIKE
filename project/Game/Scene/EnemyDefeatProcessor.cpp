@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "EnemyDefeatProcessor.h"
 
 #include "EnemySpawnManager.h"
@@ -7,7 +8,7 @@
 
 void EnemyDefeatProcessor::ProcessStandardDefeat(const Enemy& defeatedEnemy,
 	std::vector<EnemySpawnData>& spawnData, const EnemyEventManager& eventManager,
-	EnemySpawnManager& spawnManager, const std::list<std::unique_ptr<Enemy>>& activeEnemies,
+	EnemySpawnManager& spawnManager, ObjectView<const Enemy> activeEnemies,
 	SongState& songState) const {
 	const size_t spawnPointIndex = defeatedEnemy.GetSpawnPointIndex();
 	if (spawnPointIndex < spawnData.size()) {

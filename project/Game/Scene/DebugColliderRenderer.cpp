@@ -180,7 +180,7 @@ void DebugColliderRenderer::Update(const DebugColliderContext& context) {
 	}
 
 	if (!context.showOnlyActiveSideShieldCollider && drawObstacle && context.obstacles) {
-		for (const auto& obstacle : *context.obstacles) {
+		for (const auto& obstacle : context.obstacles) {
 			if (!obstacle || obstacle->IsStageBounds()) {
 				continue;
 			}
@@ -189,13 +189,13 @@ void DebugColliderRenderer::Update(const DebugColliderContext& context) {
 	}
 
 	if (drawEnemy && context.enemies) {
-		for (const auto& enemy : *context.enemies) {
+		for (const auto& enemy : context.enemies) {
 			if (enemy && !enemy->IsDead()) {
 				if (!context.showOnlyActiveSideShieldCollider) {
 					AddOBBShape(colliderVertices, enemy->GetOBB(), { 1.0f, 0.0f, 0.0f, 1.0f });
 				}
 				if (context.drawSideShieldComparison) {
-					if (const auto* boss = dynamic_cast<const Boss*>(enemy.get())) {
+					if (const auto* boss = dynamic_cast<const Boss*>(enemy)) {
 						const auto shieldInfo = boss->GetSideShieldCollisionDebugInfo();
 						const bool useBroadVolume = shieldInfo.activeMode == static_cast<int>(Boss::SideShieldCollisionMode::BroadVolume);
 						for (size_t face = 0; face < Boss::kSideShieldGeneratorCount; ++face) {
@@ -225,10 +225,8 @@ void DebugColliderRenderer::Update(const DebugColliderContext& context) {
 	}
 
 	if (!context.showOnlyActiveSideShieldCollider && drawEnemy && context.enemyBulletManager) {
-		for (const auto& bullet : context.enemyBulletManager->GetBullets()) {
-			if (!bullet.isDead) {
-				AddSphere(colliderVertices, bullet.position, 0.5f, { 1.0f, 0.5f, 0.0f, 1.0f });
-			}
+		for (const auto& bullet : context.enemyBulletManager->GetActiveBulletDebugInfo()) {
+			AddSphere(colliderVertices, bullet.position, 0.5f, { 1.0f, 0.5f, 0.0f, 1.0f });
 		}
 	}
 

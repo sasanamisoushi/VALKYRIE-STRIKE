@@ -69,6 +69,15 @@ void GameplayAudioController::ApplySettings(bool isTitleBackgroundMode, bool son
 	}
 }
 
+void GameplayAudioController::SetSongActive(bool active) {
+	if (bgmVoice_) {
+		bgmVoice_->SetVolume(active ? 0.0f : 1.0f);
+	}
+	if (songVoice_) {
+		songVoice_->SetVolume(active ? 1.0f : 0.0f);
+	}
+}
+
 void GameplayAudioController::SetSongPaused(bool songIsActive, bool paused) {
 	if (!songIsActive || !songVoice_) {
 		return;

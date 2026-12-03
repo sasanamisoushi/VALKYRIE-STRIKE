@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "Player.h"
 #include "Game/base/GameSettings.h"
 #include "3D/Object3dCommon.h"
@@ -113,6 +114,7 @@ namespace {
 }
 
 void Player::Initialize(const std::string &modelName) {
+	currentCameraRoll = 0.0f;
 	modelName_ = modelName;
 	const bool isTransformPlayer = IsTransformPlayerModel();
 
@@ -275,6 +277,9 @@ void Player::Initialize(const std::string &modelName) {
 }
 
 void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
+	if (!IsValidMode(newMode)) {
+		return;
+	}
 	// バトロイド形態は調整中のため、外部からの切替も含めて一時的に無効化する。
 	if (newMode == PlayerMode::Battroid) {
 		return;
@@ -349,6 +354,9 @@ void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
 }
 
 void Player::SetModeParams(PlayerMode mode, const PlayerModeParams& params) {
+	if (!IsValidMode(mode)) {
+		return;
+	}
 	PlayerModeParams validated = params;
 	validated.maxMoveSpeed = std::clamp(validated.maxMoveSpeed, 0.01f, 1.0f);
 	validated.moveAcceleration = std::clamp(validated.moveAcceleration, 0.001f, 0.1f);
@@ -363,7 +371,7 @@ void Player::SetModeParams(PlayerMode mode, const PlayerModeParams& params) {
 	validated.missileReloadRateMultiplier = std::clamp(validated.missileReloadRateMultiplier, 0.1f, 4.0f);
 	validated.lockOnAngleDot = std::clamp(validated.lockOnAngleDot, -1.0f, 1.0f);
 	validated.maxLockOnDistance = std::clamp(validated.maxLockOnDistance, 1.0f, 1000.0f);
-	modeParams_[static_cast<int>(mode)] = validated;
+	modeParams_[static_cast<size_t>(mode)] = validated;
 }
 
 void Player::SetTransformPhysicsParams(const TransformPhysicsParams& params) {
@@ -386,7 +394,7 @@ bool Player::IsTransformPlayerModel() const {
 	return IsTransformPlayerModelName(modelName_);
 }
 
-void Player::Update(const std::list<std::unique_ptr<Obstacle>> &obstacles, const Vector3 *lockOnTarget) {
+void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget) {
 	if (isDead_) return;
 
 	isNearBoundary_ = false;

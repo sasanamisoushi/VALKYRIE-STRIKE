@@ -15,8 +15,8 @@
 bool SimulationSceneJsonEditor::SaveCurrentLayout(
 	const std::string& filePath, const SimulationSceneJsonContext& context) {
 	auto setStatus = [&context](const std::string& msg) {
-		if (context.statusMessage) {
-			*context.statusMessage = msg;
+		if (context.setStatus) {
+			context.setStatus(msg);
 		}
 	};
 
@@ -69,9 +69,9 @@ bool SimulationSceneJsonEditor::SaveCurrentLayout(
 		++savedCount;
 	}
 
-	if (context.obstacles) {
+	if (!context.obstacles.empty()) {
 		size_t obstacleIndex = 0;
-		for (const auto& obstacle : *context.obstacles) {
+		for (const auto& obstacle : context.obstacles) {
 			if (!obstacle || obstacleIndex >= obstacleObjectIndices.size()) {
 				break;
 			}
@@ -87,8 +87,10 @@ bool SimulationSceneJsonEditor::SaveCurrentLayout(
 		}
 	}
 
-	if (context.enemies && context.enemySpawns) {
-		for (const auto& enemy : *context.enemies) {
+	auto enemySpawns = context.enemySpawns;
+	std::vector<std::pair<const Enemy*, size_t>> spawnAssignments;
+	if (!context.enemies.empty()) {
+		for (const auto& enemy : context.enemies) {
 			if (!enemy || enemy->IsDead()) {
 				continue;
 			}
@@ -99,9 +101,9 @@ bool SimulationSceneJsonEditor::SaveCurrentLayout(
 
 			if (spawnPointIndex != Enemy::kNoSpawnPoint && spawnPointIndex < enemyObjectIndices.size()) {
 				WriteSceneTransform(objects[enemyObjectIndices[spawnPointIndex]], enemyPosition, &enemyRotation, nullptr);
-				if (spawnPointIndex < context.enemySpawns->size()) {
-					(*context.enemySpawns)[spawnPointIndex].position = enemyPosition;
-					(*context.enemySpawns)[spawnPointIndex].rotation = enemyRotation;
+				if (spawnPointIndex < enemySpawns.size()) {
+					enemySpawns[spawnPointIndex].position = enemyPosition;
+					enemySpawns[spawnPointIndex].rotation = enemyRotation;
 				}
 				++savedCount;
 				continue;
@@ -123,17 +125,17 @@ bool SimulationSceneJsonEditor::SaveCurrentLayout(
 			spawnData.position = enemyPosition;
 			spawnData.rotation = enemyRotation;
 			spawnData.isInitialSpawn = true;
-			context.enemySpawns->push_back(spawnData);
-			enemy->SetSpawnPointIndex(context.enemySpawns->size() - 1);
+			enemySpawns.push_back(spawnData);
+			spawnAssignments.emplace_back(enemy, enemySpawns.size() - 1);
 			enemyObjectIndices.push_back(objects.size() - 1);
 			++savedCount;
 		}
 
 		// 増援・ボスなど、現在は未出現の敵もエディタで動かした位置を保存する。
 		for (size_t spawnPointIndex = 0;
-			spawnPointIndex < context.enemySpawns->size() && spawnPointIndex < enemyObjectIndices.size();
+			spawnPointIndex < enemySpawns.size() && spawnPointIndex < enemyObjectIndices.size();
 			++spawnPointIndex) {
-			const EnemySpawnData& spawn = (*context.enemySpawns)[spawnPointIndex];
+			const EnemySpawnData& spawn = enemySpawns[spawnPointIndex];
 			WriteSceneTransform(objects[enemyObjectIndices[spawnPointIndex]], spawn.position, &spawn.rotation, nullptr);
 			++savedCount;
 		}
@@ -148,9 +150,14 @@ bool SimulationSceneJsonEditor::SaveCurrentLayout(
 
 	ofs << root.dump(4);
 	ofs.close();
+	if (!ofs) {
+		setStatus("scene.json の書き込みに失敗しました");
+		return false;
+	}
+	if (context.applySavedLayout) context.applySavedLayout(enemySpawns, spawnAssignments);
 
-	if (context.stageReloadController) {
-		context.stageReloadController->SyncWriteTime(filePath);
+	if (context.syncWriteTime) {
+		context.syncWriteTime(filePath);
 	}
 
 	setStatus("現在の配置を scene.json に保存しました。実ゲームにも反映されます");
@@ -166,8 +173,8 @@ bool SimulationSceneJsonEditor::AddEnemySpawn(
 	const Vector3& rotation,
 	const SimulationSceneJsonContext& context) {
 	auto setStatus = [&context](const std::string& msg) {
-		if (context.statusMessage) {
-			*context.statusMessage = msg;
+		if (context.setStatus) {
+			context.setStatus(msg);
 		}
 	};
 
@@ -215,8 +222,8 @@ bool SimulationSceneJsonEditor::AddEnemySpawn(
 	ofs << root.dump(4);
 	ofs.close();
 
-	if (context.stageReloadController) {
-		context.stageReloadController->SyncWriteTime(filePath);
+	if (context.syncWriteTime) {
+		context.syncWriteTime(filePath);
 	}
 
 	// ファイル保存だけでなく、ゲーム中のプレビューにも即時反映する。
@@ -233,8 +240,8 @@ bool SimulationSceneJsonEditor::MoveEnemySpawn(
 	size_t targetIndex,
 	const SimulationSceneJsonContext& context) {
 	auto setStatus = [&context](const std::string& msg) {
-		if (context.statusMessage) {
-			*context.statusMessage = msg;
+		if (context.setStatus) {
+			context.setStatus(msg);
 		}
 	};
 
@@ -280,8 +287,8 @@ bool SimulationSceneJsonEditor::MoveEnemySpawn(
 	ofs << root.dump(4);
 	ofs.close();
 
-	if (context.stageReloadController) {
-		context.stageReloadController->SyncWriteTime(filePath);
+	if (context.syncWriteTime) {
+		context.syncWriteTime(filePath);
 	}
 
 	if (context.reloadSceneJson) {

@@ -189,29 +189,28 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 		return;
 	}
 
-	BoosterEffect* booster = player->GetBoosterEffect();
-	const auto saveAndApplySettings = [this, player, booster](const char* successMessage) {
+	const BoosterEffect* booster = player->GetBoosterEffect();
+	const auto saveAndApplySettings = [this, player](const char* successMessage) {
 		constexpr const char* kSettingsPath = "resources/vf-15c/thruster_position.json";
-		if (!booster->SaveSettings(kSettingsPath)) {
+		if (!player->SaveBoosterSettings(kSettingsPath)) {
 			thrusterSettingsMessage_ = "保存できませんでした。resources/vf-15c に書き込み可能か確認してください。";
 			return;
 		}
-		if (!booster->LoadSettings(kSettingsPath)) {
+		if (!player->LoadBoosterSettings(kSettingsPath)) {
 			thrusterSettingsMessage_ = "保存後の設定を読み込めませんでした。ファイル内容を確認してください。";
 			return;
 		}
-		booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(),
-			static_cast<int>(player->GetCurrentMode()));
+		player->RefreshBoosterPlacement();
 		thrusterSettingsMessage_ = successMessage;
 	};
 
 	bool previewAccelerating = booster->GetEditorPreviewAcceleration();
 	if (ImGui::Checkbox("加速状態をプレビュー", &previewAccelerating)) {
-		booster->SetEditorPreviewAcceleration(previewAccelerating);
+		player->SetBoosterEditorPreviewAcceleration(previewAccelerating);
 	}
 	bool thrusterPlumeEnabled = booster->IsThrusterPlumeEnabled();
 	if (ImGui::Checkbox("光跡を表示", &thrusterPlumeEnabled)) {
-		booster->SetThrusterPlumeEnabled(thrusterPlumeEnabled);
+		player->SetBoosterPlumeEnabled(thrusterPlumeEnabled);
 		saveAndApplySettings("光跡の表示設定を保存して、ただちに反映しました。");
 	}
 	ImGui::TextDisabled("OFFにすると、ノズル本体は残して光跡と炎だけを非表示にします。");
@@ -237,10 +236,10 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 		ImGui::TreePop();
 	}
 	if (effectChanged) {
-		booster->SetEffectSettings(effect);
+		player->SetBoosterEffectSettings(effect);
 	}
 	if (ImGui::Button("エフェクトの見た目をリセット", ImVec2(-1.0f, 0.0f))) {
-		booster->ResetEffectSettings();
+		player->ResetBoosterEffectSettings();
 		saveEffectSettings = true;
 	}
 	if (saveEffectSettings) {
@@ -254,7 +253,7 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 	ImGui::Text("取付調整（現在の形態: %s）", placementModeName);
 	ImGui::TextDisabled("形態ごとに位置・サイズ・回転を別々に保存できます。");
 	ImGui::Checkbox("位置合わせ用マーカー", &showThrusterPlacementMarkers_);
-	booster->SetPlacementMarkersVisible(showThrusterPlacementMarkers_);
+	player->SetBoosterPlacementMarkersVisible(showThrusterPlacementMarkers_);
 	BoosterEffect::PlacementSettings placement = booster->GetPlacementSettings(placementMode);
 	bool placementChanged = false;
 	ImGui::Text("左右共通の補正");
@@ -265,8 +264,8 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 	placementChanged |= ImGui::DragFloat3("ノズル回転 X・Y・Z##common", &placement.rotationDegrees.x,
 		1.0f, -180.0f, 180.0f, "%.1f 度");
 	if (placementChanged) {
-		booster->SetPlacementSettings(placementMode, placement);
-		booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(), placementMode);
+		player->SetBoosterPlacementSettings(placementMode, placement);
+		player->RefreshBoosterPlacement();
 	}
 	if (ImGui::TreeNode("左右の基本スラスターを個別に調整")) {
 		const char* baseThrusterNames[] = { "左スラスター", "右スラスター" };
@@ -285,7 +284,7 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 				changed |= ImGui::DragFloat3("ノズルサイズ X・Y・Z", &base.scale.x, 0.01f, 0.2f, 3.0f, "%.2f 倍");
 				changed |= ImGui::DragFloat3("ノズル回転 X・Y・Z", &base.rotationDegrees.x, 1.0f, -180.0f, 180.0f, "%.1f 度");
 				if (changed) {
-					booster->SetBaseThrusterSettings(placementMode, index, base);
+					player->SetBoosterBaseThrusterSettings(placementMode, index, base);
 					baseThrusterChanged = true;
 				}
 				ImGui::TreePop();
@@ -293,15 +292,15 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 			ImGui::PopID();
 		}
 		if (baseThrusterChanged) {
-			booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(), placementMode);
+			player->RefreshBoosterPlacement();
 		}
 		ImGui::TreePop();
 	}
 	ImGui::TextDisabled("+X: 右 / +Y: 上 / +Z: 前方。Yをマイナスにすると下がります。");
 	ImGui::TextDisabled("回転は機体ローカル軸、サイズはノズルと噴射炎に反映されます。");
 	if (ImGui::Button("現在の形態の取付調整をリセット", ImVec2(-1.0f, 0.0f))) {
-		booster->ResetPlacementAdjustment(placementMode);
-		booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(), placementMode);
+		player->ResetBoosterPlacementAdjustment(placementMode);
+		player->RefreshBoosterPlacement();
 	}
 	ImGui::Separator();
 	ImGui::Text("追加スラスター（現在の形態のみ）");
@@ -330,31 +329,30 @@ void PlayerTuningPanel::DrawThrusterTuningTab(Player* player) {
 		}
 		ImGui::PopID();
 		if (extraChanged) {
-			booster->SetExtraThrusterSettings(placementMode, index, extra);
+			player->SetBoosterExtraThrusterSettings(placementMode, index, extra);
 			extraThrusterChanged = true;
 		}
 	}
 	if (removeExtraThruster) {
-		booster->RemoveExtraThruster(placementMode, extraThrusterToRemove);
+		player->RemoveBoosterExtraThruster(placementMode, extraThrusterToRemove);
 		extraThrusterChanged = true;
 	}
 	if (ImGui::Button("スラスターを追加", ImVec2(-1.0f, 0.0f))) {
-		if (booster->AddExtraThruster(placementMode)) {
+		if (player->AddBoosterExtraThruster(placementMode)) {
 			extraThrusterChanged = true;
 		} else {
 		thrusterSettingsMessage_ = "追加できるスラスターは1形態につき32基までです。";
 		}
 	}
 	if (extraThrusterChanged) {
-		booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(), placementMode);
+		player->RefreshBoosterPlacement();
 	}
 	if (ImGui::Button("位置・エフェクト設定を保存して即時反映", ImVec2(-1.0f, 0.0f))) {
 		saveAndApplySettings("取付位置・追加スラスター・エフェクト設定を保存して、ただちに反映しました。");
 	}
 	if (ImGui::Button("保存設定を読み込む", ImVec2(-1.0f, 0.0f))) {
-		if (booster->LoadSettings("resources/vf-15c/thruster_position.json")) {
-			booster->RefreshPlacement(player->GetPosition(), player->GetQuaternion(),
-				static_cast<int>(player->GetCurrentMode()));
+		if (player->LoadBoosterSettings("resources/vf-15c/thruster_position.json")) {
+			player->RefreshBoosterPlacement();
 			thrusterSettingsMessage_ = "取付位置とエフェクト設定を読み込みました。";
 		} else {
 			thrusterSettingsMessage_ = "保存データを読み込めません。先に設定を保存するか、ファイル内容を確認してください。";

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "engine/math/MyMath.h"
 
@@ -23,7 +24,7 @@ public:
 		FlyCamera* debugCamera,
 		const Camera* fallbackCamera,
 		const Player* player,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles) const;
+		ObjectView<const Obstacle> obstacles) const;
 	void TryPlaceEnemyAtGameViewMouse(
 		FlyCamera* debugCamera,
 		GamePlayUIManager* uiManager,
@@ -36,7 +37,7 @@ public:
 		Camera* editorCamera,
 		bool isEditorPreviewPlaying,
 		GamePlayUIManager* uiManager,
-		const std::list<std::unique_ptr<Enemy>>& enemies) const;
+		ObjectView<Enemy> enemies) const;
 
 private:
 	bool isBoxSelecting_ = false;
