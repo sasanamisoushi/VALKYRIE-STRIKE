@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "PlayerFlightEffectController.h"
 
 #include "DamageFeedbackState.h"
@@ -61,14 +62,14 @@ bool GetTriangleY(const Vector3& p0, const Vector3& p1, const Vector3& p2, float
 	return true;
 }
 
-bool SampleGroundBelow(const std::list<std::unique_ptr<Obstacle>>& obstacles, const Vector3& playerPosition,
+bool SampleGroundBelow(ObjectView<const Obstacle> obstacles, const Vector3& playerPosition,
 	float& outGroundY) {
 	Sphere probe{};
 	probe.center = playerPosition;
 	probe.radius = 1.5f;
 	bool foundGround = false;
 	float highestGround = -100000.0f;
-	for (const std::unique_ptr<Obstacle>& obstacle : obstacles) {
+	for (const Obstacle* obstacle : obstacles) {
 		if (!obstacle || obstacle->IsStageBounds() || !obstacle->IsCollisionEnabled() || !obstacle->IsUseMeshCollider()) {
 			continue;
 		}
@@ -252,7 +253,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 
 	float groundY = 0.0f;
 	const Vector3 playerPosition = context.player->GetPosition();
-	if (!SampleGroundBelow(*context.obstacles, playerPosition, groundY)) {
+	if (!SampleGroundBelow(context.obstacles, playerPosition, groundY)) {
 		return;
 	}
 	const float groundDistance = playerPosition.y - groundY;

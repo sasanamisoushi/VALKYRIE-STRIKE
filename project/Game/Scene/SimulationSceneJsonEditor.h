@@ -1,6 +1,8 @@
 #pragma once
 
 #include "engine/math/MyMath.h"
+#include "engine/Utility/StageLoader.h"
+#include <utility>
 
 #include <cstddef>
 #include <functional>
@@ -17,11 +19,13 @@ struct EnemySpawnData;
 
 struct SimulationSceneJsonContext {
 	const Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	StageReloadController* stageReloadController = nullptr;
-	std::string* statusMessage = nullptr;
+	std::vector<const Enemy*> enemies;
+	std::vector<const Obstacle*> obstacles;
+	std::vector<EnemySpawnData> enemySpawns;
+	std::function<void(const std::string&)> syncWriteTime;
+	std::function<void(const std::vector<EnemySpawnData>&,
+		const std::vector<std::pair<const Enemy*, size_t>>&)> applySavedLayout;
+	std::function<void(const std::string&)> setStatus;
 	std::function<void()> reloadSceneJson;
 };
 

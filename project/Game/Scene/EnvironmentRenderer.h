@@ -8,9 +8,13 @@
 #include "engine/Particle/ParticleEmitter.h"
 #include <memory>
 
+class SimulationControlPanel;
+struct DebugDisplayControlsContext;
+
 class EnvironmentRenderer {
 public:
-	friend class GamePlayUIManager;
+	void DrawGeometrySettings();
+	void DrawVisibilityControls(const SimulationControlPanel& panel, DebugDisplayControlsContext controls);
 
 	EnvironmentRenderer();
 	~EnvironmentRenderer() = default;
@@ -22,16 +26,25 @@ public:
 	// 不透明オブジェクトと半透明エフェクトを描く前に呼ぶ。
 	void DrawBackground();
 
-	Skybox* GetSkybox() const { return skybox_.get(); }
+	Skybox* GetSkybox() { return skybox_.get(); }
+
+	const Skybox* GetSkybox() const { return skybox_.get(); }
 	bool GetShowSkybox() const { return showSkybox_; }
 	bool GetShowParticles() const { return showParticles_; }
 
-	ParticleManager* GetParticleManager() const { return particleManager_.get(); }
-	ParticleEmitter* GetParticleEmitter() const { return particleEmitter_.get(); }
+	ParticleManager* GetParticleManager() { return particleManager_.get(); }
 
-	Trail* GetMissileTrail() const { return missileTrail_.get(); }
+	const ParticleManager* GetParticleManager() const { return particleManager_.get(); }
+	ParticleEmitter* GetParticleEmitter() { return particleEmitter_.get(); }
+	const ParticleEmitter* GetParticleEmitter() const { return particleEmitter_.get(); }
+
+	Trail* GetMissileTrail() { return missileTrail_.get(); }
+
+	const Trail* GetMissileTrail() const { return missileTrail_.get(); }
 
 private:
+	float ringTime = 0.0f;
+	float pRingTime = 0.0f;
 	std::unique_ptr<Skybox> skybox_;
 
 	std::unique_ptr<ParticleManager> particleManager_;

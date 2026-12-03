@@ -313,8 +313,8 @@ void ReticleOverlayRenderer::DrawDebugPreviewTargetCircle(const Enemy* target, c
 
 void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	const Player* player,
-	Enemy* lockedEnemy,
-	Enemy* aimAssistEnemy,
+	const Enemy* lockedEnemy,
+	const Enemy* aimAssistEnemy,
 	LockOnManager* lockOnManager,
 	Camera* activeCamera,
 	bool isJammed) const {
@@ -323,7 +323,7 @@ void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	}
 
 	const bool isGerwalk = player && player->GetCurrentMode() == PlayerMode::Gerwalk;
-	Enemy* overlayTarget = lockedEnemy ? lockedEnemy : aimAssistEnemy;
+	const Enemy* overlayTarget = lockedEnemy ? lockedEnemy : aimAssistEnemy;
 	Vector3 lockedTargetPosition{};
 	const Vector3* lockedTargetPoint = nullptr;
 	float lockedTargetRadius = 0.0f;
@@ -383,14 +383,14 @@ void ReticleOverlayRenderer::DrawMultiLockMarkers(
 		}
 	} else if (missileManager) {
 		struct ActiveMarker {
-			Enemy* target = nullptr;
+			const Enemy* target = nullptr;
 			bool hasPoint = false;
 			Vector3 targetPoint{};
 		};
 		std::vector<ActiveMarker> activeMarkers;
 		for (const auto& missile : missileManager->GetMissiles()) {
 			if (missile && !missile->IsDead()) {
-				Enemy* t = missile->GetTarget();
+				const Enemy* t = missile->GetTarget();
 				if (t && !t->IsDead()) {
 					const bool hasPoint = missile->HasTargetPoint();
 					const Vector3 pt = missile->GetTargetPoint();

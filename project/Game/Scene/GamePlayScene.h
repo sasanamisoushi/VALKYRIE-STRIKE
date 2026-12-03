@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/Camera/Camera.h"
+#include "externals/json.hpp"
 #include "engine/Camera/FlyCamera.h"
 #include "2D/Sprite.h"
 #include "engine/Particle/ParticleManager.h"
@@ -80,9 +81,12 @@
 
 
 
+struct SimulationSceneJsonContext;
+struct SimulationActionContext;
+struct SimulationActionMissileParams;
+struct SimulationBossEditorContext;
+
 class GamePlayScene :public BaseScene {
-public:
-	friend class GamePlayUIManager;
 public:
 	enum class Mode {
 		Gameplay,
@@ -116,20 +120,70 @@ public:
 	// すでに生成済みのモデル・テクスチャを使うため、Initialize() は呼び直さない。
 	void ActivateFromWarp();
 	Vector3 GetTitleLaunchForward() const { return titleLaunchState_.GetForward(); }
-	Player* GetPlayer() const { return player_.get(); }
-	BoundaryShieldSettingsManager& GetBoundaryShieldSettings() { return boundaryShieldSettings_; }
-	GameplayBalanceSettingsManager& GetGameplayBalanceSettings() { return gameplayBalanceSettings_; }
-	TutorialRequirementsManager& GetTutorialRequirements() { return tutorialRequirements_; }
+	Player* GetPlayer() { return player_.get(); }
+	const Player* GetPlayer() const { return player_.get(); }
+	const GameplayBalanceSettings& GetGameplayBalanceSettings() const { return gameplayBalanceSettings_.Get(); }
+	void ApplyEditorBalanceSettings(const GameplayBalanceSettings& settings) { gameplayBalanceSettings_.Set(settings, player_.get()); }
 
-	// UIの更新
+	bool IsDebugTestArenaMode() const { return mode_ == Mode::DebugTestArena; }
+	void ResetEditorPreview();
+	void SetDebugCameraActive(bool isActive);
+	void ResetDebugCameraToStageOverview();
+	bool SaveGameplayBalanceSettings() const;
+	bool LoadGameplayBalanceSettings();
+	bool IsCinematicLockOnCameraEnabled() const;
+	void SetCinematicLockOnCameraEnabled(bool enabled);
+	void DrawDisplaySettings(const SimulationControlPanel& panel, const SystemSettingsPanel& settings);
+	Camera* GetEditorCamera() { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
+	const Camera* GetEditorCamera() const { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
+	FlyCamera* GetDebugFlyCamera() { return debugFlyCamera_.get(); }
+	bool IsDebugCameraActive() const { return isDebugCameraActive_; }
+	bool IsEditorPreviewPlaying() const { return isEditorPreviewPlaying_; }
+	void SetEditorPreviewPlaying(bool playing) { isEditorPreviewPlaying_ = playing; }
+	bool HasLockedEnemy() const { return targetSelection_.HasLockedEnemy(); }
+	GamePlayUIManager* GetEditorUI() { return uiManager_.get(); }
+	std::vector<const Enemy*> GetEditorEnemies() const;
+	Boss* FindEditorBoss();
+	JammerEnemy* FindJammingTestEnemy();
+	const std::vector<EnemySpawnData>& GetEditorSpawns() const { return enemySpawns_; }
+	ParticleManager* GetEditorParticles() { return environmentRenderer_->GetParticleManager(); }
+	ExplosionManager* GetEditorExplosions() { return explosionManager_.get(); }
+	void DrawMissileSettings();
+	void StartShieldTestArena();
+	void StartJammingArena();
+	void ActivateSpecialAttackTest();
+	void StartEditorBossBattle();
+	void SpawnEditorEnemy(const Vector3& position);
+	void AddEditorReinforcement(size_t trigger, size_t target, int delay);
+	const EnemyEventManager& GetEditorEvents() const { return enemyEventManager_; }
+	void RemoveEditorEvent(size_t index) { enemyEventManager_.RemoveEvent(index); }
+	void SaveEditorEvents() { enemyEventManager_.SaveEvents("resources/enemy_events.json"); }
 
 private:
-	friend class SimulationManager;
+	void PrepareStageObstacles();
+	Enemy* FindOwnedEnemy(const Enemy* identity);
+	void NotifyEnemyLocked(const Enemy* identity);
+	void AdvanceGameplayClock();
+	void UpdateDebugAnimationPose(bool advance);
+	void ClearCombatants();
+	void BeginTutorialCombat();
+	void ResetWarpSessionProgress();
+	bool UpdateEnemyAndWavePhase(bool updateSelectedEnemies, ParticleManager* particleManager);
+	void ProcessDefeatedEnemies();
+	bool UpdateWaveAndBossProgression(const Vector3& targetBossPos, const Boss::Tuning* bossTuning);
+	BossMinionSpawner bossMinionSpawner_;
+	EnemyDefeatProcessor enemyDefeatProcessor_;
+	BossSpawnController bossSpawnController_;
+	SimulationSceneJsonContext MakeSceneJsonContext();
+	SimulationActionContext MakeActionContext();
+	bool ApplySimulationActionData(const nlohmann::json& action);
+	SimulationActionMissileParams CollectSimulationMissileSettings() const;
+	void ApplySimulationMissileSettings(const SimulationActionMissileParams& params);
+	SimulationBossEditorContext MakeBossEditorContext();
 
 
 	bool IsTitleBackgroundMode() const { return mode_ == Mode::TitleBackground; }
 	bool IsAttractDemoMode() const { return mode_ == Mode::AttractDemo; }
-	bool IsDebugTestArenaMode() const { return mode_ == Mode::DebugTestArena; }
 	// タイトル背景だけが周回飛行を使う。
 	bool IsAutoFlightMode() const { return IsTitleBackgroundMode(); }
 	// ポーズ入力と選択を完結させる。タイトル帰還へ遷移した場合は true を返す。
@@ -139,11 +193,8 @@ private:
 	void DrawOverlay();
 	// 初回プレイ時に、飛行・変形・武装・標的撃破・離脱地点までを案内する。
 	void UpdateTutorial();
-	void SetDebugCameraActive(bool isActive);
 	void ResetDebugCameraToPlayer();
-	void ResetDebugCameraToStageOverview();
 	void ReloadSceneJson();
-	void ResetEditorPreview();
 	// テストアリーナの Game View クリック位置へ、プレイヤー通常弾を狙って発射する。
 	bool TryFireShieldCollisionTestAtGameViewClick(Camera* activeCamera);
 	MissileTuning MakeMissileTuning(MissileType type) const;
@@ -155,10 +206,6 @@ private:
 	void ApplyGameplayBalanceMissileSettings(const GameplayBalanceMissileSettings& missileSettings);
 	void CaptureGameplayBalanceDefaults();
 	void ApplyGameplayBalanceSettings();
-	bool LoadGameplayBalanceSettings();
-	bool SaveGameplayBalanceSettings() const;
-	void SetCinematicLockOnCameraEnabled(bool enabled);
-	bool IsCinematicLockOnCameraEnabled() const;
 	void ResetCinematicLockOnCamera();
 	// ステージの現在の攻略目標と、ボス出現時の警告カットを HUD 上へ表示する。
 	void ClearEnemyReferences(Enemy* enemy);
@@ -305,8 +352,6 @@ private:
 	// 障害物
 	std::list<std::unique_ptr<Obstacle>> obstacles_;
 
-	// ImGuiで敵を出すための座標変数
-	float newEnemyPos[3] = { 0.0f, 0.0f, 50.0f };
 
 	// 爆発エフェクト
 	std::unique_ptr<ExplosionManager> explosionManager_;

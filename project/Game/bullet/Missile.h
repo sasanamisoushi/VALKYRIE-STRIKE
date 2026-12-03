@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "3D/Object3d.h"
 #include "engine/math/MyMath.h"
 #include "engine/Camera/Camera.h"
@@ -29,7 +29,7 @@ class Missile {
 public:
     // 初期化（発生位置と飛んでいく方向を渡す）
     void Initialize(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-        ParticleManager* pManager = nullptr, Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
+        ParticleManager* pManager = nullptr, const Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
 
     // 毎フレームの更新
     void Update(Camera *camera);
@@ -55,7 +55,7 @@ public:
     Vector3 GetPosition() const { return position_; }
     Vector3 GetVelocity() const { return velocity_; }
     MissileType GetType() const { return type_; }
-    Enemy* GetTarget() const { return target_; }
+    const Enemy* GetTarget() const { return target_; }
     float GetCollisionRadius() const { return collisionRadius_; }
     float GetDamageMultiplier() const { return tuning_.damageMultiplier; }
     bool HasTargetPoint() const { return hasTargetPoint_; }
@@ -76,7 +76,7 @@ private:
 
     // このミサイルが煙を出すためのパーティクルマネージャ
     ParticleManager* particleManager_ = nullptr;
-    Enemy* target_ = nullptr;
+    const Enemy* target_ = nullptr;
     // ボス砲台など、敵本体とは異なるロックオン位置。発射時の座標を保持する。
     bool hasTargetPoint_ = false;
     Vector3 targetPoint_{};

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "Enemy.h"
 #include "3D/Trail.h"
 #include <array>
@@ -100,7 +101,7 @@ public:
     void Initialize(const Vector3 &position) override;
 
     // 必要に応じてUpdateやDrawもオーバーライド可能
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
     void UpdateModel() override;
     void Draw() override;
     void DrawTransparent() override;
@@ -112,6 +113,7 @@ public:
     bool IsHitBy(const Sphere& attackSphere) const override;
     OBB GetOBB() const override;
     int GetMaxHP() const override { return tuning_.maxHP; }
+    bool IsBoss() const override { return true; }
     int ConsumeSummonRequests();
     size_t GetTurretCount() const { return kTurretCount; }
     // 船体モデルの境界中心。Enemy::position_ は OBJ の原点なので本体ロックオンには使わない。

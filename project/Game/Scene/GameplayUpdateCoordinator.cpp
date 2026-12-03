@@ -61,102 +61,7 @@ namespace {
 	}
 }
 
-bool GameplayUpdateCoordinator::UpdateEnemyAndWavePhase(const GameplayEnemyPhaseContext& context) const {
-	if (!context.enemies) {
-		return false;
-	}
-	if (!context.updateSelectedEnemies) {
-		for (auto& enemy : *context.enemies) {
-			enemy->UpdateModel();
-		}
-		return false;
-	}
 
-	Vector3 playerPos = context.player ? context.player->GetOBB().center : Vector3{ 0.0f, 0.0f, 0.0f };
-	if (context.enemyUpdateCoordinator) {
-		ParticleManager* particleManager = context.particleManager;
-		EnemyDefeatEffectController* defeatEffects = context.enemyDefeatEffectController;
-		context.enemyUpdateCoordinator->UpdateEnemies({
-			context.isAutoFlightMode,
-			context.bossMaxActiveMinions,
-			context.player,
-			context.enemies,
-			context.obstacles,
-			context.enemyBulletManager,
-			context.explosionManager,
-			particleManager,
-			context.combatAlertState,
-			[defeatEffects, particleManager](GroundEnemy& enemy) {
-				if (defeatEffects) defeatEffects->SpawnNormalEnemyDebris(enemy, particleManager);
-			},
-			[defeatEffects](GroundEnemy& enemy) {
-				if (defeatEffects) defeatEffects->SpawnHomingEnemyImplosion(enemy);
-			},
-		}, playerPos);
-		context.enemyUpdateCoordinator->ProcessDefeatedEnemies({
-			context.isAutoFlightMode,
-			context.isGameOverActive,
-			context.player,
-			context.enemies,
-			context.enemySpawns,
-			context.enemyEventManager,
-			context.enemySpawnManager,
-			context.songState,
-			context.bossClearSequence,
-			context.titleBackgroundEnemyState,
-			context.defeatedEnemyCount,
-			context.clearEnemyReferences,
-		});
-	}
-
-	if (context.isAutoFlightMode && context.player && context.targetSelection && context.titleBackgroundEnemyState) {
-		if (!context.targetSelection->HasAliveLockedEnemy() && context.titleBackgroundEnemyController) {
-			context.targetSelection->SetLockedTarget(
-				context.titleBackgroundEnemyController->AcquireTarget(
-					*context.player, *context.enemies, *context.titleBackgroundEnemyState), -1);
-		}
-		if (Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy()) {
-			if (context.titleBackgroundEnemyFlightController && context.camera && context.obstacles) {
-				context.titleBackgroundEnemyFlightController->Update(
-					*context.player, *lockedEnemy, *context.camera,
-					*context.obstacles, *context.titleBackgroundEnemyState, context.titleBackgroundFrame);
-			}
-			if (context.titleBackgroundEnemyWeaponController) {
-				context.titleBackgroundEnemyWeaponController->Update(
-					*lockedEnemy, *context.titleBackgroundEnemyState, context.missilePresetManager);
-			}
-		}
-	}
-
-	if (context.enemyUpdateCoordinator && !context.suppressWaveProgression) {
-		Vector3 targetBossPos = playerPos;
-		const Boss::Tuning* bossTuning = nullptr;
-		if (context.uiManager) {
-			targetBossPos = context.uiManager->GetBossBattlePosition();
-			bossTuning = &context.uiManager->GetBossTuning();
-		}
-		if (context.enemyUpdateCoordinator->UpdateWaveAndBossProgression({
-				context.isAutoFlightMode,
-				context.isGameOverActive,
-				targetBossPos,
-				bossTuning,
-				context.enemySpawns,
-				context.enemies,
-				context.obstacles,
-				context.enemySpawnManager,
-				context.bossEncounterState,
-			})) {
-			return true;
-		}
-	}
-
-	if (context.obstacles) {
-		for (auto& obstacle : *context.obstacles) {
-			obstacle->Update();
-		}
-	}
-	return false;
-}
 
 bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 	const GameplayGameOverUpdateContext& context, bool& shouldUpdateGame) const {
@@ -176,7 +81,7 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 			MissionResultOutcome::Failed,
 			context.defeatedEnemyCount,
 			context.player->GetHP(),
-			context.gameplayElapsedFrames ? *context.gameplayElapsedFrames : 0,
+			context.gameplayElapsedFrames,
 			context.isAttractDemoMode,
 			(context.tutorialController && context.tutorialController->IsEnabled())
 				? MissionStage::Tutorial : MissionStage::Standard,
@@ -230,8 +135,8 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 		return context.gameOverSequence->HasFinished();
 	}
 
-	if (!context.isTitleBackgroundMode && shouldUpdateGame && context.gameplayElapsedFrames) {
-		++(*context.gameplayElapsedFrames);
+	if (!context.isTitleBackgroundMode && shouldUpdateGame && context.advanceGameplayClock) {
+		context.advanceGameplayClock();
 	}
 	if (context.playerFlightEffectController && context.damageFeedbackState) {
 		context.playerFlightEffectController->UpdatePostEffect(context.player, *context.damageFeedbackState);
@@ -240,18 +145,8 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 }
 
 void GameplayUpdateCoordinator::UpdateDebugAnimationAndBones(const GameplayDebugAnimationContext& context) const {
-	if (context.myBox && context.animationData && context.skeleton && context.animationTime &&
-		context.animationData->duration > 0.0f) {
-		if (context.playAnimation && context.updateAnimationPreview) {
-			*context.animationTime += 1.0f / 60.0f;
-			*context.animationTime = std::fmod(*context.animationTime, context.animationData->duration);
-		}
-
-		ApplyAnimation(*context.skeleton, *context.animationData, *context.animationTime);
-		::Update(*context.skeleton);
-		if (context.enableSkinning && context.myModelObject && context.myModelObject->GetModel()) {
-			context.myModelObject->UpdateSkinCluster(*context.skeleton);
-		}
+	if (context.myBox && context.skeleton && context.updateAnimationPose) {
+		context.updateAnimationPose(context.playAnimation && context.updateAnimationPreview);
 
 		if (!context.skeleton->joints.empty()) {
 			const auto& rootTransform = context.skeleton->joints[context.skeleton->root].transform;
@@ -335,7 +230,7 @@ void GameplayUpdateCoordinator::UpdateSceneCamera(const GameplayCameraUpdateCont
 			context.debugFlyCamera->Update();
 		}
 		if (context.obstacles) {
-			for (auto& obstacle : *context.obstacles) {
+			for (auto& obstacle : context.obstacles) {
 				obstacle->Update();
 			}
 		}
@@ -353,6 +248,7 @@ void GameplayUpdateCoordinator::UpdateSceneCamera(const GameplayCameraUpdateCont
 				context.bossClearSequence->GetTimeline(),
 				context.bossClearSequence->GetFocusState(),
 				context.bossClearSequence->GetCameraState(),
+				[sequence = context.bossClearSequence](const Vector3& position) { sequence->UpdateCameraAnchor(position); },
 				BossClearSequenceController::kPhase1DurationSec,
 				BossClearSequenceController::kPhase2FlashDurationSec);
 
@@ -408,7 +304,7 @@ void GameplayUpdateCoordinator::UpdateSceneCamera(const GameplayCameraUpdateCont
 
 	// Object3d は Update 時のカメラ行列を WVP として保持する。確定したカメラ行列でもう一度更新する。
 	if (context.obstacles) {
-		for (auto& obstacle : *context.obstacles) {
+		for (auto& obstacle : context.obstacles) {
 			if (obstacle) {
 				obstacle->Update();
 			}
@@ -425,7 +321,7 @@ void GameplayUpdateCoordinator::UpdateMissilesAndHitEffects(const GameplayMissil
 	if (context.updateSelectedMissiles) {
 		if (context.missileManager && context.enemies && context.obstacles) {
 			context.missileManager->Update(
-				context.activeCamera, *context.enemies, *context.obstacles,
+				context.activeCamera, context.enemies, context.obstacles,
 				hitPositions, homingHitPositions, shieldImpacts, destroyedEnemies);
 		}
 

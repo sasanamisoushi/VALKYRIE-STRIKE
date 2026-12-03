@@ -204,6 +204,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClCompile Include="engine\Camera\FlyCamera.cpp" />
     <ClCompile Include="Game\base\Game.cpp" />
     <ClCompile Include="Game\Scene\GamePlayScene.cpp" />
+    <ClCompile Include="Game\Scene\GamePlaySceneEditor.cpp" />
 	<ClCompile Include="Game\Scene\BoundaryShieldSettingsManager.cpp" />
 	<ClCompile Include="Game\Scene\EnemySpawnManager.cpp" />
 	<ClCompile Include="Game\Scene\EnemyFactory.cpp" />
@@ -580,6 +581,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClInclude Include="engine\Utility\JsonHelper.h" />
     <ClInclude Include="engine\Utility\StageLoader.h" />
     <ClInclude Include="engine\Utility\StageValidation.h" />
+    <ClInclude Include="engine\Utility\ObjectView.h" />
     <ClInclude Include="Game\obstacle\Obstacle.h" />
   </ItemGroup>
   <ItemGroup>

@@ -364,71 +364,7 @@ namespace {
 		}
 	}
 
-	void DrawIndividualMissileLockOnOverlaySprite(const Enemy *target, const Matrix4x4 &viewProjectionMatrix, Sprite* missileLockOnReticleSprite_, bool isJammed, int lockIndex, int totalLockCount, const Vector3 *targetPoint = nullptr) {
-		if (!target) {
-			return;
-		}
 
-		if (target->IsDead()) {
-			return;
-		}
-
-		Vector3 worldPosition = targetPoint ? *targetPoint : target->GetAimPosition();
-		const float collisionRadius = target->GetCollisionRadius();
-		if (!targetPoint && !target->IsBoss()) worldPosition.y += collisionRadius * 0.3f;
-
-		float minX = 0.0f;
-		float minY = 0.0f;
-		float maxX = 0.0f;
-		float maxY = 0.0f;
-		if (!GetOverlayBounds(minX, minY, maxX, maxY)) {
-			return;
-		}
-
-		const float width = maxX - minX;
-		const float height = maxY - minY;
-		Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
-		if (screenPosition.z < 0.0f) {
-			return;
-		}
-		screenPosition.x = std::clamp(screenPosition.x, 20.0f, width - 20.0f);
-		screenPosition.y = std::clamp(screenPosition.y, 20.0f, height - 20.0f);
-
-		const float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-		const float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
-		float spriteX = screenPosition.x * winAppWidth / width;
-		float spriteY = screenPosition.y * winAppHeight / height;
-
-		if (isJammed) {
-			spriteX += (rand() % 11 - 5) * 1.5f;
-			spriteY += (rand() % 11 - 5) * 1.5f;
-		}
-
-		if (missileLockOnReticleSprite_) {
-			const float baseReticleSize = std::clamp(32.0f + collisionRadius * 4.0f, 28.0f, 56.0f);
-			const float aspectScaleX = (height / width) * (winAppWidth / winAppHeight);
-
-			static float globalTimeAngle = 0.0f;
-			globalTimeAngle += 0.025f;
-
-			// 近くの敵や同一敵への重複時も各弾が視認できるよう、全弾数(totalLockCount)と弾インデックス(lockIndex)に応じたオフセットを計算
-			int effectiveTotal = (std::max)(totalLockCount, 1);
-			float offsetDistance = (totalLockCount > 1) ? std::clamp(28.0f + collisionRadius * 6.0f, 24.0f, 48.0f) : 0.0f;
-			float angle = (3.14159265f * 2.0f / static_cast<float>(effectiveTotal)) * static_cast<float>(lockIndex - 1) + globalTimeAngle;
-
-			float finalX = spriteX + std::cos(angle) * offsetDistance;
-			float finalY = spriteY + std::sin(angle) * offsetDistance;
-
-			// 誘導弾のターゲットマーカーはすべて統一して鮮やかな赤色にする
-			Vector4 color = { 1.0f, 0.15f, 0.15f, 1.0f };
-
-			missileLockOnReticleSprite_->SetColor(color);
-			missileLockOnReticleSprite_->SetPosition({ finalX, finalY });
-			missileLockOnReticleSprite_->SetSize({ baseReticleSize * aspectScaleX, baseReticleSize });
-			missileLockOnReticleSprite_->Update();
-			missileLockOnReticleSprite_->Draw();
-		}
-	}
 
 	void DrawAimCursorOverlaySprite(Sprite* aimCursorSprite_, bool isJammed = false,
 		float opacity = 220.0f / 255.0f, float size = 44.0f) {

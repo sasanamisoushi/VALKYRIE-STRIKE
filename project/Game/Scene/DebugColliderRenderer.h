@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "3D/Object3d.h"
 
@@ -19,8 +20,8 @@ struct DebugColliderContext {
 	bool drawSideShieldComparison = false;
 	int currentSimulationTarget = 0;
 	const Player* player = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	ObjectView<const Obstacle> obstacles = nullptr;
+	ObjectView<const Enemy> enemies = nullptr;
 	const Enemy* lockedEnemy = nullptr;
 	const MissileManager* missileManager = nullptr;
 	const EnemyBulletManager* enemyBulletManager = nullptr;

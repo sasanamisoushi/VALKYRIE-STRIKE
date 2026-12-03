@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -26,7 +27,7 @@ struct PlayerFlightEffectContext {
 	const SongState* songState = nullptr;
 	SongFlightTrailRenderer* songFlightTrailRenderer = nullptr;
 	WarpExitPresentationState* warpExitPresentation = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	ObjectView<const Obstacle> obstacles = nullptr;
 };
 
 // 低空高速飛行時のスピードライン、歌発動中の飛行トレイル更新、

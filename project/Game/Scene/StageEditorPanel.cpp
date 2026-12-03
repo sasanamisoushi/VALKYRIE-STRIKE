@@ -328,55 +328,52 @@ namespace {
 }
 #endif
 
-void StageEditorPanel::DrawEnemyAndObstaclePanel(const StagePlacementPanelContext& context) const {
+void StageEditorPanel::DrawEnemyAndObstaclePanel(StagePlacementPanelContext context) const {
 #if defined(ENABLE_IMGUI)
-	if (!context.blenderEnemyName || !context.blenderEnemyTypeIndex || !context.blenderEnemyPosition ||
-		!context.blenderEnemyRotationDegrees || !context.enemyMousePlacementEnabled ||
-		!context.enemyMousePlacementHeight || !context.enemySpawns || !context.enemies ||
-		!context.obstacles || !context.simulationManager) {
-		return;
-	}
+	if (!context.simulationManager) return;
 
 	ImGui::Text("Blender互換の敵配置");
 	ImGui::TextWrapped("ここで追加・編集した敵は Blender と共通の scene.json に保存されます。座標はゲーム座標で入力し、保存時に Blender 座標へ自動変換します。");
 	ImGui::Separator();
 
 	const char* enemyTypes[] = { "VF1", "VF1-1", "VF3", "Jammer", "Boss" };
-	ImGui::InputText("敵の名前", context.blenderEnemyName, context.blenderEnemyNameSize);
-	ImGui::Combo("敵タイプ", context.blenderEnemyTypeIndex, enemyTypes, IM_ARRAYSIZE(enemyTypes));
-	ImGui::DragFloat3("配置座標 (Game X,Y,Z)", context.blenderEnemyPosition, 0.1f);
-	ImGui::DragFloat3("回転 (度)", context.blenderEnemyRotationDegrees, 1.0f);
-	if (ImGui::Checkbox("Game View をクリックして敵を配置", context.enemyMousePlacementEnabled) &&
-		*context.enemyMousePlacementEnabled && context.setDebugCameraActive) {
+	ImGui::InputText("敵の名前", context.draft.blenderEnemyName.data(), context.draft.blenderEnemyName.size());
+	ImGui::Combo("敵タイプ", &context.draft.blenderEnemyTypeIndex, enemyTypes, IM_ARRAYSIZE(enemyTypes));
+	ImGui::DragFloat3("配置座標 (Game X,Y,Z)", context.draft.blenderEnemyPosition.data(), 0.1f);
+	ImGui::DragFloat3("回転 (度)", context.draft.blenderEnemyRotationDegrees.data(), 1.0f);
+	if (ImGui::Checkbox("Game View をクリックして敵を配置", &context.draft.enemyMousePlacementEnabled) &&
+		context.draft.enemyMousePlacementEnabled && context.setDebugCameraActive) {
 		context.setDebugCameraActive(true);
 	}
-	if (*context.enemyMousePlacementEnabled) {
-		ImGui::DragFloat("クリック配置の高さ (Y)", context.enemyMousePlacementHeight, 0.1f, -100.0f, 300.0f);
+	if (context.draft.enemyMousePlacementEnabled) {
+		ImGui::DragFloat("クリック配置の高さ (Y)", &context.draft.enemyMousePlacementHeight, 0.1f, -100.0f, 300.0f);
 		ImGui::TextColored(ImVec4(0.35f, 0.9f, 1.0f, 1.0f), "フリーカメラで見ながら Game View を左クリックすると敵を配置します。");
 	}
 
 	if (ImGui::Button("敵を配置して scene.json に保存")) {
 		const float degreesToRadians = 3.141592654f / 180.0f;
-		const Vector3 position = { context.blenderEnemyPosition[0], context.blenderEnemyPosition[1], context.blenderEnemyPosition[2] };
+		const Vector3 position = { context.draft.blenderEnemyPosition[0], context.draft.blenderEnemyPosition[1], context.draft.blenderEnemyPosition[2] };
 		const Vector3 rotation = {
-			context.blenderEnemyRotationDegrees[0] * degreesToRadians,
-			context.blenderEnemyRotationDegrees[1] * degreesToRadians,
-			context.blenderEnemyRotationDegrees[2] * degreesToRadians,
+			context.draft.blenderEnemyRotationDegrees[0] * degreesToRadians,
+			context.draft.blenderEnemyRotationDegrees[1] * degreesToRadians,
+			context.draft.blenderEnemyRotationDegrees[2] * degreesToRadians,
 		};
 		context.simulationManager->AddEnemySpawnToSceneJson(
-			"resources/scene.json", context.blenderEnemyName, enemyTypes[*context.blenderEnemyTypeIndex], position, rotation);
+			"resources/scene.json", context.draft.blenderEnemyName.data(), enemyTypes[context.draft.blenderEnemyTypeIndex], position, rotation);
+		if (context.applyDraft) context.applyDraft(context.draft);
+		return;
 	}
 
-	if (context.simulationSaveMessage && !context.simulationSaveMessage->empty()) {
-		ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", context.simulationSaveMessage->c_str());
+	if (!context.simulationSaveMessage.empty()) {
+		ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", context.simulationSaveMessage.c_str());
 	}
 
 	ImGui::Separator();
-	ImGui::Text("配置済みの敵 (総数: %d)", static_cast<int>(context.enemySpawns->size()));
+	ImGui::Text("配置済みの敵 (総数: %d)", static_cast<int>(context.enemySpawns.size()));
 	int spawnOrderSource = -1;
 	int spawnOrderTarget = -1;
-	for (size_t spawnIndex = 0; spawnIndex < context.enemySpawns->size(); ++spawnIndex) {
-		EnemySpawnData& spawn = (*context.enemySpawns)[spawnIndex];
+	for (size_t spawnIndex = 0; spawnIndex < context.enemySpawns.size(); ++spawnIndex) {
+		EnemySpawnData& spawn = context.enemySpawns[spawnIndex];
 		ImGui::PushID(static_cast<int>(spawnIndex));
 		if (ImGui::TreeNode(spawn.name.c_str())) {
 			ImGui::Text("初期スポーン順: %d", static_cast<int>(spawnIndex + 1));
@@ -385,7 +382,7 @@ void StageEditorPanel::DrawEnemyAndObstaclePanel(const StagePlacementPanelContex
 				spawnOrderTarget = static_cast<int>(spawnIndex - 1);
 			}
 			ImGui::SameLine();
-			if (spawnIndex + 1 < context.enemySpawns->size() && ImGui::SmallButton("下へ")) {
+			if (spawnIndex + 1 < context.enemySpawns.size() && ImGui::SmallButton("下へ")) {
 				spawnOrderSource = static_cast<int>(spawnIndex);
 				spawnOrderTarget = static_cast<int>(spawnIndex + 1);
 			}
@@ -405,13 +402,7 @@ void StageEditorPanel::DrawEnemyAndObstaclePanel(const StagePlacementPanelContex
 					rotationDegrees[1] * degreesToRadians,
 					rotationDegrees[2] * degreesToRadians,
 				};
-				for (const auto& enemy : *context.enemies) {
-					if (enemy && enemy->GetSpawnPointIndex() == spawnIndex) {
-						enemy->SetPosition(spawn.position);
-						enemy->SetRotation(spawn.rotation);
-						break;
-					}
-				}
+				if (context.updateSpawnTransform) context.updateSpawnTransform(spawnIndex, spawn.position, spawn.rotation);
 			}
 			ImGui::TreePop();
 		}
@@ -429,34 +420,36 @@ void StageEditorPanel::DrawEnemyAndObstaclePanel(const StagePlacementPanelContex
 	}
 
 	ImGui::Separator();
-	ImGui::Text("=== 障害物のリスト (総数: %d) ===", static_cast<int>(context.obstacles->size()));
+	ImGui::Text("=== 障害物のリスト (総数: %d) ===", static_cast<int>(context.obstacles.size()));
 	if (ImGui::Button("障害物の設定をJSONに保存")) {
 		context.simulationManager->SaveCurrentSimulationLayoutToSceneJson("resources/scene.json");
 	}
-	if (context.simulationSaveMessage && !context.simulationSaveMessage->empty()) {
-		ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", context.simulationSaveMessage->c_str());
+	if (!context.simulationSaveMessage.empty()) {
+		ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", context.simulationSaveMessage.c_str());
 	}
 
 	int obsIndex = 0;
-	for (const auto& obstacle : *context.obstacles) {
-		Vector3 pos = obstacle->GetPosition();
-		Vector3 colOff = obstacle->GetCollisionOffset();
-		Vector3 colScale = obstacle->GetCollisionScale();
-		bool colEnabled = obstacle->IsCollisionEnabled();
-		bool useMeshCol = obstacle->IsUseMeshCollider();
+	for (const auto& obstacle : context.obstacles) {
+		Vector3 pos = obstacle.position;
+		Vector3 colOff = obstacle.collisionOffset;
+		Vector3 colScale = obstacle.collisionScale;
+		bool colEnabled = obstacle.collisionEnabled;
+		bool useMeshCol = obstacle.useMeshCollider;
 
 		ImGui::PushID(obsIndex);
 		ImGui::Text("[%d] 位置: (%.2f, %.2f, %.2f)", obsIndex, pos.x, pos.y, pos.z);
-		if (ImGui::Checkbox("Collision Enabled", &colEnabled)) obstacle->SetCollisionEnabled(colEnabled);
-		if (ImGui::Checkbox("Use Mesh Collider", &useMeshCol)) obstacle->SetUseMeshCollider(useMeshCol);
-		if (ImGui::DragFloat3("Collision Offset", &colOff.x, 0.1f)) obstacle->SetCollisionOffset(colOff);
-		if (ImGui::DragFloat3("Collision Scale", &colScale.x, 0.05f)) obstacle->SetCollisionScale(colScale);
+		bool changed = ImGui::Checkbox("Collision Enabled", &colEnabled);
+		changed |= ImGui::Checkbox("Use Mesh Collider", &useMeshCol);
+		changed |= ImGui::DragFloat3("Collision Offset", &colOff.x, 0.1f);
+		changed |= ImGui::DragFloat3("Collision Scale", &colScale.x, 0.05f);
+		if (changed && context.updateObstacleCollision) context.updateObstacleCollision(static_cast<size_t>(obsIndex), colEnabled, useMeshCol, colOff, colScale);
 		ImGui::PopID();
 		++obsIndex;
 	}
-	if (context.obstacles->empty()) {
+	if (context.obstacles.empty()) {
 		ImGui::Text("現在、障害物は存在しません。");
 	}
+	if (context.applyDraft) context.applyDraft(context.draft);
 #else
 	(void)context;
 #endif

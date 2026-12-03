@@ -16,39 +16,25 @@
 
 using json = nlohmann::json;
 
-namespace {
-	Boss* FindActiveBoss(const std::list<std::unique_ptr<Enemy>>* enemies) {
-		if (!enemies) {
-			return nullptr;
-		}
-		for (const auto& enemy : *enemies) {
-			if (auto* boss = dynamic_cast<Boss*>(enemy.get()); boss && !boss->IsDead()) {
-				return boss;
-			}
-		}
-		return nullptr;
-	}
-}
+bool SimulationBossEditor::SaveSettings(const std::string& filePath, SimulationBossEditorContext context) {
 
-bool SimulationBossEditor::SaveSettings(const std::string& filePath, const SimulationBossEditorContext& context) {
-	if (!context.bossBattlePosition || !context.bossTuning) {
-		return false;
-	}
 	auto setStatus = [&context](const std::string& msg) {
-		if (context.statusMessage) {
-			*context.statusMessage = msg;
+		if (context.setStatus) {
+			context.setStatus(msg);
+			context.statusMessage = msg;
 		}
 	};
 	// 出現中のボスがいる場合は、最新のボスの位置とチューニングを即座に取り込む
-	if (Boss* boss = FindActiveBoss(context.enemies)) {
+	if (Boss* boss = (context.findActiveBoss ? context.findActiveBoss() : nullptr)) {
 		const Vector3 pos = boss->GetPosition();
-		context.bossBattlePosition[0] = pos.x;
-		context.bossBattlePosition[1] = pos.y;
-		context.bossBattlePosition[2] = pos.z;
-		*context.bossTuning = boss->GetTuning();
+		context.settings.position[0] = pos.x;
+		context.settings.position[1] = pos.y;
+		context.settings.position[2] = pos.z;
+		context.settings.tuning = boss->GetTuning();
 	}
 
-	const Boss::Tuning& tuning = *context.bossTuning;
+	if (context.applySettings) context.applySettings(context.settings);
+	const Boss::Tuning& tuning = context.settings.tuning;
 	json offsets = json::array();
 	for (const Vector3& offset : tuning.rearThrusterIndividualOffsets) {
 		offsets.push_back({ offset.x, offset.y, offset.z });
@@ -56,9 +42,9 @@ bool SimulationBossEditor::SaveSettings(const std::string& filePath, const Simul
 	json root = {
 		{ "version", 1 },
 		{ "bossPosition", {
-			context.bossBattlePosition[0],
-			context.bossBattlePosition[1],
-			context.bossBattlePosition[2],
+			context.settings.position[0],
+			context.settings.position[1],
+			context.settings.position[2],
 		} },
 		{ "tuning", {
 			{ "maxHP", tuning.maxHP },
@@ -112,13 +98,12 @@ bool SimulationBossEditor::SaveSettings(const std::string& filePath, const Simul
 }
 
 bool SimulationBossEditor::LoadSettings(
-	const std::string& filePath, bool verbose, const SimulationBossEditorContext& context) {
-	if (!context.bossBattlePosition || !context.bossTuning) {
-		return false;
-	}
+	const std::string& filePath, bool verbose, SimulationBossEditorContext context) {
+
 	auto setStatus = [&context, verbose](const std::string& msg) {
-		if (verbose && context.statusMessage) {
-			*context.statusMessage = msg;
+		if (verbose && context.setStatus) {
+			context.setStatus(msg);
+			context.statusMessage = msg;
 		}
 	};
 
@@ -152,7 +137,7 @@ bool SimulationBossEditor::LoadSettings(
 		return false;
 	}
 
-	Boss::Tuning tuning = *context.bossTuning;
+	Boss::Tuning tuning = context.settings.tuning;
 	const json& data = root["tuning"];
 	tuning.maxHP = std::clamp(data.value("maxHP", Boss::kMaxHP), 1, 1000000);
 	tuning.mainTurretYawTracking = data.value("mainTurretYawTracking", tuning.mainTurretYawTracking);
@@ -196,31 +181,32 @@ bool SimulationBossEditor::LoadSettings(
 	}
 
 	if (root.contains("bossPosition") && root["bossPosition"].is_array() && root["bossPosition"].size() >= 3) {
-		context.bossBattlePosition[0] = root["bossPosition"][0].get<float>();
-		context.bossBattlePosition[1] = root["bossPosition"][1].get<float>();
-		context.bossBattlePosition[2] = root["bossPosition"][2].get<float>();
+		context.settings.position[0] = root["bossPosition"][0].get<float>();
+		context.settings.position[1] = root["bossPosition"][1].get<float>();
+		context.settings.position[2] = root["bossPosition"][2].get<float>();
 	}
-	*context.bossTuning = tuning;
-	if (Boss* boss = FindActiveBoss(context.enemies)) {
+	context.settings.tuning = tuning;
+	if (context.applySettings) context.applySettings(context.settings);
+	if (Boss* boss = (context.findActiveBoss ? context.findActiveBoss() : nullptr)) {
 		boss->SetTuning(tuning);
-		boss->SetPosition({ context.bossBattlePosition[0], context.bossBattlePosition[1], context.bossBattlePosition[2] });
+		boss->SetPosition({ context.settings.position[0], context.settings.position[1], context.settings.position[2] });
 		boss->UpdateModel();
 	}
 	setStatus("保存したボスの位置・設定を読み込みました。");
 	return true;
 }
 
-void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& context) {
+void SimulationBossEditor::DrawControls(SimulationBossEditorContext context) {
 #ifdef ENABLE_IMGUI
-	if (!context.bossBattlePosition || !context.bossTuning) {
-		return;
-	}
+
 	auto setStatus = [&context](const std::string& msg) {
-		if (context.statusMessage) {
-			*context.statusMessage = msg;
+		if (context.setStatus) {
+			context.setStatus(msg);
+			context.statusMessage = msg;
 		}
 	};
-	Boss::Tuning& tuning = *context.bossTuning;
+	Boss::Tuning& tuning = context.settings.tuning;
+	const auto originalDisplay = context.display;
 
 	ImGui::Text("=== ボス戦テスト / ボス調整 ===");
 	ImGui::TextDisabled("開始すると現在の敵を入れ替え、指定位置にボスを1体だけ出現させます。");
@@ -228,30 +214,31 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 		ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 1.0f), "実行時だけ作る検証用構成です。ステージJSON・リリース版には追加しません。");
 		if (context.startDebugTestArena && ImGui::Button("シールド判定テストアリーナを開始##boss")) {
 			context.startDebugTestArena();
+			if (context.readSettings) context.settings = context.readSettings();
+			if (context.readDisplay) context.display = context.readDisplay();
 		}
-		if (context.showDebugColliders) {
-			ImGui::Checkbox("当たり判定ワイヤーを表示##boss", context.showDebugColliders);
+		{
+			ImGui::Checkbox("当たり判定ワイヤーを表示##boss", &context.display.showDebugColliders);
 		}
-		if (context.showSideShieldCollisionComparison) {
-			ImGui::Checkbox("選択中のシールド判定を表示##boss", context.showSideShieldCollisionComparison);
+		{
+			ImGui::Checkbox("選択中のシールド判定を表示##boss", &context.display.showSideShieldCollisionComparison);
 			ImGui::TextDisabled("旧は赤、新は水色で、選択していない判定は表示しません。");
 		}
-		if (context.enableShieldCollisionProjectileTest) {
-			ImGui::Checkbox("プレイヤー弾で当たり判定を確認##boss", context.enableShieldCollisionProjectileTest);
+		{
+			ImGui::Checkbox("プレイヤー弾で当たり判定を確認##boss", &context.display.enableShieldCollisionProjectileTest);
 			ImGui::TextDisabled("有効中もボスの移動・砲撃・敵弾は停止し、発射したプレイヤー弾だけが進みます。");
 		}
-		if (context.showTestStage && context.showTestPlayer && context.showTestBoss &&
-			context.showTestProjectiles && context.showTestParticles && context.showTestHud) {
+		{
 			ImGui::Separator();
 			ImGui::Text("テスト画面の描画対象");
-			ImGui::Checkbox("ステージ（空・地形・障害物）##boss", context.showTestStage);
-			ImGui::Checkbox("プレイヤー##boss", context.showTestPlayer);
-			ImGui::Checkbox("ボス・シールド##boss", context.showTestBoss);
-			ImGui::Checkbox("弾・ミサイル##boss", context.showTestProjectiles);
-			ImGui::Checkbox("パーティクル・エフェクト##boss", context.showTestParticles);
-			ImGui::Checkbox("HUD##boss", context.showTestHud);
+			ImGui::Checkbox("ステージ（空・地形・障害物）##boss", &context.display.showTestStage);
+			ImGui::Checkbox("プレイヤー##boss", &context.display.showTestPlayer);
+			ImGui::Checkbox("ボス・シールド##boss", &context.display.showTestBoss);
+			ImGui::Checkbox("弾・ミサイル##boss", &context.display.showTestProjectiles);
+			ImGui::Checkbox("パーティクル・エフェクト##boss", &context.display.showTestParticles);
+			ImGui::Checkbox("HUD##boss", &context.display.showTestHud);
 		}
-		if (Boss* boss = FindActiveBoss(context.enemies)) {
+		if (Boss* boss = (context.findActiveBoss ? context.findActiveBoss() : nullptr)) {
 			ImGui::Separator();
 			ImGui::Text("シールド当たり判定の比較");
 			const char* shieldCollisionModes[] = { "旧: 広い簡易領域", "新: 円弧シェル詳細判定" };
@@ -265,7 +252,7 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 					? "旧：広い簡易領域で判定します。"
 					: "新：円弧シェル詳細判定で判定します。");
 			}
-			if (context.enableShieldCollisionProjectileTest && *context.enableShieldCollisionProjectileTest) {
+			if (context.display.enableShieldCollisionProjectileTest) {
 				ImGui::TextDisabled("Game View 上の狙いたい位置を左クリックすると、プレイヤー通常弾をそこへ発射します。");
 				ImGui::TextDisabled("水色の火花が出れば、選択中のシールド判定で受け止めています。");
 			} else {
@@ -312,7 +299,7 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 			ImGui::TextDisabled("発光膜を選ぶと、ここで選んだ要素が表示されます。");
 		}
 		if (energyEffectsChanged) {
-			if (Boss* boss = FindActiveBoss(context.enemies)) {
+			if (Boss* boss = (context.findActiveBoss ? context.findActiveBoss() : nullptr)) {
 				boss->SetTuning(tuning);
 				boss->UpdateModel();
 			}
@@ -333,40 +320,31 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 		ImGui::TextDisabled("フリーカメラ: 右ドラッグで視点、WASDで移動、中ドラッグでパン、ホイールで前後移動。");
 	}
 	ImGui::Separator();
-	ImGui::DragFloat3("ボス出現座標 (X,Y,Z)##boss", context.bossBattlePosition, 0.25f, -100.0f, 100.0f, "%.2f");
+	ImGui::DragFloat3("ボス出現座標 (X,Y,Z)##boss", context.settings.position.data(), 0.25f, -100.0f, 100.0f, "%.2f");
 	ImGui::SameLine();
 	if (ImGui::Button("座標を保存##saveBossPosQuick")) {
+		if (context.applySettings) context.applySettings(context.settings);
 		SaveSettings("resources/boss_thruster_settings.json", context);
+		if (context.readSettings) context.settings = context.readSettings();
 	}
 
-	Boss* activeBoss = FindActiveBoss(context.enemies);
-	if (ImGui::Button("この位置でボス戦を開始##boss") && context.enemies && context.obstacles) {
-		if (context.clearAllEnemyReferences) {
-			context.clearAllEnemyReferences();
-		}
-		context.enemies->clear();
-		BossSpawnController bossSpawner;
-		bossSpawner.Spawn(
-			{ context.bossBattlePosition[0], context.bossBattlePosition[1], context.bossBattlePosition[2] },
-			context.bossTuning,
-			*context.obstacles,
-			*context.enemies);
-		if (context.bossEncounterState) context.bossEncounterState->MarkBossSpawned();
-		if (context.gameOverSequence) context.gameOverSequence->Reset();
-		if (context.isEditorPreviewPlaying) *context.isEditorPreviewPlaying = true;
+	Boss* activeBoss = (context.findActiveBoss ? context.findActiveBoss() : nullptr);
+	if (ImGui::Button("この位置でボス戦を開始##boss") && context.startBossBattle) {
+		if (context.applySettings) context.applySettings(context.settings);
+		context.startBossBattle();
 		setStatus("ボス戦を開始しました。再生中のまま砲台とスラスターを調整できます。");
-		activeBoss = FindActiveBoss(context.enemies);
+		activeBoss = context.findActiveBoss ? context.findActiveBoss() : nullptr;
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("現在のボス位置を取得##boss") && activeBoss) {
 		const Vector3 position = activeBoss->GetPosition();
-		context.bossBattlePosition[0] = position.x;
-		context.bossBattlePosition[1] = position.y;
-		context.bossBattlePosition[2] = position.z;
+		context.settings.position[0] = position.x;
+		context.settings.position[1] = position.y;
+		context.settings.position[2] = position.z;
 	}
 	if (activeBoss) {
 		if (ImGui::Button("設定した座標へボスを移動##boss")) {
-			activeBoss->SetPosition({ context.bossBattlePosition[0], context.bossBattlePosition[1], context.bossBattlePosition[2] });
+			activeBoss->SetPosition({ context.settings.position[0], context.settings.position[1], context.settings.position[2] });
 			activeBoss->UpdateModel();
 		}
 		ImGui::SameLine();
@@ -429,14 +407,18 @@ void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& conte
 	ImGui::Separator();
 	if (ImGui::Button("ボスの位置・設定を保存##boss")) {
 		SaveSettings("resources/boss_thruster_settings.json", context);
+		if (context.readSettings) context.settings = context.readSettings();
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("保存したボスの位置・設定を読み込む##boss")) {
 		LoadSettings("resources/boss_thruster_settings.json", true, context);
+		if (context.readSettings) context.settings = context.readSettings();
 	}
 	ImGui::TextDisabled("保存先: resources/boss_thruster_settings.json (ボスHP・出現座標・砲台・スラスター・シールド設定)");
-	if (context.statusMessage && !context.statusMessage->empty()) {
-		ImGui::TextWrapped("%s", context.statusMessage->c_str());
+	if (context.applySettings) context.applySettings(context.settings);
+	if (context.applyDisplay && !(context.display == originalDisplay)) context.applyDisplay(context.display);
+	if (!context.statusMessage.empty()) {
+		ImGui::TextWrapped("%s", context.statusMessage.c_str());
 	}
 #else
 	(void)context;

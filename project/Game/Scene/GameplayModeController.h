@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -58,8 +59,8 @@ struct GameplayPlayerModeContext {
 	bool shouldUpdateGame = false;
 	bool isEditorPreviewPlaying = false;
 	Player* player = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	Enemy* lockedEnemy = nullptr;
+	ObjectView<const Obstacle> obstacles = nullptr;
+	const Enemy* lockedEnemy = nullptr;
 	LockOnManager* lockOnManager = nullptr;
 	TitleLaunchState* titleLaunchState = nullptr;
 	AttractDemoController* attractDemoController = nullptr;
@@ -90,13 +91,13 @@ public:
 
 	GameplayFrameUpdatePolicy EvaluateFrameUpdatePolicy(const GameplayFramePolicyInput& input) const;
 	// タイトル背景を最初に描く前に、自動飛行軌道の先頭姿勢へ同期する。
-	void PrimeTitleBackgroundPlayer(Player& player, const std::list<std::unique_ptr<Obstacle>>& obstacles);
+	void PrimeTitleBackgroundPlayer(Player& player, ObjectView<const Obstacle> obstacles);
 
 	void UpdatePlayerForMode(const GameplayPlayerModeContext& context);
 
 private:
 	void UpdateTitleLaunchPlayer(Player& player, TitleLaunchState& titleLaunchState) const;
-	void UpdateTitleBackgroundAutoFlight(Player& player, const std::list<std::unique_ptr<Obstacle>>& obstacles);
+	void UpdateTitleBackgroundAutoFlight(Player& player, ObjectView<const Obstacle> obstacles);
 
 	int titleBackgroundFrame_ = 0;
 };

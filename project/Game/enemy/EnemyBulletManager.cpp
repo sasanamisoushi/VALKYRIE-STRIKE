@@ -1,4 +1,5 @@
-﻿#include "EnemyBulletManager.h"
+#include "engine/Utility/ObjectView.h"
+#include "EnemyBulletManager.h"
 #include "3D/ModelManager.h"
 #include "3D/Object3dCommon.h"
 #include "engine/Camera/Camera.h"
@@ -71,7 +72,7 @@ void EnemyBulletManager::Initialize() {
     }
 }
 
-void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositions, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositions, ObjectView<const Obstacle> obstacles) {
     const bool canHitPlayer = player && !player->IsDead();
     const OBB playerOBB = canHitPlayer ? player->GetOBB() : OBB{};
 
@@ -510,5 +511,17 @@ void EnemyBulletManager::EnsureGroundBeamVisual(Bullet &bullet) {
     bullet.thrusterFlareObject->Initialize(Object3dCommon::GetInstance());
     bullet.thrusterFlareObject->SetModel(flareModelName);
 }
+
+std::vector<EnemyBulletManager::DebugBulletInfo> EnemyBulletManager::GetActiveBulletDebugInfo() const {
+    std::vector<DebugBulletInfo> result;
+    result.reserve(bullets_.size());
+    for (const auto& bullet : bullets_) {
+        if (!bullet.isDead) {
+            result.push_back({ bullet.position, bullet.collisionRadius });
+        }
+    }
+    return result;
+}
+
 
 

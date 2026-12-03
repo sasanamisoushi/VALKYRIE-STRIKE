@@ -72,7 +72,7 @@ namespace {
 }
 
 void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-    ParticleManager* pManager, Enemy* target, const Vector3* targetPoint) {
+    ParticleManager* pManager, const Enemy* target, const Vector3* targetPoint) {
 	type_ = type;
 	tuning_ = tuning;
 	particleManager_ = pManager;

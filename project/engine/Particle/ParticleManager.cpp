@@ -7,6 +7,7 @@
 #include "engine/Graphics/SrvManager.h"
 #include "engine/base/StringUtility.h"
 #include <algorithm>
+#include <cmath>
 
 #pragma comment(lib, "dxcompiler.lib")
 
@@ -800,4 +801,22 @@ void ParticleManager::CreateComputePipelineState() {
 	ParticlePipelineBuilder::CreateComputePipelineStates(
 		dxCommon_->GetDevice(), computeRootSignature_.Get(),
 		computePipelineStateInit_, computePipelineStateEmit_, computePipelineStateUpdate_);
+}
+
+ParticleManager::GpuEmitterSettings ParticleManager::GetEmitterSettings() const {
+	if (!emitterDataPtr_) return {};
+	return { emitterDataPtr_->translate, emitterDataPtr_->radius,
+		static_cast<int>(emitterDataPtr_->count), emitterDataPtr_->frequency };
+}
+
+void ParticleManager::SetEmitterSettings(const GpuEmitterSettings& settings) {
+	if (!emitterDataPtr_) return;
+	auto finite = [](float value, float fallback) { return std::isfinite(value) ? value : fallback; };
+	emitterDataPtr_->translate = {
+		finite(settings.position.x, emitterDataPtr_->translate.x),
+		finite(settings.position.y, emitterDataPtr_->translate.y),
+		finite(settings.position.z, emitterDataPtr_->translate.z) };
+	emitterDataPtr_->radius = (std::max)(finite(settings.radius, 1.0f), 0.0f);
+	emitterDataPtr_->count = static_cast<uint32_t>(std::clamp(settings.count, 0, 1000));
+	emitterDataPtr_->frequency = (std::max)(finite(settings.frequency, 0.5f), 0.01f);
 }

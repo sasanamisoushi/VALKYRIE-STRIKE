@@ -45,7 +45,22 @@ struct Report {
 	bool HasMarkers() const { return !markers.empty(); }
 };
 
-inline Report lastReport;
+class ReportStore {
+public:
+	static const Report& Get() { return Instance().report_; }
+	static const Report& Publish(Report report) {
+		Instance().report_ = std::move(report);
+		return Get();
+	}
+
+private:
+	ReportStore() = default;
+	static ReportStore& Instance() {
+		static ReportStore store;
+		return store;
+	}
+	Report report_;
+};
 
 #ifdef CG2_ENABLE_STAGE_VALIDATION
 
@@ -575,15 +590,15 @@ inline const Report &FinalizeReport(
 	DeduplicateStrings(report.warnings);
 	report.checkItems = BuildCheckItems(report.errors, report.warnings, exportedItems);
 	report.markers = BuildMarkers(report.errors, report.warnings, labelPositions);
-	lastReport = std::move(report);
-	OutputReportToDebug(lastReport);
-	return lastReport;
+	ReportStore::Publish(std::move(report));
+	OutputReportToDebug(ReportStore::Get());
+	return ReportStore::Get();
 }
 
 inline const Report &SetErrorReport(const std::string &source, const std::string &message) {
 	Report report;
 	report.source = source;
-	report.revision = lastReport.revision + 1;
+	report.revision = ReportStore::Get().revision + 1;
 	report.errors.push_back(message);
 	return FinalizeReport(std::move(report), std::vector<CheckItemResult>{}, std::vector<LabelPositionInfo>{});
 }
@@ -591,7 +606,7 @@ inline const Report &SetErrorReport(const std::string &source, const std::string
 inline const Report &ValidateSceneJson(const nlohmann::json &root, const std::string &source) {
 	Report report;
 	report.source = source;
-	report.revision = lastReport.revision + 1;
+	report.revision = ReportStore::Get().revision + 1;
 	std::vector<CheckItemResult> exportedItems;
 	std::vector<LabelPositionInfo> labelPositions;
 
@@ -896,17 +911,17 @@ inline const Report &ValidateSceneJson(const nlohmann::json &root, const std::st
 #else
 
 inline const Report &ValidateSceneJson(const nlohmann::json &, const std::string &) {
-	return lastReport;
+	return ReportStore::Get();
 }
 
 inline const Report &SetErrorReport(const std::string &, const std::string &) {
-	return lastReport;
+	return ReportStore::Get();
 }
 
 #endif
 
 inline const Report &GetLastReport() {
-	return lastReport;
+	return ReportStore::Get();
 }
 
 }

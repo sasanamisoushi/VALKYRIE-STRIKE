@@ -6,15 +6,15 @@
 // 敵の撃破や全消去時に必ず参照を無効化し、生ポインタのダングリングを防ぐ。
 class TargetSelectionState {
 public:
-	Enemy* GetLockedEnemy() const { return lockedEnemy_; }
+	const Enemy* GetLockedEnemy() const { return lockedEnemy_; }
 	int GetLockedBossTurretIndex() const { return lockedBossTurretIndex_; }
-	Enemy* GetAimAssistEnemy() const { return aimAssistEnemy_; }
+	const Enemy* GetAimAssistEnemy() const { return aimAssistEnemy_; }
 
 	bool HasLockedEnemy() const { return lockedEnemy_ != nullptr; }
 	bool HasAliveLockedEnemy() const { return lockedEnemy_ != nullptr && !lockedEnemy_->IsDead(); }
 	bool HasLockedBossTurret() const { return lockedBossTurretIndex_ >= 0; }
 
-	void SetLockedTarget(Enemy* enemy, int bossTurretIndex = -1) {
+	void SetLockedTarget(const Enemy* enemy, int bossTurretIndex = -1) {
 		lockedEnemy_ = enemy;
 		lockedBossTurretIndex_ = enemy ? bossTurretIndex : -1;
 	}
@@ -28,7 +28,7 @@ public:
 		lockedBossTurretIndex_ = -1;
 	}
 
-	void SetAimAssistEnemy(Enemy* enemy) {
+	void SetAimAssistEnemy(const Enemy* enemy) {
 		aimAssistEnemy_ = enemy;
 	}
 
@@ -54,7 +54,7 @@ public:
 	}
 
 private:
-	Enemy* lockedEnemy_ = nullptr;
+	const Enemy* lockedEnemy_ = nullptr;
 	int lockedBossTurretIndex_ = -1;
-	Enemy* aimAssistEnemy_ = nullptr;
+	const Enemy* aimAssistEnemy_ = nullptr;
 };

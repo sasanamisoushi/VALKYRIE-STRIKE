@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "SceneDebugEditorController.h"
 
 #include "Game/Player/Player.h"
@@ -83,7 +84,7 @@ void SceneDebugEditorController::ResetCameraToStageOverview(
 	FlyCamera* debugCamera,
 	const Camera* fallbackCamera,
 	const Player* player,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles) const {
+	ObjectView<const Obstacle> obstacles) const {
 	if (!debugCamera) {
 		return;
 	}
@@ -93,7 +94,7 @@ void SceneDebugEditorController::ResetCameraToStageOverview(
 	const Obstacle* stageBounds = nullptr;
 	for (const auto& obstacle : obstacles) {
 		if (obstacle && obstacle->IsStageBounds()) {
-			stageBounds = obstacle.get();
+			stageBounds = obstacle;
 			break;
 		}
 	}
@@ -368,7 +369,7 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 	Camera* editorCamera,
 	bool isEditorPreviewPlaying,
 	GamePlayUIManager* uiManager,
-	const std::list<std::unique_ptr<Enemy>>& enemies) const {
+	ObjectView<Enemy> enemies) const {
 #ifdef ENABLE_IMGUI
 	// 停止中のボス編集では、Game View 上で本体と後部スラスターを直接選択する。
 	const bool isBossEditor = uiManager &&
@@ -384,7 +385,7 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 		Boss* activeBoss = nullptr;
 		for (const auto& enemy : enemies) {
 			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
-				activeBoss = dynamic_cast<Boss*>(enemy.get());
+				activeBoss = dynamic_cast<Boss*>(enemy);
 				if (activeBoss) break;
 			}
 		}

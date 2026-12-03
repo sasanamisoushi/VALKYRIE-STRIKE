@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "3D/Object3d.h"
 #include "3D/Trail.h"
 #include "engine/math/MyMath.h"
@@ -16,7 +17,7 @@ class EnemyBulletManager {
 public:
     void Initialize();
     // プレイヤーへのポインタを受け取って当たり判定を行う
-    void Update(Player *player, std::vector<Vector3> &hitPositions, const std::list<std::unique_ptr<Obstacle>> &obstacles);
+    void Update(Player *player, std::vector<Vector3> &hitPositions, ObjectView<const Obstacle> obstacles);
     void UpdateModels();
     // 弾幕時は描画数を制限し、命中判定とは独立して描画負荷だけを抑える。
     void Draw(Camera *camera = nullptr);
@@ -29,7 +30,21 @@ public:
     void ShootBossGroundBeam(const Vector3 &position, const Vector3 &velocity);
     void ShootMissile(const Vector3 &position, const Vector3 &velocity);
 
-    // 弾1発のデータ構造
+    // デバッグ表示用に公開する値だけの弾情報（内部の描画オブジェクトを露出させない）
+    struct DebugBulletInfo {
+        Vector3 position{};
+        float collisionRadius = 0.2f;
+    };
+
+    // デバッグ表示用に生存中の弾の位置・半径だけを返す
+    std::vector<DebugBulletInfo> GetActiveBulletDebugInfo() const;
+    // 発射ごとに増える通番。HUD側が新しい敵攻撃だけを検出するために使う。
+    uint64_t GetAttackSerial() const { return attackSerial_; }
+    // 直近の攻撃の発射地点。画面端アラートの方角計算に使う。
+    const Vector3& GetLastAttackPosition() const { return lastAttackPosition_; }
+
+private:
+    // 弾1発の内部データ構造
     struct Bullet {
         std::unique_ptr<Object3d> object;
         std::unique_ptr<Trail> thrusterTrail;
@@ -51,15 +66,6 @@ public:
         size_t poolIndex = 0;
         bool isGroundBeam = false;
     };
-
-    // デバッグ表示用のゲッター
-    const std::vector<Bullet>& GetBullets() const { return bullets_; }
-    // 発射ごとに増える通番。HUD側が新しい敵攻撃だけを検出するために使う。
-    uint64_t GetAttackSerial() const { return attackSerial_; }
-    // 直近の攻撃の発射地点。画面端アラートの方角計算に使う。
-    const Vector3& GetLastAttackPosition() const { return lastAttackPosition_; }
-
-private:
     void ShootConfigured(const Vector3 &position, const Vector3 &velocity, const Vector3 &scale,
                          float collisionRadius, int damage, int lifeTimer, const char *modelName,
                          bool isGroundBeam = false);

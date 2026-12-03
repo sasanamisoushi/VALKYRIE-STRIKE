@@ -108,174 +108,37 @@ bool IsCurrentExecutableReleaseBuild() {
 	return std::filesystem::path(modulePath).lexically_normal() == releaseExe.lexically_normal();
 }
 
-void FocusDebugCamera(FlyCamera* camera, const Vector3& target, float distance) {
-	if (!camera) return;
-	const Vector3 position = { target.x, target.y + distance * 0.24f, target.z - distance };
-	camera->SetTranslate(position);
-	camera->SetQuaternion(MakeLookQuaternion(SubtractVector3(target, position)));
-	camera->Camera::Update();
-}
 }
 
-SimulationManager::SimulationManager(GamePlayScene* scene) : scene_(scene) {
+SimulationManager::SimulationManager(GamePlayScene* scene, ContextFactories factories) : contexts_(std::move(factories)), scene_(scene) {
 	RefreshActionAnimationsList();
 }
 
-SimulationSceneJsonContext SimulationManager::MakeSceneJsonContext() const {
-	return {
-		scene_->player_.get(), &scene_->enemies_, &scene_->obstacles_, &scene_->enemySpawns_,
-		&scene_->stageReloadController_, &scene_->uiManager_->simulationSaveMessage_,
-		[this]() { scene_->ReloadSceneJson(); },
-	};
-}
 
-SimulationActionContext SimulationManager::MakeActionContext() const {
-	return {
-		scene_->isDebugCameraActive_, scene_->camera.get(), scene_->debugFlyCamera_.get(),
-		scene_->player_.get(), &scene_->enemies_, &scene_->obstacles_, &scene_->enemySpawns_,
-		&scene_->enemySpawnManager_, scene_->missileManager_.get(), scene_->enemyBulletManager_.get(),
-		scene_->explosionManager_.get(),
-		scene_->environmentRenderer_ ? scene_->environmentRenderer_->GetParticleManager() : nullptr,
-		scene_->lockOnManager_.get(), &scene_->targetSelection_, &scene_->gameOverSequence_,
-		{
-			&scene_->missileNormalSpeed, &scene_->missileNormalScale, &scene_->missileNormalCollisionRadius,
-			&scene_->missileNormalLifeTime, &scene_->missileSpeed, &scene_->missileAmpX, &scene_->missileAmpZ,
-			&scene_->missileAmpY, &scene_->missileFreqY, &scene_->missileBaseY, &scene_->missileHomingStrength,
-			&scene_->missileHomingScale, &scene_->missileHomingCollisionRadius, &scene_->missileTrailWidth,
-			&scene_->missileLifeTime, &scene_->missileMuzzleOffset,
-		},
-		&scene_->uiManager_->simulationActionNames_, &scene_->uiManager_->selectedSimulationActionIndex_,
-		&scene_->uiManager_->simulationActionMessage_,
-		[this]() { scene_->ResetCinematicLockOnCamera(); },
-	};
-}
-
-SimulationBossEditorContext SimulationManager::MakeBossEditorContext() const {
-	return {
-		&scene_->enemies_, &scene_->obstacles_, &scene_->bossEncounterState_,
-		&scene_->gameOverSequence_, &scene_->isEditorPreviewPlaying_,
-		scene_->uiManager_->bossBattlePosition_, &scene_->uiManager_->bossTuning_,
-		&scene_->uiManager_->bossTuningMessage_,
-		&scene_->showDebugColliders, &scene_->showSideShieldCollisionComparison_,
-		&scene_->debugTestEnableShieldCollisionProjectileTest_,
-		&scene_->debugTestShowStage_, &scene_->debugTestShowPlayer_, &scene_->debugTestShowBoss_,
-		&scene_->debugTestShowProjectiles_, &scene_->debugTestShowParticles_, &scene_->debugTestShowHud_,
-		[this]() { scene_->ClearAllEnemyReferences(); },
-		[this]() { StartDebugTestArena(); },
-		[this](int face) {
-			Boss* boss = nullptr;
-			for (const auto& enemy : scene_->enemies_) {
-				if (auto* candidate = dynamic_cast<Boss*>(enemy.get()); candidate && !candidate->IsDead()) { boss = candidate; break; }
-			}
-			if (!boss) return;
-			scene_->SetDebugCameraActive(true);
-			const Vector3 target = face >= 0 ?
-				boss->GetLockOnPartPosition(boss->GetTurretCount() + static_cast<size_t>(face)) : boss->GetBodyLockOnPosition();
-			FocusDebugCamera(scene_->debugFlyCamera_.get(), target, face >= 0 ? 12.0f : 22.0f);
-		},
-		[this](int category) { scene_->uiManager_->SetCurrentSimulationTarget(category); },
-	};
-}
 
 void SimulationManager::StartDebugTestArena() const {
-	if (!scene_ || !scene_->uiManager_) return;
-	scene_->mode_ = GamePlayScene::Mode::DebugTestArena;
-	scene_->ClearAllEnemyReferences();
-	scene_->enemies_.clear();
-	// 通常ステージの保存データには触れず、実行中の敵だけを検証用ボスに置き換える。
-	scene_->uiManager_->bossBattlePosition_[0] = 0.0f;
-	scene_->uiManager_->bossBattlePosition_[1] = 4.0f;
-	scene_->uiManager_->bossBattlePosition_[2] = 30.0f;
-	BossSpawnController spawner;
-	spawner.Spawn({ 0.0f, 4.0f, 30.0f }, &scene_->uiManager_->bossTuning_, scene_->obstacles_, scene_->enemies_);
-	scene_->bossEncounterState_.MarkBossSpawned();
-	scene_->gameOverSequence_.Reset();
-	// テストアリーナは停止状態から開始する。必要なものだけ表示し、再生は利用者が明示的に開始する。
-	scene_->isEditorPreviewPlaying_ = false;
-	scene_->debugTestShowStage_ = true;
-	scene_->debugTestShowPlayer_ = true;
-	scene_->debugTestShowBoss_ = true;
-	scene_->debugTestShowProjectiles_ = true;
-	scene_->debugTestShowParticles_ = true;
-	scene_->debugTestShowHud_ = true;
-	scene_->showDebugColliders = true;
-	scene_->showSideShieldCollisionComparison_ = true;
-	scene_->debugTestEnableShieldCollisionProjectileTest_ = true;
-	scene_->SetDebugCameraActive(true);
-	FocusDebugCamera(scene_->debugFlyCamera_.get(), { 0.0f, 5.0f, 30.0f }, 22.0f);
-	for (const auto& enemy : scene_->enemies_) {
-		if (auto* boss = dynamic_cast<Boss*>(enemy.get())) {
-			boss->SetSideShieldManualPreview(true);
-			boss->SetSideShieldPreviewDeployProgress(1.0f);
-			break;
-		}
-	}
-	scene_->uiManager_->bossTuningMessage_ = "テストアリーナを停止状態で開始しました。ボスは攻撃せず、プレイヤー弾だけで旧・新シールド判定を比較できます。";
+	if (scene_) scene_->StartShieldTestArena();
 }
 
 void SimulationManager::StartJammingTestArena() const {
 #ifdef ENABLE_IMGUI
-	if (!scene_ || !scene_->player_ || !scene_->uiManager_) return;
-	Vector3 base = scene_->player_->GetPosition();
-	base.y = (std::max)(base.y, 12.0f);
-	scene_->mode_ = GamePlayScene::Mode::DebugTestArena;
-	scene_->ClearAllEnemyReferences();
-	scene_->enemies_.clear();
-	scene_->enemySpawnManager_.Clear();
-	ParticleManager* particles = scene_->environmentRenderer_ ? scene_->environmentRenderer_->GetParticleManager() : nullptr;
-	if (scene_->missileManager_) scene_->missileManager_->Initialize(particles);
-	if (scene_->enemyBulletManager_) scene_->enemyBulletManager_->Initialize();
-	if (scene_->explosionManager_) scene_->explosionManager_->ClearEffects();
-	scene_->gameOverSequence_.Reset();
-	scene_->bossClearSequence_.Reset();
-	scene_->bossEncounterState_.MarkBossSpawned();
-	scene_->pauseMenuState_.Reset();
-	// 途中のワープ・登場加速・特殊攻撃をテストへ持ち越さない。
-	scene_->warpExitPresentation_.Reset();
-	scene_->introBoostState_.Reset();
-	scene_->specialAttackState_.Reset();
-	scene_->songState_.Reset();
-	scene_->playerWeaponController_.Reset();
-	scene_->songFlightTrailRenderer_.Reset();
-	scene_->player_->SetSongActive(false);
-	const std::string modelName = scene_->player_->GetModelName();
-	scene_->player_->Initialize(modelName);
-	scene_->ApplyGameplayBalanceSettings();
-	scene_->player_->SetPosition(base);
-	scene_->player_->ChangeMode(PlayerMode::Gerwalk, true);
-	scene_->player_->SetRotation({0, 0, 0});
-	scene_->player_->SetVelocity({0, 0, 0});
-	auto jammer = std::make_unique<JammerEnemy>();
-	jammer->Initialize({base.x, base.y, base.z + 40.0f});
-	jammer->SetStationaryTestMode(true);
-	jammer->BeginJammingTest();
-	scene_->enemies_.push_back(std::move(jammer));
-	scene_->debugTestEnableShieldCollisionProjectileTest_ = false;
-	scene_->showSideShieldCollisionComparison_ = false;
-	scene_->showDebugColliders = false;
-	scene_->debugTestShowStage_ = true;
-	scene_->debugTestShowPlayer_ = true;
-	scene_->debugTestShowBoss_ = true;
-	scene_->debugTestShowProjectiles_ = true;
-	scene_->debugTestShowParticles_ = true;
-	scene_->debugTestShowHud_ = true;
-	scene_->uiManager_->simulationPlaybackMode_ = 1;
-	scene_->isEditorPreviewPlaying_ = true;
-	scene_->SetDebugCameraActive(false);
+	if (!scene_ || !scene_->GetPlayer() || !scene_->GetEditorUI()) return;
+	scene_->StartJammingArena();
+	simulationPlaybackMode_ = 1;
 	jammingTestMessage_ = "ジャミングテスト開始。敵は静止し、予兆→磁場→待機を繰り返します。範囲内／範囲外ボタンで妨害と残り時間を確認できます。";
 #endif
 }
 
 void SimulationManager::DrawJammingControls() const {
 #ifdef ENABLE_IMGUI
-	if (!scene_ || !scene_->uiManager_ || !ImGui::CollapsingHeader("ジャミング敵の調整・テスト", ImGuiTreeNodeFlags_DefaultOpen)) return;
+	if (!scene_ || !scene_->GetEditorUI() || !ImGui::CollapsingHeader("ジャミング敵の調整・テスト", ImGuiTreeNodeFlags_DefaultOpen)) return;
 	ImGui::PushID("JammingTest");
-	GameplayBalanceSettings balance = scene_->gameplayBalanceSettings_.Get();
+	GameplayBalanceSettings balance = scene_->GetGameplayBalanceSettings();
 	bool changed = ImGui::SliderFloat("磁場の最大半径", &balance.jammerFieldRadius, 5.0f, 300.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
 	bool saveAfterEdit = ImGui::IsItemDeactivatedAfterEdit();
 	changed |= ImGui::SliderFloat("予兆の最大半径", &balance.jammerChargeRadius, 0.1f, balance.jammerFieldRadius, "%.1f", ImGuiSliderFlags_AlwaysClamp);
 	saveAfterEdit |= ImGui::IsItemDeactivatedAfterEdit();
-	if (changed) scene_->gameplayBalanceSettings_.Set(balance, scene_->player_.get());
+	if (changed) scene_->ApplyEditorBalanceSettings(balance);
 	ImGui::TextDisabled("予兆は指定半径の1/3から拡大します。磁場を小さくすると予兆の上限も自動調整します。");
 	ImGui::TextDisabled("判定と見た目へ即時反映。ドラッグ終了時にゲームバランス設定へ保存します。");
 	const bool saveButton = ImGui::Button("ジャミング範囲を保存");
@@ -289,13 +152,7 @@ void SimulationManager::DrawJammingControls() const {
 	ImGui::TextDisabled("保存先: resources/gameplay_balance_settings.json");
 	if (ImGui::Button("ジャミングのテストステージを開始")) StartJammingTestArena();
 	ImGui::TextWrapped("実行時の敵をテスト用1体へ置き換えます。ステージJSONは変更しません。プレイヤーはガウォーク、敵は静止で開始します。");
-	JammerEnemy* jammer = nullptr;
-	for (const auto& enemy : scene_->enemies_) {
-		if (auto* candidate = dynamic_cast<JammerEnemy*>(enemy.get()); candidate && !candidate->IsDead() && candidate->IsStationaryTestMode()) {
-			jammer = candidate;
-			break;
-		}
-	}
+	JammerEnemy* jammer = scene_->FindJammingTestEnemy();
 	if (jammer && scene_->IsDebugTestArenaMode()) {
 		const auto phase = jammer->GetJammingPhase();
 		const char* phaseName = phase == JammingWeaponState::Phase::Charging ? "予兆"
@@ -304,30 +161,30 @@ void SimulationManager::DrawJammingControls() const {
 		ImGui::Text("予兆の最大半径: %.1f", JammerEnemy::GetChargeRadius());
 		if (ImGui::Button("今すぐ発動（予兆から）")) jammer->BeginJammingTest();
 		ImGui::SameLine();
-		if (ImGui::Button(scene_->isEditorPreviewPlaying_ ? "テストを停止" : "テストを再生")) scene_->isEditorPreviewPlaying_ = !scene_->isEditorPreviewPlaying_;
+		if (ImGui::Button(scene_->IsEditorPreviewPlaying() ? "テストを停止" : "テストを再生")) scene_->SetEditorPreviewPlaying(!scene_->IsEditorPreviewPlaying());
 		if (ImGui::Button("全展開で停止して範囲を確認")) {
 			jammer->PreviewFullFieldForTest();
-			scene_->isEditorPreviewPlaying_ = false;
+			scene_->SetEditorPreviewPlaying(false);
 		}
 		if (ImGui::Button("予兆の最大サイズで停止して確認")) {
 			jammer->PreviewChargeForTest();
-			scene_->isEditorPreviewPlaying_ = false;
+			scene_->SetEditorPreviewPlaying(false);
 		}
 		ImGui::TextDisabled("停止中も半径を変更できます。妨害の判定は「テストを再生」で進みます。");
-		if (scene_->player_) {
+		if (scene_->GetPlayer()) {
 			const auto movePlayer = [&](float distance) {
 				Vector3 position = jammer->GetPosition();
 				position.z -= distance;
-				scene_->player_->SetPosition(position);
-				scene_->player_->SetVelocity({0, 0, 0});
-				scene_->player_->ChangeMode(PlayerMode::Gerwalk, true);
+				scene_->GetPlayer()->SetPosition(position);
+				scene_->GetPlayer()->SetVelocity({0, 0, 0});
+				scene_->GetPlayer()->ChangeMode(PlayerMode::Gerwalk, true);
 			};
 			if (ImGui::Button("範囲内へ移動")) movePlayer(JammerEnemy::GetFieldRadius() * 0.5f);
 			ImGui::SameLine();
 			if (ImGui::Button("範囲外へ移動")) movePlayer(JammerEnemy::GetFieldRadius() + 20.0f);
-			if (ImGui::Button("プレイヤーの妨害を解除")) scene_->player_->ClearJamming();
-			const Vector3 offset = MyMath::Subtract(scene_->player_->GetPosition(), jammer->GetPosition());
-			ImGui::Text("敵との距離: %.1f / 妨害残り: %.1f秒", MyMath::Length(offset), scene_->player_->GetJammingRemainingFrames() / 60.0f);
+			if (ImGui::Button("プレイヤーの妨害を解除")) scene_->GetPlayer()->ClearJamming();
+			const Vector3 offset = MyMath::Subtract(scene_->GetPlayer()->GetPosition(), jammer->GetPosition());
+			ImGui::Text("敵との距離: %.1f / 妨害残り: %.1f秒", MyMath::Length(offset), scene_->GetPlayer()->GetJammingRemainingFrames() / 60.0f);
 			ImGui::TextDisabled("範囲外へ出た後も残り3秒で解除。停止中は発動サイクルと妨害時間も止まります。");
 		}
 	}
@@ -340,35 +197,31 @@ void SimulationManager::StartSpecialAttackTest() const {
 #ifdef ENABLE_IMGUI
 	// 静止した標的とプレイヤー視点を使い、敵AIや残っている弾に邪魔されず確認する。
 	StartJammingTestArena();
-	if (!scene_ || !scene_->player_) return;
-	const GameplayBalanceSettings& balance = scene_->gameplayBalanceSettings_.Get();
-	scene_->specialAttackState_.Reset();
-	if (scene_->specialAttackState_.TryStart(balance.specialAttackCost, balance.specialAttackCutInFrames)) {
-		scene_->player_->SetSpecialAttackActive(true);
-	}
+	if (!scene_ || !scene_->GetPlayer()) return;
+	scene_->ActivateSpecialAttackTest();
 #endif
 }
 
 bool SimulationManager::SaveCurrentSimulationLayoutToSceneJson(const std::string &filePath) {
-	return SimulationSceneJsonEditor::SaveCurrentLayout(filePath, MakeSceneJsonContext());
+	return SimulationSceneJsonEditor::SaveCurrentLayout(filePath, contexts_.sceneJson());
 }
 
 bool SimulationManager::AddEnemySpawnToSceneJson(
 	const std::string &filePath, const std::string &name, const std::string &enemyType,
 	const Vector3 &position, const Vector3 &rotation) {
 	return SimulationSceneJsonEditor::AddEnemySpawn(
-		filePath, name, enemyType, position, rotation, MakeSceneJsonContext());
+		filePath, name, enemyType, position, rotation, contexts_.sceneJson());
 }
 
 bool SimulationManager::MoveEnemySpawnInSceneJson(const std::string &filePath, size_t sourceIndex, size_t targetIndex) {
-	return SimulationSceneJsonEditor::MoveEnemySpawn(filePath, sourceIndex, targetIndex, MakeSceneJsonContext());
+	return SimulationSceneJsonEditor::MoveEnemySpawn(filePath, sourceIndex, targetIndex, contexts_.sceneJson());
 }
 
 void SimulationManager::RefreshSimulationActionNames() {
 	SimulationActionLibrary::RefreshActionNames(
 		kSimulationActionsFilePath,
-		scene_->uiManager_->simulationActionNames_,
-		scene_->uiManager_->selectedSimulationActionIndex_);
+		simulationActionNames_,
+		selectedSimulationActionIndex_);
 }
 
 bool SimulationManager::SaveNamedSimulationAction(const std::string &filePath, const std::string &actionName) {
@@ -380,19 +233,19 @@ bool SimulationManager::ApplySimulationAction(const std::string &filePath, const
 }
 
 bool SimulationManager::SaveBossThrusterSettings(const std::string& filePath) {
-	if (!scene_ || !scene_->uiManager_) return false;
-	return SimulationBossEditor::SaveSettings(filePath, MakeBossEditorContext());
+	if (!scene_ || !scene_->GetEditorUI()) return false;
+	return scene_->GetEditorUI()->SaveBossSettings(filePath, contexts_.boss());
 }
 
 bool SimulationManager::LoadBossThrusterSettings(const std::string& filePath, bool verbose) {
-	if (!scene_ || !scene_->uiManager_) return false;
-	return SimulationBossEditor::LoadSettings(filePath, verbose, MakeBossEditorContext());
+	if (!scene_ || !scene_->GetEditorUI()) return false;
+	return scene_->GetEditorUI()->LoadBossSettings(filePath, verbose, contexts_.boss());
 }
 
 void SimulationManager::DrawBossBattleControls() {
-	if (!scene_ || !scene_->uiManager_) return;
+	if (!scene_ || !scene_->GetEditorUI()) return;
 	DrawJammingControls();
-	SimulationBossEditor::DrawControls(MakeBossEditorContext());
+	scene_->GetEditorUI()->DrawBossControls(contexts_.boss());
 }
 
 void SimulationManager::DrawSimulationScreenUI() {
@@ -435,31 +288,31 @@ void SimulationManager::DrawSimulationScreenUI() {
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("再生")) {
-		scene_->isEditorPreviewPlaying_ = true;
+		scene_->SetEditorPreviewPlaying(true);
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("停止")) {
-		scene_->isEditorPreviewPlaying_ = false;
+		scene_->SetEditorPreviewPlaying(false);
 	}
 	ImGui::SameLine();
 	ImGui::TextColored(
-		scene_->isEditorPreviewPlaying_ ? ImVec4(0.0f, 1.0f, 0.3f, 1.0f) : ImVec4(1.0f, 0.65f, 0.0f, 1.0f),
+		scene_->IsEditorPreviewPlaying() ? ImVec4(0.0f, 1.0f, 0.3f, 1.0f) : ImVec4(1.0f, 0.65f, 0.0f, 1.0f),
 		"状態: %s",
-		scene_->isEditorPreviewPlaying_ ? "再生中" : "停止中");
+		scene_->IsEditorPreviewPlaying() ? "再生中" : "停止中");
 
 	ImGui::Separator();
 	const char *previewModes[] = { "選択中だけ確認", "全体確認" };
-	ImGui::Combo("確認モード", &scene_->uiManager_->simulationPlaybackMode_, previewModes, IM_ARRAYSIZE(previewModes));
-	if (scene_->uiManager_->simulationPlaybackMode_ == 0) {
+	ImGui::Combo("確認モード", &simulationPlaybackMode_, previewModes, IM_ARRAYSIZE(previewModes));
+	if (simulationPlaybackMode_ == 0) {
 		ImGui::TextDisabled("今選んでいるカテゴリだけ動きます。ミサイルはテスト発射ボタンでだけ出ます。");
 	} else {
 		ImGui::TextDisabled("プレイヤー・敵・ミサイルをまとめて動かして全体の流れを確認します。");
 	}
 
 	ImGui::Separator();
-	ImGui::Text("カメラ: %s", scene_->isDebugCameraActive_ ? "フリーカメラ" : "プレイヤー視点");
+	ImGui::Text("カメラ: %s", scene_->IsDebugCameraActive() ? "フリーカメラ" : "プレイヤー視点");
 	ImGui::SameLine();
-	if (scene_->isDebugCameraActive_) {
+	if (scene_->IsDebugCameraActive()) {
 		if (ImGui::Button("プレイヤー視点にする (F3)")) {
 			scene_->SetDebugCameraActive(false);
 		}
@@ -480,103 +333,89 @@ void SimulationManager::DrawSimulationScreenUI() {
 	ImGui::TextDisabled("設定一覧");
 	ImGui::Separator();
 	for (int categoryIndex = 0; categoryIndex < IM_ARRAYSIZE(categories); ++categoryIndex) {
-		const bool isSelected = scene_->uiManager_->currentSimulationTarget_ == categoryIndex;
+		const bool isSelected = scene_->GetEditorUI()->GetCurrentSimulationTarget() == categoryIndex;
 		if (ImGui::Selectable(categories[categoryIndex], isSelected, 0, ImVec2(0.0f, 32.0f))) {
-			scene_->uiManager_->currentSimulationTarget_ = categoryIndex;
+			scene_->GetEditorUI()->SetCurrentSimulationTarget(categoryIndex);
 		}
 	}
 	ImGui::EndChild();
 
 	ImGui::SameLine();
 	ImGui::BeginChild("設定内容", ImVec2(0.0f, 0.0f), true);
-	ImGui::Text("%s の設定", categories[scene_->uiManager_->currentSimulationTarget_]);
+	ImGui::Text("%s の設定", categories[scene_->GetEditorUI()->GetCurrentSimulationTarget()]);
 	ImGui::Separator();
 
-	if (scene_->uiManager_->currentSimulationTarget_ == 0) {
+	if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 0) {
 		ImGui::Text("プレイヤー移動設定");
-		if (scene_->player_) {
-			auto mode = scene_->player_->GetCurrentMode();
+		if (scene_->GetPlayer()) {
+			auto mode = scene_->GetPlayer()->GetCurrentMode();
 			const char* modeName = (mode == PlayerMode::Fighter) ? "ファイター (1キー)" :
 								   (mode == PlayerMode::Gerwalk) ? "ガウォーク (2キー)" : "バトロイド (3キー)";
 			ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.5f, 1.0f), "現在の形態: %s", modeName);
 
-			PlayerModeParams p = scene_->player_->GetModeParams(mode);
+			PlayerModeParams p = scene_->GetPlayer()->GetModeParams(mode);
 			ImGui::SliderFloat("最大移動速度", &p.maxMoveSpeed, 0.01f, 1.0f);
 			ImGui::SliderFloat("移動加速度", &p.moveAcceleration, 0.001f, 0.1f);
 			ImGui::SliderFloat("移動減衰", &p.moveDamping, 0.1f, 1.0f);
 			ImGui::SliderFloat("ピッチ回転速度", &p.pitchSpeed, 0.001f, 0.1f);
 			ImGui::SliderFloat("ヨー回転速度", &p.yawSpeed, 0.001f, 0.1f);
 			ImGui::SliderFloat("ロール回転速度", &p.rollSpeed, 0.001f, 0.1f);
-			scene_->player_->SetModeParams(mode, p);
+			scene_->GetPlayer()->SetModeParams(mode, p);
 
 			ImGui::Separator();
 			ImGui::Text("アニメーションデバッグ");
-			bool isDebug = scene_->player_->IsAnimDebugActive();
+			bool isDebug = scene_->GetPlayer()->IsAnimDebugActive();
 			if (ImGui::Checkbox("デバッグ時間を強制", &isDebug)) {
-				scene_->player_->SetAnimDebugActive(isDebug);
+				scene_->GetPlayer()->SetAnimDebugActive(isDebug);
 			}
 			if (isDebug) {
-				float t = scene_->player_->GetTargetAnimationTime();
-				float duration = scene_->player_->GetAnimationDuration();
+				float t = scene_->GetPlayer()->GetTargetAnimationTime();
+				float duration = scene_->GetPlayer()->GetAnimationDuration();
 				if (ImGui::SliderFloat("アニメーション時間 (秒)", &t, 0.0f, duration, "%.3f秒")) {
-					scene_->player_->SetTargetAnimationTime(t);
+					scene_->GetPlayer()->SetTargetAnimationTime(t);
 				}
 				ImGui::Text("対応フレーム (24fps換算): %.1f", t * 24.0f);
 			} else {
-				ImGui::Text("アニメーション時間: %.3f秒 (目標: %.3f秒)", scene_->player_->GetAnimationTime(), scene_->player_->GetTargetAnimationTime());
+				ImGui::Text("アニメーション時間: %.3f秒 (目標: %.3f秒)", scene_->GetPlayer()->GetAnimationTime(), scene_->GetPlayer()->GetTargetAnimationTime());
 			}
 		} else {
 			ImGui::Text("プレイヤーが初期化されていません。");
 		}
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 1) {
-		scene_->missilePresetManager_->DrawMissileSettingsUI();
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 2) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 1) {
+		scene_->DrawMissileSettings();
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 2) {
 		DrawJammingControls();
 		ImGui::Text("=== 敵の出現とルート ===");
-		ImGui::Text("Lock-on: %s", scene_->targetSelection_.HasLockedEnemy() ? "LOCKED" : "NONE");
+		ImGui::Text("Lock-on: %s", scene_->HasLockedEnemy() ? "LOCKED" : "NONE");
 		ImGui::Text("Tab: ターゲットロック / X: ロック解除 / F2: シミュレーションを閉じる");
 		ImGui::Separator();
 		ImGui::Text("=== ボス戦テスト / ボス調整 ===");
-		ImGui::DragFloat3("ボス出現座標 (X,Y,Z)", scene_->uiManager_->bossBattlePosition_, 0.25f, -100.0f, 100.0f, "%.2f");
+		Vector3 bossPosition = scene_->GetEditorUI()->GetBossBattlePosition();
+		if (ImGui::DragFloat3("ボス出現座標 (X,Y,Z)", &bossPosition.x, 0.25f, -100.0f, 100.0f, "%.2f")) {
+			scene_->GetEditorUI()->SetBossBattlePosition(bossPosition);
+		}
 		ImGui::SameLine();
 		if (ImGui::Button("座標を保存##simQuickSaveBossPos")) {
 			SaveBossThrusterSettings("resources/boss_thruster_settings.json");
 		}
 
-		auto findActiveBoss = [&]() -> Boss* {
-			for (const auto& enemy : scene_->enemies_) {
-				if (auto* boss = dynamic_cast<Boss*>(enemy.get()); boss && !boss->IsDead()) return boss;
-			}
-			return nullptr;
-		};
+		auto findActiveBoss = [this]() { return scene_->FindEditorBoss(); };
 
 		Boss* activeBoss = findActiveBoss();
 		if (ImGui::Button("この位置でボス戦を開始")) {
-			scene_->ClearAllEnemyReferences();
-			scene_->enemies_.clear();
-			BossSpawnController bossSpawner;
-			bossSpawner.Spawn(
-				{ scene_->uiManager_->bossBattlePosition_[0], scene_->uiManager_->bossBattlePosition_[1], scene_->uiManager_->bossBattlePosition_[2] },
-				&scene_->uiManager_->bossTuning_,
-				scene_->obstacles_,
-				scene_->enemies_);
-			scene_->bossEncounterState_.MarkBossSpawned();
-			scene_->gameOverSequence_.Reset();
-			scene_->isEditorPreviewPlaying_ = true;
-			scene_->uiManager_->bossTuningMessage_ = "ボス戦を開始しました。再生中のまま砲台とスラスターを調整できます。";
+			scene_->StartEditorBossBattle();
+			scene_->GetEditorUI()->SetBossTuningMessage("ボス戦を開始しました。再生中のまま砲台とスラスターを調整できます。");
 			activeBoss = findActiveBoss();
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("現在のボス位置を取得") && activeBoss) {
 			const Vector3 position = activeBoss->GetPosition();
-			scene_->uiManager_->bossBattlePosition_[0] = position.x;
-			scene_->uiManager_->bossBattlePosition_[1] = position.y;
-			scene_->uiManager_->bossBattlePosition_[2] = position.z;
+			scene_->GetEditorUI()->SetBossBattlePosition(position);
 		}
 
 		if (activeBoss) {
 			if (ImGui::Button("設定した座標へボスを移動")) {
-				activeBoss->SetPosition({ scene_->uiManager_->bossBattlePosition_[0], scene_->uiManager_->bossBattlePosition_[1], scene_->uiManager_->bossBattlePosition_[2] });
+				activeBoss->SetPosition(scene_->GetEditorUI()->GetBossBattlePosition());
 				activeBoss->UpdateModel();
 			}
 			ImGui::SameLine();
@@ -585,9 +424,9 @@ void SimulationManager::DrawSimulationScreenUI() {
 			ImGui::TextDisabled("ボスはまだ出現していません。開始ボタンで設定を反映します。");
 		}
 
+		Boss::Tuning tuning = scene_->GetEditorUI()->GetBossTuning();
 		bool bossTuningChanged = false;
 		if (ImGui::CollapsingHeader("砲台の回転・スライド", ImGuiTreeNodeFlags_DefaultOpen)) {
-			Boss::Tuning& tuning = scene_->uiManager_->bossTuning_;
 			bossTuningChanged |= ImGui::Checkbox("主砲の横追尾 (ヨー)", &tuning.mainTurretYawTracking);
 			bossTuningChanged |= ImGui::Checkbox("主砲の縦追尾 (ピッチ)", &tuning.mainTurretPitchTracking);
 			bossTuningChanged |= ImGui::SliderFloat("主砲 横追尾の速さ", &tuning.mainTurretYawFollow, 0.0f, 0.35f, "%.3f");
@@ -598,7 +437,6 @@ void SimulationManager::DrawSimulationScreenUI() {
 		}
 
 		if (ImGui::CollapsingHeader("後部スラスター", ImGuiTreeNodeFlags_DefaultOpen)) {
-			Boss::Tuning& tuning = scene_->uiManager_->bossTuning_;
 			bossTuningChanged |= ImGui::SliderInt("スラスター数", &tuning.rearThrusterCount, 0, 12);
 			bossTuningChanged |= ImGui::DragFloat3("スラスター位置補正", &tuning.rearThrusterOffset.x, 0.02f, -2.0f, 2.0f, "%.2f");
 			bossTuningChanged |= ImGui::SliderFloat("スラスター間隔", &tuning.rearThrusterSpacing, 0.05f, 1.20f, "%.2f");
@@ -610,7 +448,6 @@ void SimulationManager::DrawSimulationScreenUI() {
 		}
 
 		if (ImGui::CollapsingHeader("側面シールド", ImGuiTreeNodeFlags_DefaultOpen)) {
-			Boss::Tuning& tuning = scene_->uiManager_->bossTuning_;
 			const char* shieldVisualStyles[] = { "六角形（既存）", "発光膜（ピンポイントバリア風）" };
 			bossTuningChanged |= ImGui::Combo("シールド外観", &tuning.sideShieldVisualStyle,
 				shieldVisualStyles, IM_ARRAYSIZE(shieldVisualStyles));
@@ -622,15 +459,16 @@ void SimulationManager::DrawSimulationScreenUI() {
 		}
 
 		if (bossTuningChanged) {
+			scene_->GetEditorUI()->SetBossTuning(tuning);
 			if (activeBoss) {
-				activeBoss->SetTuning(scene_->uiManager_->bossTuning_);
+				activeBoss->SetTuning(tuning);
 				activeBoss->UpdateModel();
-				scene_->uiManager_->bossTuningMessage_ = "出現中のボスへ設定を反映しました。";
+				scene_->GetEditorUI()->SetBossTuningMessage("出現中のボスへ設定を反映しました。");
 			} else {
-				scene_->uiManager_->bossTuningMessage_ = "設定しました。次にボス戦を開始したとき反映されます。";
+				scene_->GetEditorUI()->SetBossTuningMessage("設定しました。次にボス戦を開始したとき反映されます。");
 			}
 		}
-		if (!scene_->uiManager_->bossTuningMessage_.empty()) ImGui::TextWrapped("%s", scene_->uiManager_->bossTuningMessage_.c_str());
+		if (!scene_->GetEditorUI()->GetBossTuningMessage().empty()) ImGui::TextWrapped("%s", scene_->GetEditorUI()->GetBossTuningMessage().c_str());
 		if (ImGui::Button("ボスの位置・設定を保存##bossSim")) {
 			SaveBossThrusterSettings("resources/boss_thruster_settings.json");
 		}
@@ -640,21 +478,16 @@ void SimulationManager::DrawSimulationScreenUI() {
 		}
 		ImGui::TextDisabled("保存先: resources/boss_thruster_settings.json");
 
-		ImGui::DragFloat3("出現座標 (X,Y,Z)", scene_->newEnemyPos, 1.0f);
+		ImGui::DragFloat3("出現座標 (X,Y,Z)", newEnemyPos, 1.0f);
 
 		if (ImGui::Button("敵を生成する！")) {
-			EnemySpawnData spawnData{};
-			spawnData.position = { scene_->newEnemyPos[0], scene_->newEnemyPos[1], scene_->newEnemyPos[2] };
-			EnemyFactory factory;
-			if (auto newEnemy = factory.Create(spawnData, (std::numeric_limits<size_t>::max)(), scene_->obstacles_)) {
-				scene_->enemies_.push_back(std::move(newEnemy));
-			}
+			scene_->SpawnEditorEnemy({ newEnemyPos[0], newEnemyPos[1], newEnemyPos[2] });
 		}
 
 		ImGui::Separator();
-		ImGui::Text("敵のリスト (総数: %d)", static_cast<int>(scene_->enemies_.size()));
+		ImGui::Text("敵のリスト (総数: %d)", static_cast<int>(scene_->GetEditorEnemies().size()));
 		int index = 0;
-		for (const auto &enemy : scene_->enemies_) {
+		for (const auto &enemy : scene_->GetEditorEnemies()) {
 			Vector3 pos = enemy->GetPosition();
 			ImGui::Text("[%d] 位置: (%.2f, %.2f, %.2f)", index, pos.x, pos.y, pos.z);
 			++index;
@@ -666,7 +499,7 @@ void SimulationManager::DrawSimulationScreenUI() {
 		static int selectedTarget = 0;
 		static int eventDelay = 60;
 		std::vector<const char *> enemyNames;
-		for (const auto &spawn : scene_->enemySpawns_) {
+		for (const auto &spawn : scene_->GetEditorSpawns()) {
 			enemyNames.push_back(spawn.name.c_str());
 		}
 
@@ -681,17 +514,17 @@ void SimulationManager::DrawSimulationScreenUI() {
 			ImGui::Combo("トリガーとなる敵", &selectedTrigger, enemyNames.data(), static_cast<int>(enemyNames.size()));
 			ImGui::Combo("出現する敵(ターゲット)", &selectedTarget, enemyNames.data(), static_cast<int>(enemyNames.size()));
 			ImGui::DragInt("出現までのディレイ(フレーム)", &eventDelay, 1, 0, 600);
+
 			if (ImGui::Button("イベントを追加")) {
-				scene_->enemyEventManager_.AddEvent(enemyNames[selectedTrigger], enemyNames[selectedTarget], eventDelay);
-				scene_->enemySpawns_[selectedTarget].isInitialSpawn = false;
+				scene_->AddEditorReinforcement(selectedTrigger, selectedTarget, eventDelay);
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("イベントを保存")) {
-				scene_->enemyEventManager_.SaveEvents("resources/enemy_events.json");
+				scene_->SaveEditorEvents();
 			}
 
-			for (size_t i = 0; i < scene_->enemyEventManager_.GetEvents().size(); ++i) {
-				const auto &event = scene_->enemyEventManager_.GetEvents()[i];
+			for (size_t i = 0; i < scene_->GetEditorEvents().GetEvents().size(); ++i) {
+				const auto &event = scene_->GetEditorEvents().GetEvents()[i];
 				ImGui::Text("[%d] %s が死んだら %d F後に %s が出現",
 					static_cast<int>(i),
 					event.triggerEnemyName.c_str(),
@@ -699,32 +532,34 @@ void SimulationManager::DrawSimulationScreenUI() {
 					event.targetEnemyName.c_str());
 				ImGui::SameLine();
 				if (ImGui::Button(("削除##event" + std::to_string(i)).c_str())) {
-					scene_->enemyEventManager_.RemoveEvent(i);
+					scene_->RemoveEditorEvent(i);
 					break;
 				}
 			}
 		} else {
 			ImGui::Text("敵の出現データがありません。");
 		}
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 3) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 3) {
 		ImGui::Text("=== GPUパーティクル ===");
 		bool gpuChanged = false;
-		if (scene_->environmentRenderer_->GetParticleManager()) {
-			if (auto *emitter = scene_->environmentRenderer_->GetParticleManager()->GetEmitterSphere()) {
-				if (ImGui::DragFloat3("位置", &emitter->translate.x, 0.01f)) gpuChanged = true;
-				if (ImGui::DragFloat("射出半径", &emitter->radius, 0.01f)) gpuChanged = true;
-				if (ImGui::DragInt("射出数", reinterpret_cast<int *>(&emitter->count), 1, 0, 1000)) gpuChanged = true;
-				if (ImGui::DragFloat("射出間隔", &emitter->frequency, 0.01f, 0.01f, 10.0f)) gpuChanged = true;
+		if (scene_->GetEditorParticles()) {
+			if (scene_->GetEditorParticles()->HasGpuEmitter()) {
+				auto settings = scene_->GetEditorParticles()->GetEmitterSettings();
+				if (ImGui::DragFloat3("位置", &settings.position.x, 0.01f)) gpuChanged = true;
+				if (ImGui::DragFloat("射出半径", &settings.radius, 0.01f, 0.0f)) gpuChanged = true;
+				if (ImGui::DragInt("射出数", &settings.count, 1, 0, 1000)) gpuChanged = true;
+				if (ImGui::DragFloat("射出間隔", &settings.frequency, 0.01f, 0.01f, 10.0f)) gpuChanged = true;
+				if (gpuChanged) scene_->GetEditorParticles()->SetEmitterSettings(settings);
 			}
 			if (ImGui::Button("GPUパーティクルを再初期化") || gpuChanged) {
-				scene_->environmentRenderer_->GetParticleManager()->RequestGpuInitialize();
+				scene_->GetEditorParticles()->RequestGpuInitialize();
 			}
 		}
 
 		ImGui::Separator();
 		ImGui::Text("=== 爆発パーティクル ===");
-		if (scene_->explosionManager_) {
-			auto &config = scene_->explosionManager_->GetConfig();
+		if (scene_->GetEditorExplosions()) {
+			auto config = scene_->GetEditorExplosions()->GetConfig();
 			const char *destructionParticleTypes[] = {
 				"炎 → 煙（推奨）", "火球", "煙雲", "火花"
 			};
@@ -747,36 +582,39 @@ void SimulationManager::DrawSimulationScreenUI() {
 			ImGui::DragFloat("最大寿命", &config.lifeTimeMax, 0.01f, 0.0f, 10.0f);
 			ImGui::DragFloat("位置ばらつき", &config.posVariance, 0.01f, 0.0f, 5.0f);
 			if (ImGui::Button("設定をJSONに保存")) {
-				scene_->explosionManager_->SaveToJson("resources/explosionConfig.json");
+				scene_->GetEditorExplosions()->SetConfig(config);
+				scene_->GetEditorExplosions()->SaveToJson("resources/explosionConfig.json");
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("設定をJSONから読込")) {
-				scene_->explosionManager_->LoadFromJson("resources/explosionConfig.json");
+				scene_->GetEditorExplosions()->LoadFromJson("resources/explosionConfig.json");
+				config = scene_->GetEditorExplosions()->GetConfig();
 			}
+			scene_->GetEditorExplosions()->SetConfig(config);
 		}
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 4) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 4) {
 		ImGui::Text("カメラ設定");
-		if (scene_->isDebugCameraActive_) {
+		if (scene_->IsDebugCameraActive()) {
 			ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.3f, 1.0f), "[フリーカメラ アクティブ]");
 			if (ImGui::Button("プレイヤー視点にする")) {
 				scene_->SetDebugCameraActive(false);
 			}
-			float moveSpeed = scene_->debugFlyCamera_->GetMoveSpeed();
-			float rotateSpeed = scene_->debugFlyCamera_->GetRotateSpeed();
-			float sensitivity = scene_->debugFlyCamera_->GetMouseSensitivity();
-			float scrollSpeed = scene_->debugFlyCamera_->GetScrollSpeed();
-			float panSpeed = scene_->debugFlyCamera_->GetPanSpeed();
-			if (ImGui::DragFloat("移動速度 (WASD)##fly", &moveSpeed, 0.01f, 0.01f, 20.0f)) scene_->debugFlyCamera_->SetMoveSpeed(moveSpeed);
-			if (ImGui::DragFloat("回転感度 (マウス右)##fly", &sensitivity, 0.0001f, 0.0001f, 0.05f, "%.4f")) scene_->debugFlyCamera_->SetMouseSensitivity(sensitivity);
+			float moveSpeed = scene_->GetDebugFlyCamera()->GetMoveSpeed();
+			float rotateSpeed = scene_->GetDebugFlyCamera()->GetRotateSpeed();
+			float sensitivity = scene_->GetDebugFlyCamera()->GetMouseSensitivity();
+			float scrollSpeed = scene_->GetDebugFlyCamera()->GetScrollSpeed();
+			float panSpeed = scene_->GetDebugFlyCamera()->GetPanSpeed();
+			if (ImGui::DragFloat("移動速度 (WASD)##fly", &moveSpeed, 0.01f, 0.01f, 20.0f)) scene_->GetDebugFlyCamera()->SetMoveSpeed(moveSpeed);
+			if (ImGui::DragFloat("回転感度 (マウス右)##fly", &sensitivity, 0.0001f, 0.0001f, 0.05f, "%.4f")) scene_->GetDebugFlyCamera()->SetMouseSensitivity(sensitivity);
 			if (ImGui::Button("ステージ全体を表示")) {
 				scene_->ResetDebugCameraToStageOverview();
 			}
-		scene_->debugFlyCamera_->SetRotateSpeed(rotateSpeed);
+		scene_->GetDebugFlyCamera()->SetRotateSpeed(rotateSpeed);
 
-			Vector3 flyPos = scene_->debugFlyCamera_->GetTranslate();
+			Vector3 flyPos = scene_->GetDebugFlyCamera()->GetTranslate();
 			float flyPosArr[3] = { flyPos.x, flyPos.y, flyPos.z };
 			if (ImGui::DragFloat3("カメラ位置##fly", flyPosArr, 0.1f)) {
-				scene_->debugFlyCamera_->SetTranslate({ flyPosArr[0], flyPosArr[1], flyPosArr[2] });
+				scene_->GetDebugFlyCamera()->SetTranslate({ flyPosArr[0], flyPosArr[1], flyPosArr[2] });
 			}
 		} else {
 			ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "[プレイヤー視点 アクティブ]");
@@ -784,14 +622,14 @@ void SimulationManager::DrawSimulationScreenUI() {
 				scene_->SetDebugCameraActive(true);
 			}
 			bool cinematicLockOnEnabled = scene_->IsCinematicLockOnCameraEnabled();
-			if (ImGui::Checkbox("Cinematic lock-on scene_->camera", &cinematicLockOnEnabled)) {
+			if (ImGui::Checkbox("Cinematic lock-on camera", &cinematicLockOnEnabled)) {
 				scene_->SetCinematicLockOnCameraEnabled(cinematicLockOnEnabled);
 			}
-			ImGui::Text("Cinematic: %s", (scene_->IsCinematicLockOnCameraEnabled() && scene_->targetSelection_.HasLockedEnemy()) ? "ACTIVE" : "OFF");
+			ImGui::Text("Cinematic: %s", (scene_->IsCinematicLockOnCameraEnabled() && scene_->HasLockedEnemy()) ? "ACTIVE" : "OFF");
 		}
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 5) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 5) {
 		DrawAnimationEditorUI();
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 6) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 6) {
 		Input *input = Input::GetInstance();
 		ImGui::Text("プレイヤー操作設定");
 		ImGui::TextDisabled("変更を押した後、キーボードまたはマウスボタンを押して割り当てます。設定は resources/input_bindings.cfg に保存されます。");
@@ -901,7 +739,7 @@ void SimulationManager::DrawSimulationScreenUI() {
 			}
 			ImGui::PopID();
 		}
-	} else if (scene_->uiManager_->currentSimulationTarget_ == 7) {
+	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 7) {
 		static std::string packageMessage;
 		static HANDLE packageProcess = nullptr;
 		static bool includeDemoPlay = false;
@@ -951,17 +789,17 @@ void SimulationManager::DrawSimulationScreenUI() {
 void SimulationManager::DrawSimulationSaveControls() {
 #ifdef ENABLE_IMGUI
 	ImGui::Separator();
-	ImGui::InputText("保存名", scene_->uiManager_->simulationActionName_, IM_ARRAYSIZE(scene_->uiManager_->simulationActionName_));
+	ImGui::InputText("保存名", simulationActionName_, IM_ARRAYSIZE(simulationActionName_));
 	if (ImGui::Button("名前を付けて行動を保存")) {
-		SaveNamedSimulationAction(kSimulationActionsFilePath, scene_->uiManager_->simulationActionName_);
+		SaveNamedSimulationAction(kSimulationActionsFilePath, simulationActionName_);
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("保存一覧を更新")) {
 		RefreshSimulationActionNames();
 	}
 
-	if (!scene_->uiManager_->simulationActionMessage_.empty()) {
-		ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.45f, 1.0f), "%s", scene_->uiManager_->simulationActionMessage_.c_str());
+	if (!simulationActionMessage_.empty()) {
+		ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.45f, 1.0f), "%s", simulationActionMessage_.c_str());
 	}
 #endif
 }
@@ -970,7 +808,7 @@ void SimulationManager::DrawSimulationSaveControls() {
 }
 
 void SimulationManager::DrawAnimationEditorUI() {
-	animationEditorPanel_.DrawUI(scene_ ? scene_->player_.get() : nullptr, scene_ && scene_->isEditorPreviewPlaying_);
+	animationEditorPanel_.DrawUI(scene_ ? scene_->GetPlayer() : nullptr, scene_ && scene_->IsEditorPreviewPlaying());
 }
 
 void SimulationManager::AddBoneRotationFromDrag(const std::string& boneName, float deltaX, float deltaY) {
@@ -982,8 +820,8 @@ void SimulationManager::AddBoneTranslationFromDrag(const std::string& boneName, 
 }
 
 void SimulationManager::UpdateShortcuts() {
-	const bool isAnimationTabActive = scene_ && scene_->uiManager_ && scene_->uiManager_->currentSimulationTarget_ == 5;
-	animationEditorPanel_.UpdateShortcuts(isAnimationTabActive, scene_ ? scene_->player_.get() : nullptr);
+	const bool isAnimationTabActive = scene_ && scene_->GetEditorUI() && scene_->GetEditorUI()->GetCurrentSimulationTarget() == 5;
+	animationEditorPanel_.UpdateShortcuts(isAnimationTabActive, scene_ ? scene_->GetPlayer() : nullptr);
 }
 
 void SimulationManager::PushUndo() {
@@ -991,13 +829,62 @@ void SimulationManager::PushUndo() {
 }
 
 void SimulationManager::Undo() {
-	animationEditorPanel_.Undo(scene_ ? scene_->player_.get() : nullptr);
+	animationEditorPanel_.Undo(scene_ ? scene_->GetPlayer() : nullptr);
 }
 
 void SimulationManager::Redo() {
-	animationEditorPanel_.Redo(scene_ ? scene_->player_.get() : nullptr);
+	animationEditorPanel_.Redo(scene_ ? scene_->GetPlayer() : nullptr);
 }
 
 void SimulationManager::DeleteSelectedBonesKeyframes() {
 	animationEditorPanel_.DeleteSelectedBonesKeyframes();
+}
+
+SimulationActionContext SimulationManager::MakeActionContext() {
+	auto context = contexts_.action();
+	context.setStatus = [this](const std::string& message) { simulationActionMessage_ = message; };
+	context.refreshActionNames = [this](const std::string& name) {
+		RefreshSimulationActionNames();
+		const auto found = std::find(simulationActionNames_.begin(), simulationActionNames_.end(), name);
+		if (found != simulationActionNames_.end()) selectedSimulationActionIndex_ = static_cast<int>(found - simulationActionNames_.begin());
+	};
+	return context;
+}
+
+void SimulationManager::DrawGameplayActionControls() {
+#ifdef ENABLE_IMGUI
+	ImGui::Separator();
+	ImGui::Text("保存済みシミュレーション設定");
+	ImGui::TextWrapped("シミュレーション画面で保存した内容を、現在のゲーム側の設定値として読み込みます。");
+	if (ImGui::Button("保存一覧を更新")) {
+		RefreshSimulationActionNames();
+	}
+
+	if (simulationActionNames_.empty()) {
+		ImGui::TextDisabled("保存されたシミュレーション設定がありません。");
+		if (!simulationActionMessage_.empty()) {
+			ImGui::TextWrapped("%s", simulationActionMessage_.c_str());
+		}
+		return;
+	}
+
+	std::vector<const char *> actionNameItems;
+	actionNameItems.reserve(simulationActionNames_.size());
+	for (const std::string &name : simulationActionNames_) {
+		actionNameItems.push_back(name.c_str());
+	}
+
+	if (selectedSimulationActionIndex_ >= static_cast<int>(actionNameItems.size())) {
+		selectedSimulationActionIndex_ = 0;
+	}
+
+	ImGui::Combo("読み込む設定", &selectedSimulationActionIndex_, actionNameItems.data(), static_cast<int>(actionNameItems.size()));
+	if (ImGui::Button("この設定をゲームに読み込む")) {
+		ApplySimulationAction(kSimulationActionsFilePath, simulationActionNames_[selectedSimulationActionIndex_]);
+	}
+
+	if (!simulationActionMessage_.empty()) {
+		ImGui::TextWrapped("%s", simulationActionMessage_.c_str());
+	}
+#endif
 }

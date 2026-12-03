@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "EnemySpawnManager.h"
 
 #include "EnemyFactory.h"
@@ -37,7 +38,7 @@ void EnemySpawnManager::SpawnFromPoint(size_t spawnPointIndex, std::vector<Enemy
 }
 
 bool EnemySpawnManager::IsSpawnPointActive(size_t spawnPointIndex,
-	const std::list<std::unique_ptr<Enemy>>& enemies) const {
+	ObjectView<const Enemy> enemies) const {
 	for (const auto& enemy : enemies) {
 		if (enemy && enemy->GetSpawnPointIndex() == spawnPointIndex && !enemy->IsDead()) {
 			return true;
@@ -47,7 +48,7 @@ bool EnemySpawnManager::IsSpawnPointActive(size_t spawnPointIndex,
 }
 
 void EnemySpawnManager::ScheduleSpawn(size_t spawnPointIndex, int delayFrames,
-	const std::vector<EnemySpawnData>& spawnData, const std::list<std::unique_ptr<Enemy>>& enemies) {
+	const std::vector<EnemySpawnData>& spawnData, ObjectView<const Enemy> enemies) {
 	if (spawnPointIndex >= spawnData.size() || spawnData[spawnPointIndex].hasSpawned) {
 		return;
 	}
@@ -62,7 +63,7 @@ void EnemySpawnManager::ScheduleSpawn(size_t spawnPointIndex, int delayFrames,
 
 void EnemySpawnManager::TriggerReinforcements(const std::string& deadEnemyName,
 	std::vector<EnemySpawnData>& spawnData, const EnemyEventManager& eventManager,
-	const std::list<std::unique_ptr<Enemy>>& enemies) {
+	ObjectView<const Enemy> enemies) {
 	if (deadEnemyName.empty()) {
 		return;
 	}

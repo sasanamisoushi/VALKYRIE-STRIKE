@@ -10,6 +10,7 @@
 #include "externals/json.hpp"
 
 #include <set>
+#include <functional>
 
 class GamePlayScene;
 struct SimulationActionContext;
@@ -18,7 +19,13 @@ struct SimulationSceneJsonContext;
 
 class SimulationManager {
 public:
-	SimulationManager(GamePlayScene* scene);
+	struct ContextFactories {
+		std::function<SimulationSceneJsonContext()> sceneJson;
+		std::function<SimulationActionContext()> action;
+		std::function<SimulationBossEditorContext()> boss;
+	};
+	SimulationManager(GamePlayScene* scene, ContextFactories factories);
+	void DrawGameplayActionControls();
 	bool SaveCurrentSimulationLayoutToSceneJson(const std::string &filePath);
 	// ゲーム内レベルエディタで作成した敵を、Blender と共通の scene.json 形式で保存する。
 	bool AddEnemySpawnToSceneJson(
@@ -64,9 +71,14 @@ public:
 	void DeleteSelectedBonesKeyframes();
 
 private:
-	SimulationSceneJsonContext MakeSceneJsonContext() const;
-	SimulationActionContext MakeActionContext() const;
-	SimulationBossEditorContext MakeBossEditorContext() const;
+	char simulationActionName_[64] = "Action1";
+	std::vector<std::string> simulationActionNames_;
+	int selectedSimulationActionIndex_ = 0;
+	std::string simulationActionMessage_;
+	mutable int simulationPlaybackMode_ = 0;
+	float newEnemyPos[3] = { 0.0f, 0.0f, 50.0f };
+	SimulationActionContext MakeActionContext();
+	ContextFactories contexts_;
 
 	GamePlayScene* scene_;
 	mutable std::string jammingTestMessage_;
