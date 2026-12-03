@@ -5,7 +5,7 @@
 
 #include <cstdlib>
 
-void TitleBackgroundEnemyWeaponController::Update(Enemy& target,
+void TitleBackgroundEnemyWeaponController::Update(const Enemy& target,
 	TitleBackgroundEnemyState& state, MissilePresetManager* missilePresetManager) const {
 	if (state.IsEntering()) {
 		return;

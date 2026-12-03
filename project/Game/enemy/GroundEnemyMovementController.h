@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "engine/math/MyMath.h"
 #include <list>
@@ -13,13 +14,13 @@ public:
 	void UpdateGroundMovement(
 		GroundEnemy& enemy,
 		const Vector3& playerPos,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles) const;
+		ObjectView<const Obstacle> obstacles) const;
 	void UpdateTerrainPose(
 		GroundEnemy& enemy,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles) const;
+		ObjectView<const Obstacle> obstacles) const;
 	void SnapToGround(
 		GroundEnemy& enemy,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles) const;
+		ObjectView<const Obstacle> obstacles) const;
 	float GetFootOffset(const GroundEnemy& enemy) const;
 	void UpdateFlightPathMovement(GroundEnemy& enemy) const;
 };

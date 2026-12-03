@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "Enemy.h"
 #include "3D/Object3dCommon.h"
 #include "3D/Primitive.h"
@@ -217,7 +218,7 @@ void Enemy::Initialize(const Vector3 &position) {
     object_->Update();
 }
 
-void Enemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void Enemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
 
     if (isDead_) return; // 死んでいたら何もしない
 
@@ -266,6 +267,16 @@ void Enemy::Draw() {
     if (presentationVisible_ && object_) {
         object_->Draw();
     }
+}
+
+std::unique_ptr<Object3d> Enemy::CreatePresentationObject() {
+    if (!object_ || !object_->GetModel()) {
+        return nullptr;
+    }
+    auto presentationObject = std::make_unique<Object3d>();
+    presentationObject->Initialize(Object3dCommon::GetInstance());
+    presentationObject->SetModelPointer(object_->GetModel());
+    return presentationObject;
 }
 
 Vector3 Enemy::GetWorldHalfExtents() const {
@@ -602,7 +613,7 @@ void Enemy::UpdateFlightPathAI(const Vector3 &playerPos, EnemyBulletManager *bul
     }
 }
 
-void Enemy::CheckCollision(const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void Enemy::CheckCollision(ObjectView<const Obstacle> obstacles) {
     // =========================================================
     //    敵と障害物の当たり判定
     // =========================================================

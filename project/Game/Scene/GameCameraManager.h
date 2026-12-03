@@ -15,7 +15,7 @@ public:
 	void Initialize();
 
 	// 毎フレームの更新処理
-	void Update(Enemy* lockedEnemy, const Vector3& playerPosition);
+	void Update(const Enemy* lockedEnemy, const Vector3& playerPosition);
 
 	// デバッグカメラの有効・無効を切り替える
 	void SetDebugCameraActive(bool isActive) { isDebugCameraActive_ = isActive; }
@@ -24,8 +24,11 @@ public:
 	void SetEditorPreviewPlaying(bool isPlaying) { isEditorPreviewPlaying_ = isPlaying; }
 	bool IsEditorPreviewPlaying() const { return isEditorPreviewPlaying_; }
 
-	Camera* GetCamera() const { return camera_.get(); }
-	FlyCamera* GetDebugCamera() const { return debugFlyCamera_.get(); }
+	Camera* GetCamera() { return camera_.get(); }
+
+	const Camera* GetCamera() const { return camera_.get(); }
+	FlyCamera* GetDebugCamera() { return debugFlyCamera_.get(); }
+	const FlyCamera* GetDebugCamera() const { return debugFlyCamera_.get(); }
 	
 	// 現在アクティブなカメラ（ゲームカメラ or デバッグカメラ）を取得
 	Camera* GetActiveCamera() const;
@@ -41,7 +44,7 @@ public:
 	void ResetCinematicCamera() { isCinematicLockOnCameraInitialized_ = false; }
 
 	// 指定カメラへロックオン中のシネマティックカメラ演出を適用する
-	void UpdateCinematicLockOnCamera(Camera* targetCamera, Enemy* lockedEnemy, const Vector3& playerPosition);
+	void UpdateCinematicLockOnCamera(Camera* targetCamera, const Enemy* lockedEnemy, const Vector3& playerPosition);
 
 private:
 	// 通常ゲームプレイ時のカメラ更新

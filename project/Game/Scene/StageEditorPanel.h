@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/Utility/StageLoader.h"
+#include <array>
 #include <functional>
 #include <list>
 #include <memory>
@@ -12,26 +14,39 @@ class Obstacle;
 class SimulationManager;
 struct EnemySpawnData;
 
+struct StagePlacementDraft {
+	std::array<char, 64> blenderEnemyName{};
+	int blenderEnemyTypeIndex = 0;
+	std::array<float, 3> blenderEnemyPosition{};
+	std::array<float, 3> blenderEnemyRotationDegrees{};
+	bool enemyMousePlacementEnabled = false;
+	float enemyMousePlacementHeight = 3.0f;
+};
+
+struct ObstacleEditorInfo {
+	Vector3 position{};
+	Vector3 collisionOffset{};
+	Vector3 collisionScale{ 1.0f, 1.0f, 1.0f };
+	bool collisionEnabled = true;
+	bool useMeshCollider = false;
+};
+
 struct StagePlacementPanelContext {
-	char* blenderEnemyName = nullptr;
-	size_t blenderEnemyNameSize = 0;
-	int* blenderEnemyTypeIndex = nullptr;
-	float* blenderEnemyPosition = nullptr;        // float[3]
-	float* blenderEnemyRotationDegrees = nullptr; // float[3]
-	bool* enemyMousePlacementEnabled = nullptr;
-	float* enemyMousePlacementHeight = nullptr;
-	const std::string* simulationSaveMessage = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	StagePlacementDraft draft;
+	std::string simulationSaveMessage;
+	std::vector<EnemySpawnData> enemySpawns;
+	std::vector<ObstacleEditorInfo> obstacles;
 	SimulationManager* simulationManager = nullptr;
+	std::function<void(const StagePlacementDraft&)> applyDraft;
+	std::function<void(size_t, const Vector3&, const Vector3&)> updateSpawnTransform;
+	std::function<void(size_t, bool, bool, const Vector3&, const Vector3&)> updateObstacleCollision;
 	std::function<void(bool)> setDebugCameraActive;
 };
 
 // ステージ配置（敵・障害物）・Blender起動・レベル検査表示・配布ZIP生成のUIを担う。
 class StageEditorPanel {
 public:
-	void DrawEnemyAndObstaclePanel(const StagePlacementPanelContext& context) const;
+	void DrawEnemyAndObstaclePanel(StagePlacementPanelContext context) const;
 	void DrawBlenderAndPreviewPanel(bool& isEditorPreviewPlaying,
 		const std::function<void()>& resetEditorPreview);
 	void DrawPackageGeneratorPanel();

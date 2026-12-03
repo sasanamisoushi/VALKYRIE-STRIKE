@@ -53,6 +53,9 @@ void MissilePresetManager::RefreshMissilePresetNames() {
 }
 
 bool MissilePresetManager::SaveMissilePreset(const std::string &filePath, int missileTypeIndex, const std::string &presetName) {
+	if (!context_.readSettings) return false;
+	auto settings = context_.readSettings();
+
 	const int typeIndex = std::clamp(missileTypeIndex, 0, 1);
 	const std::string trimmedName = TrimActionName(presetName);
 	if (trimmedName.empty()) {
@@ -84,25 +87,25 @@ bool MissilePresetManager::SaveMissilePreset(const std::string &filePath, int mi
 	json preset;
 	preset["name"] = trimmedName;
 	if (typeIndex == 0) {
-		preset["speed"] = *context_.missileNormalSpeed;
-		preset["scale"] = *context_.missileNormalScale;
-		preset["collisionRadius"] = *context_.missileNormalCollisionRadius;
-		preset["lifeTime"] = *context_.missileNormalLifeTime;
+		preset["speed"] = settings.normalSpeed;
+		preset["scale"] = settings.normalScale;
+		preset["collisionRadius"] = settings.normalCollisionRadius;
+		preset["lifeTime"] = settings.normalLifeTime;
 		if (context_.ammoManager) {
 			preset["magazineCapacity"] = context_.ammoManager->GetNormalMagazineCapacity();
 		}
 	} else {
-		preset["speed"] = *context_.missileSpeed;
-		preset["homingStrength"] = *context_.missileHomingStrength;
-		preset["scale"] = *context_.missileHomingScale;
-		preset["collisionRadius"] = *context_.missileHomingCollisionRadius;
-		preset["trailWidth"] = *context_.missileTrailWidth;
-		preset["lifeTime"] = *context_.missileLifeTime;
+		preset["speed"] = settings.homingSpeed;
+		preset["homingStrength"] = settings.homingStrength;
+		preset["scale"] = settings.homingScale;
+		preset["collisionRadius"] = settings.homingCollisionRadius;
+		preset["trailWidth"] = settings.homingTrailWidth;
+		preset["lifeTime"] = settings.homingLifeTime;
 		if (context_.ammoManager) {
 			preset["magazineCapacity"] = context_.ammoManager->GetHomingMagazineCapacity();
 		}
 	}
-	preset["muzzleOffset"] = *context_.missileMuzzleOffset;
+	preset["muzzleOffset"] = settings.muzzleOffset;
 
 	json &presets = root[keys[typeIndex]];
 	bool updated = false;
@@ -140,6 +143,9 @@ bool MissilePresetManager::SaveMissilePreset(const std::string &filePath, int mi
 }
 
 bool MissilePresetManager::ApplyMissilePreset(const std::string &filePath, int missileTypeIndex, const std::string &presetName) {
+	if (!context_.readSettings || !context_.applySettings) return false;
+	auto settings = context_.readSettings();
+
 	const int typeIndex = std::clamp(missileTypeIndex, 0, 1);
 	const std::string trimmedName = TrimActionName(presetName);
 	if (trimmedName.empty()) {
@@ -181,38 +187,43 @@ bool MissilePresetManager::ApplyMissilePreset(const std::string &filePath, int m
 	}
 
 	if (typeIndex == 0) {
-		*context_.missileNormalSpeed = ReadJsonFloat(*preset, "speed", *context_.missileNormalSpeed);
-		*context_.missileNormalScale = ReadJsonFloat(*preset, "scale", *context_.missileNormalScale);
-		*context_.missileNormalCollisionRadius = ReadJsonFloat(*preset, "collisionRadius", *context_.missileNormalCollisionRadius);
-		*context_.missileNormalLifeTime = ReadJsonInt(*preset, "lifeTime", *context_.missileNormalLifeTime);
+		settings.normalSpeed = ReadJsonFloat(*preset, "speed", settings.normalSpeed);
+		settings.normalScale = ReadJsonFloat(*preset, "scale", settings.normalScale);
+		settings.normalCollisionRadius = ReadJsonFloat(*preset, "collisionRadius", settings.normalCollisionRadius);
+		settings.normalLifeTime = ReadJsonInt(*preset, "lifeTime", settings.normalLifeTime);
 		if (context_.ammoManager && preset->contains("magazineCapacity")) {
 			const int normCap = ReadJsonInt(*preset, "magazineCapacity", context_.ammoManager->GetNormalMagazineCapacity());
 			context_.ammoManager->SetMagazineCapacities(normCap, context_.ammoManager->GetHomingMagazineCapacity());
 		}
 	} else {
-		*context_.missileSpeed = ReadJsonFloat(*preset, "speed", *context_.missileSpeed);
-		*context_.missileHomingStrength = ReadJsonFloat(*preset, "homingStrength", *context_.missileHomingStrength);
-		*context_.missileHomingScale = ReadJsonFloat(*preset, "scale", *context_.missileHomingScale);
-		*context_.missileHomingCollisionRadius = ReadJsonFloat(*preset, "collisionRadius", *context_.missileHomingCollisionRadius);
-		*context_.missileTrailWidth = ReadJsonFloat(*preset, "trailWidth", *context_.missileTrailWidth);
-		*context_.missileLifeTime = ReadJsonInt(*preset, "lifeTime", *context_.missileLifeTime);
+		settings.homingSpeed = ReadJsonFloat(*preset, "speed", settings.homingSpeed);
+		settings.homingStrength = ReadJsonFloat(*preset, "homingStrength", settings.homingStrength);
+		settings.homingScale = ReadJsonFloat(*preset, "scale", settings.homingScale);
+		settings.homingCollisionRadius = ReadJsonFloat(*preset, "collisionRadius", settings.homingCollisionRadius);
+		settings.homingTrailWidth = ReadJsonFloat(*preset, "trailWidth", settings.homingTrailWidth);
+		settings.homingLifeTime = ReadJsonInt(*preset, "lifeTime", settings.homingLifeTime);
 		if (context_.ammoManager && preset->contains("magazineCapacity")) {
 			const int homCap = ReadJsonInt(*preset, "magazineCapacity", context_.ammoManager->GetHomingMagazineCapacity());
 			context_.ammoManager->SetMagazineCapacities(context_.ammoManager->GetNormalMagazineCapacity(), homCap);
 		}
 	}
-	*context_.missileMuzzleOffset = ReadJsonFloat(*preset, "muzzleOffset", *context_.missileMuzzleOffset);
+	settings.muzzleOffset = ReadJsonFloat(*preset, "muzzleOffset", settings.muzzleOffset);
 
+	context_.applySettings(settings);
 	missilePresetMessage_ =
 		std::string(typeIndex == 0 ? "通常弾" : "ホーミング") + "設定「" + trimmedName + "」を読み込みました。";
 	return true;
 }
 
 void MissilePresetManager::DrawMissileSettingsUI() {
+	if (!context_.readSettings) return;
+	auto settings = context_.readSettings();
+
 #ifdef ENABLE_IMGUI
 	ImGui::Text("ミサイル設定");
-	ImGui::DragFloat("発射位置距離", context_.missileMuzzleOffset, 0.05f, 0.0f, 5.0f, "%.2f");
+	ImGui::DragFloat("発射位置距離", &settings.muzzleOffset, 0.05f, 0.0f, 5.0f, "%.2f");
 
+	if (context_.applySettings) context_.applySettings(settings);
 	if (context_.drawAmmoSettingsUI) {
 		context_.drawAmmoSettingsUI();
 	}
@@ -253,22 +264,24 @@ void MissilePresetManager::DrawMissileSettingsUI() {
 		ImGui::TextWrapped("%s", missilePresetMessage_.c_str());
 	}
 
+	settings = context_.readSettings();
 	ImGui::Separator();
 	ImGui::Text("通常弾（左クリック）");
-	ImGui::DragFloat("通常弾速度", context_.missileNormalSpeed, 0.05f, 0.1f, 6.0f, "%.2f");
-	ImGui::DragFloat("通常弾サイズ", context_.missileNormalScale, 0.01f, 0.05f, 2.0f, "%.2f");
-	ImGui::DragFloat("通常弾当たり判定", context_.missileNormalCollisionRadius, 0.01f, 0.05f, 2.0f, "%.2f");
-	ImGui::SliderInt("通常弾寿命", context_.missileNormalLifeTime, 10, 900);
+	ImGui::DragFloat("通常弾速度", &settings.normalSpeed, 0.05f, 0.1f, 6.0f, "%.2f");
+	ImGui::DragFloat("通常弾サイズ", &settings.normalScale, 0.01f, 0.05f, 2.0f, "%.2f");
+	ImGui::DragFloat("通常弾当たり判定", &settings.normalCollisionRadius, 0.01f, 0.05f, 2.0f, "%.2f");
+	ImGui::SliderInt("通常弾寿命", &settings.normalLifeTime, 10, 900);
 
 	ImGui::Separator();
 	ImGui::Text("ホーミングミサイル（右クリック）");
-	ImGui::DragFloat("追尾速度", context_.missileSpeed, 0.05f, 0.1f, 6.0f, "%.2f");
-	ImGui::DragFloat("曲がりやすさ", context_.missileHomingStrength, 0.005f, 0.0f, 0.6f, "%.3f");
-	ImGui::DragFloat("ミサイルサイズ", context_.missileHomingScale, 0.01f, 0.05f, 3.0f, "%.2f");
-	ImGui::DragFloat("ミサイル当たり判定", context_.missileHomingCollisionRadius, 0.01f, 0.05f, 3.0f, "%.2f");
-	ImGui::DragFloat("煙の太さ", context_.missileTrailWidth, 0.01f, 0.05f, 3.0f, "%.2f");
-	ImGui::SliderInt("ミサイル寿命", context_.missileLifeTime, 10, 1200);
+	ImGui::DragFloat("追尾速度", &settings.homingSpeed, 0.05f, 0.1f, 6.0f, "%.2f");
+	ImGui::DragFloat("曲がりやすさ", &settings.homingStrength, 0.005f, 0.0f, 0.6f, "%.3f");
+	ImGui::DragFloat("ミサイルサイズ", &settings.homingScale, 0.01f, 0.05f, 3.0f, "%.2f");
+	ImGui::DragFloat("ミサイル当たり判定", &settings.homingCollisionRadius, 0.01f, 0.05f, 3.0f, "%.2f");
+	ImGui::DragFloat("煙の太さ", &settings.homingTrailWidth, 0.01f, 0.05f, 3.0f, "%.2f");
+	ImGui::SliderInt("ミサイル寿命", &settings.homingLifeTime, 10, 1200);
 
+	if (context_.applySettings) context_.applySettings(settings);
 	ImGui::Separator();
 	if (ImGui::Button("通常弾をテスト発射")) {
 		FirePlayerMissile(MissileType::Normal);
@@ -281,7 +294,7 @@ void MissilePresetManager::DrawMissileSettingsUI() {
 #endif
 }
 
-bool MissilePresetManager::FirePlayerMissile(MissileType type, Enemy *target, float horizontalOffset, bool consumeAmmo,
+bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*target, float horizontalOffset, bool consumeAmmo,
 	const Vector3* targetPoint) {
 	if (!context_.player || !context_.missileManager || !context_.makeMissileTuning) {
 		return false;
@@ -295,7 +308,7 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, Enemy *target, fl
 	// 必殺技中は、固定された機体の向きではなく操作中のカメラ照準方向へ発射する。
 	const Vector3 forward = NormalizeOrVector3(context_.player->GetAttackDirection(), { 0.0f, 0.0f, 1.0f });
 	Vector3 right = NormalizeOrVector3(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
-	const float muzzleOffset = (std::max)(0.0f, context_.missileMuzzleOffset ? *context_.missileMuzzleOffset : 0.0f);
+	const float muzzleOffset = (std::max)(0.0f, context_.readSettings ? context_.readSettings().muzzleOffset : 0.0f);
 	const Vector3 muzzlePos = {
 		playerPos.x + forward.x * muzzleOffset + right.x * horizontalOffset,
 		playerPos.y + forward.y * muzzleOffset,

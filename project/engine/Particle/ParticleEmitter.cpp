@@ -1,4 +1,21 @@
 #include "ParticleEmitter.h"
+#include <algorithm>
+#include <cmath>
+
+void ParticleEmitter::SetCount(uint32_t count) {
+    count_ = (std::min)(count, 1000u);
+}
+
+void ParticleEmitter::SetFrequency(float seconds) {
+    frequency_ = std::isfinite(seconds) ? (std::max)(seconds, 1.0f / 60.0f) : 0.1f;
+}
+
+void ParticleEmitter::SetColor(const Vector4& color) {
+    auto channel = [](float value) {
+        return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : 1.0f;
+    };
+    color_ = { channel(color.x), channel(color.y), channel(color.z), channel(color.w) };
+}
 
 // コンストラクタの実装
 ParticleEmitter::ParticleEmitter(std::string name, Vector3 position, ParticleManager *particleManager)
@@ -25,11 +42,7 @@ void ParticleEmitter::Update() {
 void ParticleEmitter::Emit() {
     // マネージャが設定されているか確認
     if (pManager_) {
-        // pManager_を通してEmitを呼び出す
-        // name -> name_ (メンバ変数)
-        // transform.translate -> position_ (メンバ変数)
-        // count -> n (ひとまずn個。変数化したい場合はヘッダーに count_ を追加)
-        pManager_->Emit(name_, position_, count, color);
+        pManager_->Emit(name_, position_, count_, color_);
     }
 
 }

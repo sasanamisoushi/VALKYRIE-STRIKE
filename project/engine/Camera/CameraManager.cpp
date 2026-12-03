@@ -6,7 +6,7 @@ void CameraManager::Initialize() {
 }
 
 void CameraManager::Update() {
-	if (cameras_.empty()) {
+	if (activeIndex_ >= cameras_.size() || !cameras_[activeIndex_]) {
 		return;
 	}
 	cameras_[activeIndex_]->Update();
@@ -14,10 +14,16 @@ void CameraManager::Update() {
 
 
 void CameraManager::AddCamera(std::shared_ptr<Camera> camera) {
-	cameras_.push_back(camera);
+	if (!camera) {
+		return;
+	}
+	cameras_.push_back(std::move(camera));
 }
 
 void CameraManager::SetActiveCamera(size_t index) {
-	assert(index < cameras_.size());
+	if (index >= cameras_.size()) {
+		assert(false && "CameraManager::SetActiveCamera: index out of range");
+		return;
+	}
 	activeIndex_ = index;
 }

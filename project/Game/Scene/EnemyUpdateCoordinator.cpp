@@ -23,8 +23,8 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 		return;
 	}
 
-	auto& enemies = *context.enemies;
-	const auto& obstacles = *context.obstacles;
+	auto enemies = context.enemies;
+	const auto& obstacles = context.obstacles;
 
 	std::vector<Vector3> enemyBulletHits;
 	if (context.enemyBulletManager) {
@@ -50,7 +50,8 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 	// ボス本体を固定したまま、通常敵同士の重なりだけを解消する。
 	enemySeparationResolver_.Resolve(enemies);
 
-	for (auto& enemy : enemies) {
+	for (size_t index = 0; index < enemies.size(); ++index) {
+		Enemy* enemy = enemies[index];
 		// 接触ダメージは発生させず、めり込みだけを即座に解消する。
 		if (!context.isAutoFlightMode && context.player && !context.player->IsDead() &&
 			enemy->CanReceiveDamage()) {
@@ -91,100 +92,12 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 			const Vector3 offset = MyMath::Subtract(context.player->GetPosition(), enemy->GetPosition());
 			if (MyMath::Dot(offset, offset) <= jammingRadius * jammingRadius) context.player->ApplyJamming();
 		}
-		if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy.get())) {
+		if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy)) {
 			groundEnemyEffectProcessor_.Process(*groundEnemy, context.explosionManager, context.particleManager,
 				context.onGroundEnemyNormalShotDefeat, context.onGroundEnemyHomingMissileDefeat);
 		}
-		if (Boss* boss = dynamic_cast<Boss*>(enemy.get())) {
-			bossMinionSpawner_.SpawnRequestedMinions(*boss, context.bossMaxActiveMinions, enemies);
+		if (Boss* boss = dynamic_cast<Boss*>(enemy)) {
+			if (context.spawnBossMinions) enemies = context.spawnBossMinions(*boss);
 		}
 	}
-}
-
-void EnemyUpdateCoordinator::ProcessDefeatedEnemies(const EnemyDefeatHandlingContext& context) {
-	if (!context.enemies) {
-		return;
-	}
-
-	auto& enemies = *context.enemies;
-	for (auto it = enemies.begin(); it != enemies.end(); ) {
-		if (!(*it)->IsDead()) {
-			++it;
-			continue;
-		}
-
-		const bool defeatedBoss = (*it)->IsBoss();
-		if (defeatedBoss && !context.isAutoFlightMode && !context.isGameOverActive) {
-			if (context.bossClearSequence &&
-				context.bossClearSequence->TryBegin(it->get(), context.player, context.clearEnemyReferences)) {
-				if (context.defeatedEnemyCount) {
-					++(*context.defeatedEnemyCount);
-				}
-			}
-			++it;
-			continue;
-		}
-		if (context.isAutoFlightMode) {
-			// タイトル背景でも撃破された敵は残さない。倒した後は画面外から再出現させる。
-			if (context.clearEnemyReferences) {
-				context.clearEnemyReferences(it->get());
-			}
-			it = enemies.erase(it);
-			if (context.titleBackgroundEnemyState) {
-				context.titleBackgroundEnemyState->SetRespawnDelay(45); // 撃破後、約0.75秒後に次の敵を画面外から出現
-			}
-			continue;
-		}
-		if (context.clearEnemyReferences) {
-			context.clearEnemyReferences(it->get());
-		}
-		if (context.enemySpawns && context.enemyEventManager && context.enemySpawnManager && context.songState) {
-			enemyDefeatProcessor_.ProcessStandardDefeat(
-				*(*it),
-				*context.enemySpawns,
-				*context.enemyEventManager,
-				*context.enemySpawnManager,
-				enemies,
-				*context.songState);
-		}
-		if (context.defeatedEnemyCount) {
-			++(*context.defeatedEnemyCount);
-		}
-		it = enemies.erase(it);
-	}
-}
-
-bool EnemyUpdateCoordinator::UpdateWaveAndBossProgression(const EnemyWaveProgressionContext& context) {
-	if (!context.enemySpawns || !context.enemies || !context.obstacles || !context.enemySpawnManager) {
-		return false;
-	}
-
-	auto& enemySpawns = *context.enemySpawns;
-	auto& enemies = *context.enemies;
-	auto& obstacles = *context.obstacles;
-
-	context.enemySpawnManager->Update(enemySpawns, enemies, obstacles);
-
-	bool hasAnyEnemySpawned = false;
-	for (const auto& spawn : enemySpawns) {
-		if (!spawn.isBoss && spawn.hasSpawned) {
-			hasAnyEnemySpawned = true;
-			break;
-		}
-	}
-
-	if (!context.isAutoFlightMode && !context.isGameOverActive &&
-		hasAnyEnemySpawned && enemies.empty() && !context.enemySpawnManager->HasPendingSpawns()) {
-		if (context.bossEncounterState && !context.bossEncounterState->IsBossSpawned()) {
-			OutputDebugStringA("[GamePlayScene] All enemies defeated! Spawning Boss...\n");
-			bossSpawnController_.Spawn(context.targetBossPos, context.bossTuning, obstacles, enemies);
-			// 警告を挟んでから戦闘へ入る。表示中は入力・敵AI・弾更新を止めているため、プレイヤーは安全に認識できる。
-			context.bossEncounterState->BeginIntro();
-		} else {
-			OutputDebugStringA("[GamePlayScene] Boss defeated! Changing scene to CLEAR.\n");
-			return true;
-		}
-	}
-
-	return false;
 }

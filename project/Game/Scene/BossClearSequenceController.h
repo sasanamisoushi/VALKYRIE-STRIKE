@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "BossClearCameraState.h"
 #include "BossClearCrashState.h"
@@ -41,7 +42,7 @@ public:
 	bool Update(
 		bool isPaused,
 		std::list<std::unique_ptr<Enemy>>& enemies,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles,
+		ObjectView<const Obstacle> obstacles,
 		Player* player,
 		ExplosionManager* explosionManager,
 		ParticleManager* particles,
@@ -52,7 +53,12 @@ public:
 	const BossClearTimelineState& GetTimeline() const { return timeline_; }
 	const BossClearEffectState& GetEffectState() const { return effectState_; }
 	const BossClearFocusState& GetFocusState() const { return focusState_; }
-	BossClearCameraState& GetCameraState() { return cameraState_; }
+	const BossClearCameraState& GetCameraState() const { return cameraState_; }
+	void UpdateCameraAnchor(const Vector3& position) {
+		if (phaseState_.Is(BossClearPhase::DefeatCinematic) || phaseState_.Is(BossClearPhase::FinalExplosion)) {
+			cameraState_.SetAnchorPosition(position);
+		}
+	}
 
 private:
 	BossClearPhaseState phaseState_;

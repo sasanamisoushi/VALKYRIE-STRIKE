@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "3D/Object3d.h"
 #include "engine/Input/Input.h"
 #include "engine/Camera/Camera.h"
@@ -65,7 +66,7 @@ public:
     void Initialize(const std::string &modelName);
 
     // 毎フレームの更新（キーボード入力による移動と回転）
-    void Update(const std::list<std::unique_ptr<Obstacle>> &obstacles, const Vector3 *lockOnTarget = nullptr);
+    void Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget = nullptr);
 
     // 描画
     void Draw(Camera* camera = nullptr, bool drawEffects = true);
@@ -82,14 +83,78 @@ public:
 
     
     void UpdateCamera(Camera *camera, const Vector3 *targetPos = nullptr, bool allowInput = true,
-        const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr);
+        ObjectView<const Obstacle> obstacles = nullptr);
     void SyncRotationToLastCameraDirection();
 
     Vector3 GetPosition() const { return position_; }
     Vector3 GetVelocity() const { return velocity_; }
     Quaternion GetQuaternion() const { return quaternion_; }
     const Object3d* GetObject3d() const { return object_.get(); }
-    BoosterEffect* GetBoosterEffect() const { return boosterEffect_.get(); }
+    const BoosterEffect* GetBoosterEffect() const { return boosterEffect_.get(); }
+    void UpdateBoosterEditorPreview() {
+        if (boosterEffect_) {
+            boosterEffect_->UpdateEditorPreview(position_, quaternion_, static_cast<int>(currentMode_));
+        }
+    }
+    void RefreshBoosterPlacement() {
+        if (boosterEffect_) {
+            boosterEffect_->RefreshPlacement(position_, quaternion_, static_cast<int>(currentMode_));
+        }
+    }
+    void SetBoosterPlacementMarkersVisible(bool visible) {
+        if (boosterEffect_) {
+            boosterEffect_->SetPlacementMarkersVisible(visible);
+        }
+    }
+    void SetBoosterEditorPreviewAcceleration(bool enabled) {
+        if (boosterEffect_) {
+            boosterEffect_->SetEditorPreviewAcceleration(enabled);
+        }
+    }
+    void SetBoosterEffectSettings(const BoosterEffect::EffectSettings& settings) {
+        if (boosterEffect_) {
+            boosterEffect_->SetEffectSettings(settings);
+        }
+    }
+    void ResetBoosterEffectSettings() {
+        if (boosterEffect_) {
+            boosterEffect_->ResetEffectSettings();
+        }
+    }
+    void SetBoosterPlacementSettings(int mode, const BoosterEffect::PlacementSettings& settings) {
+        if (boosterEffect_) {
+            boosterEffect_->SetPlacementSettings(mode, settings);
+        }
+    }
+    void SetBoosterBaseThrusterSettings(int mode, size_t index, const BoosterEffect::BaseThrusterSettings& settings) {
+        if (boosterEffect_) {
+            boosterEffect_->SetBaseThrusterSettings(mode, index, settings);
+        }
+    }
+    void ResetBoosterPlacementAdjustment(int mode) {
+        if (boosterEffect_) {
+            boosterEffect_->ResetPlacementAdjustment(mode);
+        }
+    }
+    bool AddBoosterExtraThruster(int mode) {
+        return boosterEffect_ ? boosterEffect_->AddExtraThruster(mode) : false;
+    }
+    void SetBoosterExtraThrusterSettings(int mode, size_t index, const BoosterEffect::ExtraThrusterSettings& settings) {
+        if (boosterEffect_) {
+            boosterEffect_->SetExtraThrusterSettings(mode, index, settings);
+        }
+    }
+    void RemoveBoosterExtraThruster(int mode, size_t index) {
+        if (boosterEffect_) {
+            boosterEffect_->RemoveExtraThruster(mode, index);
+        }
+    }
+    bool SaveBoosterSettings(const std::string& filePath) const {
+        return boosterEffect_ ? boosterEffect_->SaveSettings(filePath) : false;
+    }
+    bool LoadBoosterSettings(const std::string& filePath) {
+        return boosterEffect_ ? boosterEffect_->LoadSettings(filePath) : false;
+    }
     // ワープなどの演出で使う、機体全体の表示アルファ。
     void SetPresentationAlpha(float alpha) { presentationController_.SetPresentationAlpha(alpha); }
     float GetPresentationAlpha() const { return presentationController_.GetPresentationAlpha(); }
@@ -181,9 +246,19 @@ public:
     int GetMeleeDamage() const { return 50; } // 近接攻撃の大ダメージ
 
     // モード関連
+    static constexpr size_t kModeCount = 3;
+    static constexpr bool IsValidMode(PlayerMode mode) {
+        const int index = static_cast<int>(mode);
+        return index >= 0 && index < static_cast<int>(kModeCount);
+    }
     void ChangeMode(PlayerMode newMode, bool ignoreCooldown = false);
     PlayerMode GetCurrentMode() const { return currentMode_; }
-    const PlayerModeParams& GetModeParams(PlayerMode mode) const { return modeParams_[static_cast<int>(mode)]; }
+    const PlayerModeParams& GetModeParams(PlayerMode mode) const {
+        if (!IsValidMode(mode)) {
+            return modeParams_[static_cast<size_t>(PlayerMode::Fighter)];
+        }
+        return modeParams_[static_cast<size_t>(mode)];
+    }
     void SetModeParams(PlayerMode mode, const PlayerModeParams& params);
     const TransformPhysicsParams& GetTransformPhysicsParams() const { return transformPhysicsParams_; }
     void SetTransformPhysicsParams(const TransformPhysicsParams& params);
@@ -206,11 +281,12 @@ public:
     void StopActionAnimation();
 
 private:
+	float currentCameraRoll = 0.0f;
     // Update() からのみ使う内部の更新手順。外部の Scene や UI から
     // プレイヤーの状態を途中で変更できないよう、公開 API には含めない。
     void Destroy();
     void Move(bool rotationLocked = false);
-    void CheckCollision(const std::list<std::unique_ptr<Obstacle>>& obstacles);
+    void CheckCollision(ObjectView<const Obstacle> obstacles);
     void UpdateLockOnRotation(const Vector3& targetPos);
 
     void ApplyBattroidProceduralWalk();
@@ -225,7 +301,7 @@ private:
     Vector3 targetDrawScale_ = { 1.0f, 1.0f, 1.0f };
 
     PlayerMode currentMode_ = PlayerMode::Fighter;
-    PlayerModeParams modeParams_[3];
+    std::array<PlayerModeParams, kModeCount> modeParams_{};
     TransformPhysicsParams transformPhysicsParams_{};
     int transformBrakeFramesRemaining_ = 0;
     int transformTurnBoostFramesRemaining_ = 0;

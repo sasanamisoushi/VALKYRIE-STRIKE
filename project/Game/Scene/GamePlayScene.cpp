@@ -1,4 +1,7 @@
 #include "GamePlayScene.h"
+#include "SimulationSceneJsonEditor.h"
+#include "SimulationActionLibrary.h"
+#include "SimulationBossEditor.h"
 #include "GamePlaySceneResourceInitializer.h"
 #include "GameplayWorldRenderer.h"
 #include "Game/Scene/ResultData.h"
@@ -80,7 +83,9 @@ GameplayBalanceMissileSettings GamePlayScene::CollectGameplayBalanceMissileSetti
 	return missileSettings;
 }
 
-void GamePlayScene::ApplyGameplayBalanceMissileSettings(const GameplayBalanceMissileSettings& missileSettings) {
+void GamePlayScene::ApplyGameplayBalanceMissileSettings(const GameplayBalanceMissileSettings& requested) {
+	GameplayBalanceMissileSettings missileSettings = requested;
+	GameplayBalanceSettingsManager::ClampMissileSettings(missileSettings);
 	missileNormalSpeed = missileSettings.normalSpeed;
 	missileNormalHomingStrength = missileSettings.normalHomingStrength;
 	missileNormalScale = missileSettings.normalScale;
@@ -130,14 +135,14 @@ void GamePlayScene::BeginTitleLaunch() {
 void GamePlayScene::ActivateFromWarp() {
 	mode_ = Mode::Gameplay;
 	sessionFlowController_.ActivateFromWarp({
-		camera.get(), player_.get(), &obstacles_,
+		camera.get(), player_.get(), [this] { PrepareStageObstacles(); },
 		&titleLaunchState_, &titleBackgroundEnemyState_, &introBoostState_,
 		&gameOverSequence_, &combatAlertState_, &damageFeedbackState_,
 		&bossClearSequence_, &pauseMenuState_,
 		&tutorialController_, &tutorialProgress_, &tutorialGoalMarker_,
-		&defeatedEnemyCount_, &gameplayElapsedFrames_, &isEditorPreviewPlaying_, &warpFadeInAlpha_,
 		[this]() { ReloadSceneJson(); },
 		[this]() { ApplyAudioSettings(); },
+		[this]() { ResetWarpSessionProgress(); },
 	});
 }
 
@@ -300,18 +305,19 @@ void GamePlayScene::Initialize() {
 
 	boundaryShieldRenderer_.Initialize();
 
-	GamePlaySceneResourceInitializer::InitializeBaseModelsAndPrimitives({
-		&myShere,
-		&myBox,
-		&myModelObject,
-		&animationData,
-		&skeleton,
-		&skeletonLinesObject,
-		&missileTrail,
-		&trailObject,
-	});
+	auto debugResources = GamePlaySceneResourceInitializer::CreateBaseModelsAndPrimitives();
+	myShere = std::move(debugResources.sphere);
+	myBox = std::move(debugResources.box);
+	myModelObject = std::move(debugResources.animatedCube);
+	animationData = std::move(debugResources.animationData);
+	skeleton = std::move(debugResources.skeleton);
+	skeletonLinesObject = std::move(debugResources.skeletonLinesObject);
+	missileTrail = std::move(debugResources.missileTrail);
+	trailObject = std::move(debugResources.trailObject);
+
 	debugColliderRenderer_.Initialize();
-	GamePlaySceneResourceInitializer::InitializeDebugCamera(debugFlyCamera_, isDebugCameraActive_);
+	debugFlyCamera_ = GamePlaySceneResourceInitializer::CreateDebugCamera();
+	isDebugCameraActive_ = false;
 	GamePlaySceneResourceInitializer::InitializeParticleGroups(
 		environmentRenderer_->GetParticleManager(), kSongParticleGroup, kSpeedRushParticleGroup);
 
@@ -322,47 +328,43 @@ void GamePlayScene::Initialize() {
 	bossClearSequence_.Initialize();
 	enemyDefeatEffectController_.InitializeModel();
 
-	GamePlaySceneResourceInitializer::InitializeCombatManagers({
-		&player_,
-		&missileManager_,
-		&explosionManager_,
-		&enemyBulletManager_,
-		&cameraManager_,
-	}, kPlayerModelName, environmentRenderer_->GetParticleManager());
+	auto combatResources = GamePlaySceneResourceInitializer::CreateCombatManagers(kPlayerModelName, environmentRenderer_->GetParticleManager());
+	player_ = std::move(combatResources.player);
+	missileManager_ = std::move(combatResources.missileManager);
+	explosionManager_ = std::move(combatResources.explosionManager);
+	enemyBulletManager_ = std::move(combatResources.enemyBulletManager);
+	cameraManager_ = std::move(combatResources.cameraManager);
+
 	boundaryShieldSettings_.Apply(player_.get());
 	CaptureGameplayBalanceDefaults();
 	LoadGameplayBalanceSettings();
 	ApplyGameplayBalanceSettings();
 	enemies_.clear();
 
-	simulationManager_ = std::make_unique<SimulationManager>(this);
+	simulationManager_ = std::make_unique<SimulationManager>(this, SimulationManager::ContextFactories{
+		[this] { return MakeSceneJsonContext(); },
+		[this] { return MakeActionContext(); },
+		[this] { return MakeBossEditorContext(); },
+	});
 	simulationManager_->LoadBossThrusterSettings("resources/boss_thruster_settings.json", false);
 	missilePresetManager_ = std::make_unique<MissilePresetManager>(MissilePresetSceneContext{
 		player_.get(),
 		ammoManager_.get(),
 		missileManager_.get(),
-		&missileNormalSpeed,
-		&missileNormalScale,
-		&missileNormalCollisionRadius,
-		&missileNormalLifeTime,
-		&missileSpeed,
-		&missileHomingStrength,
-		&missileHomingScale,
-		&missileHomingCollisionRadius,
-		&missileTrailWidth,
-		&missileLifeTime,
-		&missileMuzzleOffset,
+		[this] { return CollectGameplayBalanceMissileSettings(); },
+		[this](const GameplayBalanceMissileSettings& settings) { ApplyGameplayBalanceMissileSettings(settings); },
 		[this](MissileType type) { return MakeMissileTuning(type); },
 		[this](MissileType type) { return TryConsumeAmmo(type); },
 		[this]() {
 			if (uiManager_) {
-				uiManager_->DrawAmmoSettingsUI();
+				uiManager_->DrawAmmoSettingsUI(ammoManager_.get());
 			}
 		},
 	});
 	lockOnManager_ = std::make_unique<LockOnManager>(LockOnSceneContext{
 		player_.get(),
-		&enemies_,
+		[this] { return ObjectView<const Enemy>(enemies_); },
+		[this](const Enemy* enemy) { NotifyEnemyLocked(enemy); },
 		&targetSelection_,
 		&multiLockChargeState_,
 		missilePresetManager_.get(),
@@ -393,10 +395,9 @@ void GamePlayScene::Initialize() {
 	}
 	sessionFlowController_.ApplyInitialStageTransition({
 		IsAutoFlightMode(), IsAttractDemoMode(), player_.get(),
-		&enemies_, &enemySpawns_, &enemySpawnManager_, &bossEncounterState_,
 		&tutorialController_, &tutorialProgress_, &tutorialGoalMarker_,
 		&warpExitPresentation_, &introBoostState_,
-		[this]() { ClearAllEnemyReferences(); },
+		[this]() { ClearCombatants(); },
 	});
 	if (IsAttractDemoMode() && player_) {
 		// タイトル背景の周回軌道ではなく、通常ステージに置かれたPLAYERの
@@ -463,7 +464,7 @@ void GamePlayScene::ResetEditorPreview() {
 	sessionFlowController_.ResetEditorPreview({
 		kPlayerModelName,
 		isDebugCameraActive_,
-		&isEditorPreviewPlaying_,
+		[this] { SetEditorPreviewPlaying(false); },
 		camera.get(),
 		player_.get(),
 		environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr,
@@ -637,7 +638,7 @@ void GamePlayScene::Update() {
 			attractDemoController_.IsClearCinematic(),
 			isBossClearSequenceActive,
 			defeatedEnemyCount_,
-			&gameplayElapsedFrames_,
+			gameplayElapsedFrames_, [this] { AdvanceGameplayClock(); },
 			player_.get(),
 			explosionManager_.get(),
 			environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr,
@@ -694,13 +695,13 @@ void GamePlayScene::Update() {
 		&gameplayBalanceSettings_.Get(), player_.get(), &enemies_, &targetSelection_,
 		ammoManager_.get(), missilePresetManager_.get(), particleManager,
 		&songFlightTrailRenderer_, &specialAttackState_, &songState_,
-		audioController_.GetBgmVoice(), audioController_.GetSongVoice(),
+		&audioController_,
 	});
 
 	updateCoordinator_.UpdateDebugAnimationAndBones({
 		playAnimation, updateAnimationPreview, enableSkinning, showBones, showModel, modelScale,
-		&animationTime, myBox.get(), myModelObject.get(), skeletonLinesObject.get(),
-		&animationData, &skeleton, player_.get(), simulationManager_.get(),
+		[this](bool advance) { UpdateDebugAnimationPose(advance); }, myBox.get(), myModelObject.get(), skeletonLinesObject.get(),
+		&skeleton, player_.get(), simulationManager_.get(),
 	});
 
 	activeCamera = isDebugCameraActive_ ? static_cast<Camera *>(debugFlyCamera_.get()) : camera.get();
@@ -712,21 +713,7 @@ void GamePlayScene::Update() {
 		&titleLaunchState_, &attractDemoController_, &warpExitPresentation_, &introBoostState_, particleManager,
 	});
 
-	if (updateCoordinator_.UpdateEnemyAndWavePhase({
-			updateSelectedEnemies, IsAutoFlightMode(), gameOverSequence_.IsActive(),
-			gameplayBalanceSettings_.Get().bossMaxActiveMinions,
-			gameplayModeController_.GetTitleBackgroundFrame(),
-			camera.get(), player_.get(), &enemies_, &obstacles_, &enemySpawns_,
-			enemyBulletManager_.get(), explosionManager_.get(), particleManager,
-			&combatAlertState_, &enemyEventManager_, &enemySpawnManager_,
-			&enemyUpdateCoordinator_, &enemyDefeatEffectController_,
-			&songState_, &bossClearSequence_, &bossEncounterState_, &targetSelection_,
-			&titleBackgroundEnemyState_, &titleBackgroundEnemyController_,
-			&titleBackgroundEnemyFlightController_, &titleBackgroundEnemyWeaponController_,
-			missilePresetManager_.get(), uiManager_.get(), &defeatedEnemyCount_,
-			[this](Enemy* enemy) { ClearEnemyReferences(enemy); },
-			IsDebugTestArenaMode(),
-		})) {
+	if (UpdateEnemyAndWavePhase(updateSelectedEnemies, particleManager)) {
 		SceneManager::GetInstance()->ChangeScene("CLEAR");
 		return;
 	}
@@ -805,7 +792,60 @@ void GamePlayScene::Update() {
 	// タイトルは GamePlayScene を背景として使う。ゲーム専用の編集／Simulation UI を
 	// ここで描くと、ポーズからタイトルへ戻った後にも本編のパネルだけが残る。
 	if (uiManager_ && !IsTitleBackgroundMode() && !returnToTitleTransition_.IsActive()) {
-		uiManager_->UpdateUI();
+		GamePlayUIManager::EditorPanels panels{};
+		panels.toolbar.isBossBattleActive = FindEditorBoss() != nullptr;
+		panels.toolbar.isEditorPreviewPlaying = isEditorPreviewPlaying_;
+		panels.toolbar.setEditorPreviewPlaying = [this](bool playing) { SetEditorPreviewPlaying(playing); };
+		panels.toolbar.readEditorPreviewPlaying = [this] { return IsEditorPreviewPlaying(); };
+		panels.toolbar.resetEditorPreview = [this] { ResetEditorPreview(); };
+		panels.boss.enemySpawns = enemySpawns_;
+		panels.boss.enemyEventManager = &enemyEventManager_;
+		panels.boss.simulationManager = simulationManager_.get();
+		panels.boss.findActiveBoss = [this] { return FindEditorBoss(); };
+		panels.boss.addReinforcement = [this](size_t trigger, size_t target, int delay) { AddEditorReinforcement(trigger, target, delay); };
+		panels.placement.enemySpawns = enemySpawns_;
+		for (const auto& obstacle : obstacles_) {
+			panels.placement.obstacles.push_back({ obstacle->GetPosition(), obstacle->GetCollisionOffset(),
+				obstacle->GetCollisionScale(), obstacle->IsCollisionEnabled(), obstacle->IsUseMeshCollider() });
+		}
+		panels.placement.updateSpawnTransform = [this](size_t index, const Vector3& position, const Vector3& rotation) {
+			if (index >= enemySpawns_.size()) return;
+			enemySpawns_[index].position = position;
+			enemySpawns_[index].rotation = rotation;
+			for (const auto& enemy : enemies_) {
+				if (enemy && enemy->GetSpawnPointIndex() == index) {
+					enemy->SetPosition(position);
+					enemy->SetRotation(rotation);
+					break;
+				}
+			}
+		};
+		panels.placement.updateObstacleCollision = [this](size_t index, bool enabled, bool mesh, const Vector3& offset, const Vector3& scale) {
+			if (index >= obstacles_.size()) return;
+			auto it = obstacles_.begin();
+			std::advance(it, index);
+			(*it)->SetCollisionEnabled(enabled);
+			(*it)->SetUseMeshCollider(mesh);
+			(*it)->SetCollisionOffset(offset);
+			(*it)->SetCollisionScale(scale);
+		};
+		panels.placement.simulationManager = simulationManager_.get();
+		panels.placement.setDebugCameraActive = [this](bool active) { SetDebugCameraActive(active); };
+		panels.camera = { isDebugCameraActive_, debugFlyCamera_.get(), camera.get(),
+			IsCinematicLockOnCameraEnabled(), targetSelection_.HasLockedEnemy(),
+			panels.placement.setDebugCameraActive, [this] { ResetDebugCameraToPlayer(); },
+			[this](bool enabled) { SetCinematicLockOnCameraEnabled(enabled); } };
+		panels.balance = { &gameplayBalanceSettings_, player_.get(), CollectGameplayBalanceMissileSettings(),
+			[this](const GameplayBalanceMissileSettings& settings) { ApplyGameplayBalanceMissileSettings(settings); },
+			[this] { ApplyGameplayBalanceSettings(); }, [this] { return SaveGameplayBalanceSettings(); },
+			[this] { return LoadGameplayBalanceSettings(); }, [this] { uiManager_->DrawAmmoSettingsUI(ammoManager_.get()); },
+			[this] { simulationManager_->StartSpecialAttackTest(); } };
+		panels.simulation = simulationManager_.get();
+		panels.explosions = explosionManager_.get();
+		panels.ammo = ammoManager_.get();
+		panels.boundarySettings = &boundaryShieldSettings_;
+		panels.tutorialRequirements = &tutorialRequirements_;
+		uiManager_->UpdateUI(panels);
 	}
 #endif
 	sprite->Update();
@@ -849,10 +889,9 @@ void GamePlayScene::UpdateTutorial() {
 		gameOverSequence_.IsActive() || warpExitPresentation_.IsActive() || introBoostState_.IsActive();
 	if (sessionFlowController_.UpdateTutorial({
 			isBlocked, defeatedEnemyCount_, gameplayElapsedFrames_,
-			player_.get(), &enemies_, &obstacles_, &enemySpawns_, &enemySpawnManager_,
-			&bossEncounterState_, &targetSelection_, &tutorialController_, &tutorialProgress_,
+			player_.get(), &obstacles_, &targetSelection_, &tutorialController_, &tutorialProgress_,
 			&tutorialRequirements_.Get(), &tutorialGoalMarker_,
-			[this]() { ClearAllEnemyReferences(); },
+			enemies_.empty(), [this]() { BeginTutorialCombat(); },
 		})) {
 		SceneManager::GetInstance()->ChangeScene("CLEAR");
 	}
@@ -885,5 +924,213 @@ void GamePlayScene::StartReturnToTitleTransition() {
 void GamePlayScene::UpdateReturnToTitleTransition() {
 	if (sessionFlowController_.UpdateReturnToTitleTransition(returnToTitleTransition_)) {
 		SceneManager::GetInstance()->ChangeScene("TITLE");
+	}
+}
+
+void GamePlayScene::ProcessDefeatedEnemies() {
+	auto& enemies = enemies_;
+	for (auto it = enemies.begin(); it != enemies.end(); ) {
+		if (!(*it)->IsDead()) {
+			++it;
+			continue;
+		}
+
+		const bool defeatedBoss = (*it)->IsBoss();
+		if (defeatedBoss && !IsAutoFlightMode() && !gameOverSequence_.IsActive()) {
+			if (
+				bossClearSequence_.TryBegin(it->get(), player_.get(), [this](Enemy* enemy) { ClearEnemyReferences(enemy); })) {
+				++defeatedEnemyCount_;
+			}
+			++it;
+			continue;
+		}
+		if (IsAutoFlightMode()) {
+			// タイトル背景でも撃破された敵は残さない。倒した後は画面外から再出現させる。
+			ClearEnemyReferences(it->get());
+			it = enemies.erase(it);
+			titleBackgroundEnemyState_.SetRespawnDelay(45); // 撃破後、約0.75秒後に次の敵を画面外から出現
+			continue;
+		}
+		ClearEnemyReferences(it->get());
+		enemyDefeatProcessor_.ProcessStandardDefeat(
+			*(*it),
+			enemySpawns_,
+			enemyEventManager_,
+			enemySpawnManager_,
+			enemies,
+			songState_);
+		++defeatedEnemyCount_;
+		it = enemies.erase(it);
+	}
+}
+
+bool GamePlayScene::UpdateWaveAndBossProgression(const Vector3& targetBossPos, const Boss::Tuning* bossTuning) {
+	auto& enemySpawns = enemySpawns_;
+	auto& enemies = enemies_;
+	auto& obstacles = obstacles_;
+
+	enemySpawnManager_.Update(enemySpawns, enemies, obstacles);
+
+	bool hasAnyEnemySpawned = false;
+	for (const auto& spawn : enemySpawns) {
+		if (!spawn.isBoss && spawn.hasSpawned) {
+			hasAnyEnemySpawned = true;
+			break;
+		}
+	}
+
+	if (!IsAutoFlightMode() && !gameOverSequence_.IsActive() &&
+		hasAnyEnemySpawned && enemies.empty() && !enemySpawnManager_.HasPendingSpawns()) {
+		if (!bossEncounterState_.IsBossSpawned()) {
+			OutputDebugStringA("[GamePlayScene] All enemies defeated! Spawning Boss...\n");
+			bossSpawnController_.Spawn(targetBossPos, bossTuning, obstacles, enemies);
+			// 警告を挟んでから戦闘へ入る。表示中は入力・敵AI・弾更新を止めているため、プレイヤーは安全に認識できる。
+			bossEncounterState_.BeginIntro();
+		} else {
+			OutputDebugStringA("[GamePlayScene] Boss defeated! Changing scene to CLEAR.\n");
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool GamePlayScene::UpdateEnemyAndWavePhase(bool updateSelectedEnemies, ParticleManager* particleManager) {
+	if (!updateSelectedEnemies) {
+		for (auto& enemy : enemies_) {
+			enemy->UpdateModel();
+		}
+		return false;
+	}
+
+	Vector3 playerPos = player_.get() ? player_->GetOBB().center : Vector3{ 0.0f, 0.0f, 0.0f };
+	EnemyDefeatEffectController* defeatEffects = &enemyDefeatEffectController_;
+	enemyUpdateCoordinator_.UpdateEnemies({
+		IsAutoFlightMode(),
+		gameplayBalanceSettings_.Get().bossMaxActiveMinions,
+		player_.get(),
+		&enemies_,
+		&obstacles_,
+		enemyBulletManager_.get(),
+		explosionManager_.get(),
+		particleManager,
+		&combatAlertState_,
+		[defeatEffects, particleManager](GroundEnemy& enemy) {
+			if (defeatEffects) defeatEffects->SpawnNormalEnemyDebris(enemy, particleManager);
+		},
+		[defeatEffects](GroundEnemy& enemy) {
+			if (defeatEffects) defeatEffects->SpawnHomingEnemyImplosion(enemy);
+		},
+		[this](Boss& boss) {
+			bossMinionSpawner_.SpawnRequestedMinions(boss, gameplayBalanceSettings_.Get().bossMaxActiveMinions, enemies_);
+			return ObjectView<Enemy>(enemies_);
+		},
+	}, playerPos);
+	ProcessDefeatedEnemies();
+
+	if (IsAutoFlightMode() && player_) {
+		if (!targetSelection_.HasAliveLockedEnemy()) {
+			targetSelection_.SetLockedTarget(
+				titleBackgroundEnemyController_.AcquireTarget(
+					*player_, enemies_, titleBackgroundEnemyState_), -1);
+		}
+		if (Enemy* lockedEnemy = FindOwnedEnemy(targetSelection_.GetLockedEnemy())) {
+			if (camera) {
+				titleBackgroundEnemyFlightController_.Update(
+					*player_, *lockedEnemy, *camera,
+					obstacles_, titleBackgroundEnemyState_, gameplayModeController_.GetTitleBackgroundFrame());
+			}
+			titleBackgroundEnemyWeaponController_.Update(
+				*lockedEnemy, titleBackgroundEnemyState_, missilePresetManager_.get());
+		}
+	}
+
+	if (!IsDebugTestArenaMode()) {
+		Vector3 targetBossPos = playerPos;
+		const Boss::Tuning* bossTuning = nullptr;
+		if (uiManager_.get()) {
+			targetBossPos = uiManager_->GetBossBattlePosition();
+			bossTuning = &uiManager_->GetBossTuning();
+		}
+		if (UpdateWaveAndBossProgression(targetBossPos, bossTuning)) {
+			return true;
+		}
+	}
+
+	for (auto& obstacle : obstacles_) {
+		obstacle->Update();
+	}
+	return false;
+}
+
+void GamePlayScene::BeginTutorialCombat() {
+	if (tutorialController_.HasCombatTargets() ||
+		!player_.get()) {
+		return;
+	}
+
+	// 本編のスポーン情報をチュートリアルへ持ち込まない。ここで生成する3機だけが
+	// 攻撃フェーズの対象になり、プレイヤーを追尾・攻撃しない。
+	ClearCombatants();
+
+	const Vector3 playerPosition = player_->GetPosition();
+	const Vector3 forward = NormalizeOrVector3(player_->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
+	const Vector3 right = NormalizeOrVector3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
+	const std::array<Vector3, 3> targetOffsets = {
+		AddVector3(ScaleVector3(forward, 22.0f), { 0.0f, 1.5f, 0.0f }),
+		AddVector3(AddVector3(ScaleVector3(forward, 27.0f), ScaleVector3(right, -7.0f)), { 0.0f, 4.5f, 0.0f }),
+		AddVector3(AddVector3(ScaleVector3(forward, 31.0f), ScaleVector3(right, 7.0f)), { 0.0f, -1.5f, 0.0f }),
+	};
+
+	for (const Vector3& offset : targetOffsets) {
+		auto target = std::make_unique<Enemy>();
+		target->Initialize(AddVector3(playerPosition, offset));
+		target->SetTrainingTarget(true);
+		enemies_.push_back(std::move(target));
+	}
+	tutorialController_.MarkCombatTargetsSpawned();
+}
+
+void GamePlayScene::ClearCombatants() {
+	ClearAllEnemyReferences();
+	enemies_.clear();
+	enemySpawns_.clear();
+	enemySpawnManager_.Clear();
+	bossEncounterState_.Reset();
+}
+
+void GamePlayScene::ResetWarpSessionProgress() {
+	defeatedEnemyCount_ = 0;
+	gameplayElapsedFrames_ = 0;
+	SetEditorPreviewPlaying(true);
+	warpFadeInAlpha_ = 1.0f;
+}
+
+void GamePlayScene::AdvanceGameplayClock() {
+	if (gameplayElapsedFrames_ < (std::numeric_limits<int>::max)()) ++gameplayElapsedFrames_;
+}
+
+void GamePlayScene::UpdateDebugAnimationPose(bool advance) {
+	if (animationData.duration <= 0.0f) return;
+	if (advance) animationTime = std::fmod(animationTime + 1.0f / 60.0f, animationData.duration);
+	ApplyAnimation(skeleton, animationData, animationTime);
+	::Update(skeleton);
+	if (enableSkinning && myModelObject) myModelObject->UpdateSkinCluster(skeleton);
+}
+
+Enemy* GamePlayScene::FindOwnedEnemy(const Enemy* identity) {
+	for (const auto& enemy : enemies_) if (enemy.get() == identity) return enemy.get();
+	return nullptr;
+}
+
+void GamePlayScene::NotifyEnemyLocked(const Enemy* identity) {
+	if (Enemy* enemy = FindOwnedEnemy(identity)) enemy->StartChasingPlayer();
+}
+
+void GamePlayScene::PrepareStageObstacles() {
+	for (const auto& obstacle : obstacles_) {
+		if (!obstacle) continue;
+		obstacle->SetCollisionEnabled(true);
+		obstacle->Update();
 	}
 }

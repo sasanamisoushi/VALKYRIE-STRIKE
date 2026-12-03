@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "EnemyFactory.h"
 
 #include "Game/enemy/Boss.h"
@@ -7,14 +8,14 @@
 #include "Game/obstacle/Obstacle.h"
 
 std::unique_ptr<Enemy> EnemyFactory::Create(const EnemySpawnData& spawnData, size_t spawnPointIndex,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles) const {
+	ObjectView<const Obstacle> obstacles) const {
 	std::unique_ptr<Enemy> enemy = CreateByType(spawnData);
 	InitializeFromSpawnData(*enemy, spawnData, spawnPointIndex, obstacles);
 	return enemy;
 }
 
 std::unique_ptr<Enemy> EnemyFactory::CreateGroundEnemy(const Vector3& position,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles) const {
+	ObjectView<const Obstacle> obstacles) const {
 	EnemySpawnData spawnData{};
 	spawnData.position = position;
 	spawnData.isGround = true;
@@ -35,7 +36,7 @@ std::unique_ptr<Enemy> EnemyFactory::CreateByType(const EnemySpawnData& spawnDat
 }
 
 void EnemyFactory::InitializeFromSpawnData(Enemy& enemy, const EnemySpawnData& spawnData, size_t spawnPointIndex,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles) const {
+	ObjectView<const Obstacle> obstacles) const {
 	enemy.Initialize(spawnData.position);
 	enemy.SetRotation(spawnData.rotation);
 	if (spawnData.flightPath.IsValid()) {

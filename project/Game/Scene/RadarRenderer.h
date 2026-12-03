@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "2D/Sprite.h"
 #include "engine/math/MyMath.h"
@@ -21,7 +22,7 @@ public:
 	void Initialize();
 	void Draw(
 		const Player* player,
-		const std::list<std::unique_ptr<Enemy>>& enemies,
+		ObjectView<const Enemy> enemies,
 		const Enemy* lockedEnemy,
 		const MultiLockChargeState& multiLockChargeState,
 		const MissileManager* missileManager);

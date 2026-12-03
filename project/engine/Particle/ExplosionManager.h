@@ -70,8 +70,8 @@ public:
 	std::size_t GetActiveEffectCount() const;
 
     // 設定の取得
-    ExplosionConfig& GetConfig() { return commonConfig_; }
-    ExplosionConfig& GetConfig(EffectTarget target);
+    const ExplosionConfig& GetConfig() const { return commonConfig_; }
+    void SetConfig(const ExplosionConfig& config, EffectTarget target = EffectTarget::StandardEnemy);
     const ExplosionConfig& GetConfig(EffectTarget target) const;
     bool UsesCommonConfig(EffectTarget target) const;
     void SetUseCommonConfig(EffectTarget target, bool useCommon);

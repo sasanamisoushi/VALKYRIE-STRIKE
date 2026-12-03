@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "StageObjectiveOverlayRenderer.h"
 
 #include "engine/Camera/FlyCamera.h"
@@ -13,7 +14,7 @@
 #endif
 
 void StageObjectiveOverlayRenderer::Draw(bool enabled, const Player* player,
-	const std::list<std::unique_ptr<Enemy>>& enemies, bool isBossObjective,
+	ObjectView<const Enemy> enemies, bool isBossObjective,
 	float screenWidth, float screenHeight) const {
 #ifdef CG2_ENABLE_GAME_UI
 	if (!enabled || !ImGui::GetCurrentContext()) {

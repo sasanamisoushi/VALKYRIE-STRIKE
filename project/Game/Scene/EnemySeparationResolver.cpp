@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "EnemySeparationResolver.h"
 
 #include "Game/enemy/Enemy.h"
@@ -5,7 +6,7 @@
 #include <cmath>
 #include <iterator>
 
-void EnemySeparationResolver::Resolve(std::list<std::unique_ptr<Enemy>>& enemies) const {
+void EnemySeparationResolver::Resolve(ObjectView<Enemy> enemies) const {
 	for (auto first = enemies.begin(); first != enemies.end(); ++first) {
 		if (!(*first) || (*first)->IsDead()) {
 			continue;

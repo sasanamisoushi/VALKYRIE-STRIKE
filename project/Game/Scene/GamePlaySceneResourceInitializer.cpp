@@ -12,7 +12,9 @@
 #include "engine/Particle/ExplosionManager.h"
 #include "engine/Particle/ParticleManager.h"
 
-void GamePlaySceneResourceInitializer::InitializeBaseModelsAndPrimitives(const GamePlaySceneDebugPrimitives& targets) {
+GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsAndPrimitives() {
+	GamePlaySceneDebugPrimitives targets;
+
 	ModelManager* modelManager = ModelManager::GetInstance();
 	modelManager->LoadModel("plane.obj");
 	modelManager->LoadModel("multiMesh.obj");
@@ -31,52 +33,52 @@ void GamePlaySceneResourceInitializer::InitializeBaseModelsAndPrimitives(const G
 		model->SetEnableLighting(false);
 	}
 
-	if (targets.sphere) {
-		*targets.sphere = std::make_unique<Primitive>();
-		(*targets.sphere)->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Sphere);
-		(*targets.sphere)->SetTranslate({ 2.0f, 0.0f, 0.0f });
-		if ((*targets.sphere)->GetModel()) {
-			(*targets.sphere)->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
+	{
+		targets.sphere = std::make_unique<Primitive>();
+		targets.sphere->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Sphere);
+		targets.sphere->SetTranslate({ 2.0f, 0.0f, 0.0f });
+		if (targets.sphere->GetModel()) {
+			targets.sphere->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
 		}
 	}
 
-	if (targets.box) {
-		*targets.box = std::make_unique<Primitive>();
-		(*targets.box)->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Box);
-		(*targets.box)->SetTranslate({ -2.0f, 0.0f, 0.0f });
+	{
+		targets.box = std::make_unique<Primitive>();
+		targets.box->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Box);
+		targets.box->SetTranslate({ -2.0f, 0.0f, 0.0f });
 	}
 
-	if (targets.animatedCube && targets.animationData && targets.skeleton) {
-		*targets.animatedCube = std::make_unique<Object3d>();
-		(*targets.animatedCube)->Initialize(Object3dCommon::GetInstance());
+	{
+		targets.animatedCube = std::make_unique<Object3d>();
+		targets.animatedCube->Initialize(Object3dCommon::GetInstance());
 		modelManager->LoadModel("AnimatedCube/AnimatedCube.gltf");
-		(*targets.animatedCube)->SetModel("AnimatedCube/AnimatedCube.gltf");
+		targets.animatedCube->SetModel("AnimatedCube/AnimatedCube.gltf");
 
-		*targets.animationData = LoadAnimationFile("resources/AnimatedCube", "AnimatedCube.gltf");
+		targets.animationData = LoadAnimationFile("resources/AnimatedCube", "AnimatedCube.gltf");
 		Node rootNode = Model::LoadNodeHierarchy("resources/AnimatedCube", "AnimatedCube.gltf");
-		*targets.skeleton = CreateSkeleton(rootNode);
-		if (!targets.skeleton->joints.empty()) {
-			targets.skeleton->joints[targets.skeleton->root].transform.translate = { 0.0f, 0.0f, 0.0f };
+		targets.skeleton = CreateSkeleton(rootNode);
+		if (!targets.skeleton.joints.empty()) {
+			targets.skeleton.joints[targets.skeleton.root].transform.translate = { 0.0f, 0.0f, 0.0f };
 		}
-		(*targets.animatedCube)->CreateSkinCluster(*targets.skeleton);
+		targets.animatedCube->CreateSkinCluster(targets.skeleton);
 	}
 
 	modelManager->CreateLineModel("SkeletonLines");
-	if (targets.skeletonLinesObject) {
-		*targets.skeletonLinesObject = std::make_unique<Object3d>();
-		(*targets.skeletonLinesObject)->Initialize(Object3dCommon::GetInstance());
-		(*targets.skeletonLinesObject)->SetModel("SkeletonLines");
+	{
+		targets.skeletonLinesObject = std::make_unique<Object3d>();
+		targets.skeletonLinesObject->Initialize(Object3dCommon::GetInstance());
+		targets.skeletonLinesObject->SetModel("SkeletonLines");
 	}
 
 	modelManager->CreateTrailModel("SmokeTrail");
-	if (targets.missileTrail) {
-		*targets.missileTrail = std::make_unique<Trail>();
-		(*targets.missileTrail)->Initialize(60);
+	{
+		targets.missileTrail = std::make_unique<Trail>();
+		targets.missileTrail->Initialize(60);
 	}
-	if (targets.trailObject) {
-		*targets.trailObject = std::make_unique<Object3d>();
-		(*targets.trailObject)->Initialize(Object3dCommon::GetInstance());
-		(*targets.trailObject)->SetModel("SmokeTrail");
+	{
+		targets.trailObject = std::make_unique<Object3d>();
+		targets.trailObject->Initialize(Object3dCommon::GetInstance());
+		targets.trailObject->SetModel("SmokeTrail");
 	}
 
 	modelManager->CreateBoxModel("PlayerBox");
@@ -88,6 +90,8 @@ void GamePlaySceneResourceInitializer::InitializeBaseModelsAndPrimitives(const G
 	if (Model* model = modelManager->FindModel("BossCannon")) model->SetColor({ 1.0f, 0.35f, 0.05f, 1.0f });
 	if (Model* model = modelManager->FindModel("BossBeam")) model->SetColor({ 0.15f, 0.8f, 1.0f, 1.0f });
 	modelManager->CreateBoxModel("ObstacleBox");
+
+	return targets;
 }
 
 void GamePlaySceneResourceInitializer::InitializeParticleGroups(ParticleManager* particleManager,
@@ -113,34 +117,37 @@ void GamePlaySceneResourceInitializer::InitializeParticleGroups(ParticleManager*
 	particleManager->SetParticleGroupAlphaBlend("lowAltitudeDustDebris", true);
 }
 
-void GamePlaySceneResourceInitializer::InitializeDebugCamera(
-	std::unique_ptr<FlyCamera>& debugFlyCamera, bool& isDebugCameraActive) {
-	debugFlyCamera = std::make_unique<FlyCamera>();
+std::unique_ptr<FlyCamera> GamePlaySceneResourceInitializer::CreateDebugCamera() {
+	auto debugFlyCamera = std::make_unique<FlyCamera>();
 	debugFlyCamera->SetTranslate({ 0.0f, 5.0f, -20.0f });
-	isDebugCameraActive = false;
+	return debugFlyCamera;
 }
 
-void GamePlaySceneResourceInitializer::InitializeCombatManagers(
-	const GamePlaySceneCombatManagers& targets, const char* playerModelName, ParticleManager* particleManager) {
-	if (targets.player) {
-		*targets.player = std::make_unique<Player>();
-		(*targets.player)->Initialize(playerModelName);
+GamePlaySceneCombatManagers GamePlaySceneResourceInitializer::CreateCombatManagers(
+	const char* playerModelName, ParticleManager* particleManager) {
+	GamePlaySceneCombatManagers targets;
+
+	{
+		targets.player = std::make_unique<Player>();
+		targets.player->Initialize(playerModelName);
 	}
-	if (targets.missileManager) {
-		*targets.missileManager = std::make_unique<MissileManager>();
-		(*targets.missileManager)->Initialize(particleManager);
+	{
+		targets.missileManager = std::make_unique<MissileManager>();
+		targets.missileManager->Initialize(particleManager);
 	}
-	if (targets.explosionManager) {
-		*targets.explosionManager = std::make_unique<ExplosionManager>();
-		(*targets.explosionManager)->Initialize(particleManager);
+	{
+		targets.explosionManager = std::make_unique<ExplosionManager>();
+		targets.explosionManager->Initialize(particleManager);
 	}
-	if (targets.enemyBulletManager) {
-		*targets.enemyBulletManager = std::make_unique<EnemyBulletManager>();
-		(*targets.enemyBulletManager)->Initialize();
+	{
+		targets.enemyBulletManager = std::make_unique<EnemyBulletManager>();
+		targets.enemyBulletManager->Initialize();
 	}
-	if (targets.cameraManager) {
-		*targets.cameraManager = std::make_unique<GameCameraManager>();
+	{
+		targets.cameraManager = std::make_unique<GameCameraManager>();
 	}
+
+	return targets;
 }
 
 void GamePlaySceneResourceInitializer::PrimeStageStart(

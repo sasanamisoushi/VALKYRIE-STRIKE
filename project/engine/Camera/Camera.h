@@ -1,4 +1,5 @@
-﻿#pragma once
+#pragma once
+#include <cmath>
 #include "MyMath.h"
 #include <WinApp.h>
 #include <memory>
@@ -31,11 +32,15 @@ public:
 	//setter
 	void SetRotate(const Vector3 &rotate) { this->transform.rotate=rotate; }
 	void SetTranslate(const Vector3 &translate) { this->transform.translate = translate; }
-	void SetFovY(const float &horizontal) { this->horizontal_ = horizontal; }
+	void SetFovY(float fov) { if (std::isfinite(fov) && fov > 0.001f && fov < 3.1405f) horizontal_ = fov; }
 	float GetFovY() const { return horizontal_; }
-	void SetAspectRatio(const float &aspectRatio) { this->aspectRatio_ = aspectRatio; }
-	void SetNearClip(const float &nearClip) { this->nearClipRange_ = nearClip; }
-	void SetFarClip(const float &farClip) { this->furClipRange_ = farClip; }
+	void SetAspectRatio(float ratio) { if (std::isfinite(ratio) && ratio > 0.0001f) aspectRatio_ = ratio; }
+	void SetNearClip(float nearClip) { SetClipPlanes(nearClip, furClipRange_); }
+	void SetFarClip(float farClip) { SetClipPlanes(nearClipRange_, farClip); }
+	bool SetClipPlanes(float nearClip, float farClip) {
+		if (!std::isfinite(nearClip) || !std::isfinite(farClip) || nearClip <= 0.0f || farClip - nearClip < 0.0001f) return false;
+		nearClipRange_ = nearClip; furClipRange_ = farClip; return true;
+	}
 	void SetQuaternion(const Quaternion &q) {
 		this->quaternion_ = q;
 		this->useQuaternion_ = true; // フラグをONにする

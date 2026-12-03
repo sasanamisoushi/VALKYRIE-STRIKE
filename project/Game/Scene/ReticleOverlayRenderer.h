@@ -25,8 +25,8 @@ public:
 
 	void DrawLockAndAimCursor(
 		const Player* player,
-		Enemy* lockedEnemy,
-		Enemy* aimAssistEnemy,
+		const Enemy* lockedEnemy,
+		const Enemy* aimAssistEnemy,
 		LockOnManager* lockOnManager,
 		Camera* activeCamera,
 		bool isJammed) const;
