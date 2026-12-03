@@ -93,7 +93,7 @@ public:
 	}
 
 	void CreateSkinCluster(const Skeleton& skeleton);
-	bool HasValidSkinCluster() const { return skinCluster.isValid; }
+	bool HasValidSkinCluster() const { return skinCluster.IsValid(); }
 	void UpdateSkinCluster(const Skeleton& skeleton);
 
 	//ゲッター
@@ -101,8 +101,15 @@ public:
 	const Vector3 &GetRotate()const { return transform.rotate; }
 	const Vector3 &GetTranslate()const { return transform.translate; }
 	const Quaternion& GetQuaternionRotate() const { return quaternionRotate_; }
-	DirectionalLight *GetDirectionalLightData() const { return directionLightData; }
-	Model* GetModel() const { return model; }
+	const DirectionalLight* GetDirectionalLightData() const { return directionLightData; }
+	void SetDirectionalLightAppearance(const Vector4& color, float intensity) {
+		if (directionLightData) {
+			directionLightData->color = color;
+			directionLightData->intensity = (std::max)(0.0f, intensity);
+		}
+	}
+	Model* GetModel() { return model; }
+	const Model* GetModel() const { return model; }
 
 private:
 	EulerTransform transform{};

@@ -47,7 +47,8 @@ bool CinematicCameraCoordinator::TryUpdate(
 	const BossClearPhaseState& bossClearPhaseState,
 	const BossClearTimelineState& bossClearTimeline,
 	const BossClearFocusState& bossClearFocusState,
-	BossClearCameraState& bossClearCameraState,
+	const BossClearCameraState& bossClearCameraState,
+	const std::function<void(const Vector3&)>& updateCameraAnchor,
 	float phase1DurationSec,
 	float phase2FlashDurationSec) const {
 	if (!renderCamera || isDebugCameraActive) {
@@ -61,7 +62,7 @@ bool CinematicCameraCoordinator::TryUpdate(
 	if (bossClearPhaseState.IsActive()) {
 		UpdateBossClearCamera(
 			renderCamera, bossClearPhaseState, bossClearTimeline,
-			bossClearFocusState, bossClearCameraState,
+			bossClearFocusState, bossClearCameraState, updateCameraAnchor,
 			phase1DurationSec, phase2FlashDurationSec);
 		return true;
 	}
@@ -98,7 +99,8 @@ void CinematicCameraCoordinator::UpdateBossClearCamera(
 	const BossClearPhaseState& phaseState,
 	const BossClearTimelineState& timeline,
 	const BossClearFocusState& focusState,
-	BossClearCameraState& cameraState,
+	const BossClearCameraState& cameraState,
+	const std::function<void(const Vector3&)>& updateCameraAnchor,
 	float phase1DurationSec,
 	float phase2FlashDurationSec) const {
 	if (!renderCamera || !phaseState.IsActive()) {
@@ -125,7 +127,7 @@ void CinematicCameraCoordinator::UpdateBossClearCamera(
 		};
 		SetCameraLookAt(renderCamera, cameraPosition, focusState.GetPosition());
 		renderCamera->SetFovY(0.78f - easedProgress * 0.08f);
-		cameraState.SetAnchorPosition(cameraPosition);
+		updateCameraAnchor(cameraPosition);
 		return;
 	}
 

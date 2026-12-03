@@ -189,8 +189,16 @@ public://メンバ関数
 	// 任意の物理パラメータでパーティクルを1粒生成する。
 	void EmitCustom(const std::string& name, const CustomParticleParams& params);
 
-	// getter/setter
-	EmitterSphere* GetEmitterSphere() { return emitterDataPtr_; }
+	// 編集用設定は値で渡し、GPU内部のタイマーと射出フラグを保護する。
+	struct GpuEmitterSettings {
+		Vector3 position = { 0.0f, 0.0f, 0.0f };
+		float radius = 1.0f;
+		int count = 10;
+		float frequency = 0.5f;
+	};
+	bool HasGpuEmitter() const { return emitterDataPtr_ != nullptr; }
+	GpuEmitterSettings GetEmitterSettings() const;
+	void SetEmitterSettings(const GpuEmitterSettings& settings);
 	void RequestGpuInitialize() { requestGpuInitialize = true; }
 
 private://メンバ関数

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "Game/bullet/Missile.h"
 #include "engine/Particle/ParticleManager.h"
 #include "engine/Camera/Camera.h"
@@ -25,8 +26,8 @@ public:
     void Initialize(ParticleManager* particleManager);
 
     // 全ミサイルの更新と、死んだミサイルの削除
-    void Update(Camera *camera, std::list<std::unique_ptr<Enemy>> &enemies,
-        const std::list<std::unique_ptr<Obstacle>> &obstacles,
+    void Update(Camera *camera, ObjectView<Enemy> enemies,
+        ObjectView<const Obstacle> obstacles,
         std::vector<Vector3> &hitPositions, std::vector<Vector3>& homingHitPositions,
 		std::vector<ShieldImpact>& shieldImpacts,
         std::vector<DefeatedEnemy> &destroyedEnemies);
@@ -39,10 +40,10 @@ public:
 
     // ミサイルを発射する（GamePlaySceneから呼ばれる）
     void Shoot(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-        Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
+        const Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
 
     // デバッグ表示用のゲッター
-    const std::list<std::unique_ptr<Missile>>& GetMissiles() const { return missiles_; }
+    std::vector<const Missile*> GetMissiles() const;
 
     // 敵が破棄される前に、追尾中のミサイルから対象参照を外す。
     void ClearTarget(const Enemy* target);

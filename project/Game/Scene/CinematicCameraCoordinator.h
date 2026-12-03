@@ -1,4 +1,6 @@
 #pragma once
+#include <functional>
+struct Vector3;
 
 class BossClearCameraState;
 class BossClearFocusState;
@@ -18,7 +20,8 @@ public:
 		const BossClearPhaseState& bossClearPhaseState,
 		const BossClearTimelineState& bossClearTimeline,
 		const BossClearFocusState& bossClearFocusState,
-		BossClearCameraState& bossClearCameraState,
+		const BossClearCameraState& bossClearCameraState,
+	const std::function<void(const Vector3&)>& updateCameraAnchor,
 		float phase1DurationSec,
 		float phase2FlashDurationSec) const;
 
@@ -29,7 +32,8 @@ private:
 		const BossClearPhaseState& phaseState,
 		const BossClearTimelineState& timeline,
 		const BossClearFocusState& focusState,
-		BossClearCameraState& cameraState,
+		const BossClearCameraState& cameraState,
+	const std::function<void(const Vector3&)>& updateCameraAnchor,
 		float phase1DurationSec,
 		float phase2FlashDurationSec) const;
 };

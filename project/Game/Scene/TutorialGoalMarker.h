@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "3D/Primitive.h"
 #include "Game/obstacle/Obstacle.h"
@@ -13,7 +14,7 @@ class TutorialGoalMarker {
 public:
 	void Reset();
 	void Deactivate() { active_ = false; }
-	bool Activate(Player* player, const std::list<std::unique_ptr<Obstacle>>& obstacles);
+	bool Activate(Player* player, ObjectView<const Obstacle> obstacles);
 	void Draw(int phaseFrames);
 
 	bool IsActive() const { return active_; }

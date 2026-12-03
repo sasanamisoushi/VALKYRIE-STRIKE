@@ -31,6 +31,13 @@ public:
 	virtual ~Framework() = default;
 
 protected:
+	void FinalizeWindow() { winApp->Finalize(); }
+	void SetCursorVisible(bool visible) { winApp->SetCursorVisible(visible); }
+	bool ConsumeF1Pressed() { return winApp->ConsumeF1Pressed(); }
+	void BeginUiFrame() { imGuiManager->BeginFrame(); }
+	void EndUiFrame(ID3D12GraphicsCommandList* commandList) { imGuiManager->EndFrame(commandList); }
+
+private:
 	bool endRequest_ = false;
 
 	//基盤系

@@ -1,6 +1,7 @@
 #include "PlayerWeaponController.h"
 
 #include "AmmoManager.h"
+#include "GameplayAudioController.h"
 #include "GameplayBalanceSettingsManager.h"
 #include "LockOnManager.h"
 #include "MissilePresetManager.h"
@@ -60,9 +61,9 @@ void PlayerWeaponController::AcquireNearestEnemyLockIfNeeded(const PlayerSpecial
 
 	context.targetSelection->ClearLockedTarget();
 	float minDistanceSq = 100000000.0f;
-	Enemy* nearestEnemy = nullptr;
+	const Enemy* nearestEnemy = nullptr;
 	const Vector3 playerPos = context.player->GetPosition();
-	for (const auto& enemy : *context.enemies) {
+	for (const auto& enemy : context.enemies) {
 		if (!enemy || enemy->IsDead()) {
 			continue;
 		}
@@ -70,7 +71,7 @@ void PlayerWeaponController::AcquireNearestEnemyLockIfNeeded(const PlayerSpecial
 		const float distanceSq = LengthSqVector3(difference);
 		if (distanceSq < minDistanceSq) {
 			minDistanceSq = distanceSq;
-			nearestEnemy = enemy.get();
+			nearestEnemy = enemy;
 		}
 	}
 	context.targetSelection->SetLockedTarget(nearestEnemy, -1);
@@ -134,8 +135,9 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 				{ 1.0f, 0.76f, 0.08f, 1.0f }, 0.86f,
 				0.20f, 0.10f, 0.090f, 0.038f, 0.35f, 0.72f, 0.35f);
 		}
-		if (context.bgmVoice) context.bgmVoice->SetVolume(0.0f);
-		if (context.songVoice) context.songVoice->SetVolume(1.0f);
+		if (context.audioController) {
+			context.audioController->SetSongActive(true);
+		}
 	}
 
 	if (songState.IsActive() && context.shouldUpdateGame) {
@@ -146,8 +148,9 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 			if (context.player) {
 				context.player->SetSongActive(false);
 			}
-			if (context.bgmVoice) context.bgmVoice->SetVolume(1.0f);
-			if (context.songVoice) context.songVoice->SetVolume(0.0f);
+			if (context.audioController) {
+				context.audioController->SetSongActive(false);
+			}
 		}
 	}
 
@@ -184,7 +187,7 @@ void PlayerWeaponController::UpdateWeaponInput(const PlayerWeaponInputContext& c
 		const bool isNormalFirePushed = input->PushMouseButton(0) || input->PushAction(PlayerAction::NormalFire);
 		if (isNormalFirePushed) {
 			if (normalFireCooldownTimer_ <= 0 && context.missilePresetManager) {
-				Enemy* aimTarget = nullptr;
+				const Enemy* aimTarget = nullptr;
 				Vector3 lockedTargetPosition{};
 				const Vector3* lockedTargetPoint = nullptr;
 				if (context.lockedEnemy && context.lockOnManager->IsLockedEnemyAlive()) {

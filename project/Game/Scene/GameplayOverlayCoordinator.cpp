@@ -166,26 +166,26 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 #ifdef CG2_ENABLE_GAME_UI
 	const bool showStageObjective = !context.isTitleBackgroundMode && !context.isAttractDemoMode &&
 		!isPaused && !isGameOverActive;
-	stageObjectiveOverlayRenderer_.Draw(showStageObjective, context.player, *context.enemies,
+	stageObjectiveOverlayRenderer_.Draw(showStageObjective, context.player, context.enemies,
 		context.bossEncounterState && context.bossEncounterState->IsBossSpawned(), screenWidth, screenHeight);
 #endif
 
 	if (context.tutorialController && context.tutorialProgress && context.tutorialRequirements && context.tutorialGoalMarker) {
 		tutorialOverlayRenderer_.Draw(*context.tutorialController, *context.tutorialProgress,
 			*context.tutorialRequirements, *context.tutorialGoalMarker,
-			context.player, context.activeCamera, context.enemies->size(), screenWidth, screenHeight);
+			context.player, context.activeCamera, context.enemies.size(), screenWidth, screenHeight);
 	}
 
 	if (context.multiLockChargeState) {
-		radarRenderer_.Draw(context.player, *context.enemies, context.targetSelection->GetLockedEnemy(),
+		radarRenderer_.Draw(context.player, context.enemies, context.targetSelection->GetLockedEnemy(),
 			*context.multiLockChargeState, context.missileManager);
 	}
 
 	const bool isJammed = context.lockOnManager && context.lockOnManager->IsPlayerJammed(context.activeCamera);
 	if (context.showDebugTargetCircle) {
-		for (const auto& enemy : *context.enemies) {
+		for (const auto& enemy : context.enemies) {
 			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
-				reticleOverlayRenderer_.DrawDebugPreviewTargetCircle(enemy.get(), context.activeCamera);
+				reticleOverlayRenderer_.DrawDebugPreviewTargetCircle(enemy, context.activeCamera);
 				break;
 			}
 		}

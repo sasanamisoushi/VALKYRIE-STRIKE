@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -17,8 +18,8 @@ class SpecialAttackState;
 class TargetSelectionState;
 class TutorialPhaseController;
 class TutorialProgressTracker;
+class GameplayAudioController;
 struct GameplayBalanceSettings;
-struct IXAudio2SourceVoice;
 
 // 必殺技・歌の発動・更新・終了および自動リロードに必要な文脈。
 struct PlayerSpecialSongContext {
@@ -27,7 +28,7 @@ struct PlayerSpecialSongContext {
 	bool isGameOverActive = false;
 	const GameplayBalanceSettings* balanceSettings = nullptr;
 	Player* player = nullptr;
-	const std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
+	ObjectView<const Enemy> enemies = nullptr;
 	TargetSelectionState* targetSelection = nullptr;
 	AmmoManager* ammoManager = nullptr;
 	MissilePresetManager* missilePresetManager = nullptr;
@@ -35,8 +36,7 @@ struct PlayerSpecialSongContext {
 	SongFlightTrailRenderer* songFlightTrailRenderer = nullptr;
 	SpecialAttackState* specialAttackState = nullptr;
 	SongState* songState = nullptr;
-	IXAudio2SourceVoice* bgmVoice = nullptr;
-	IXAudio2SourceVoice* songVoice = nullptr;
+	GameplayAudioController* audioController = nullptr;
 };
 
 // 通常射撃・連射クールダウン・ホーミング／マルチロック操作に必要な文脈。
@@ -45,8 +45,8 @@ struct PlayerWeaponInputContext {
 	bool isGameOverActive = false;
 	Player* player = nullptr;
 	Camera* activeCamera = nullptr;
-	Enemy* lockedEnemy = nullptr;
-	Enemy* aimAssistEnemy = nullptr;
+	const Enemy* lockedEnemy = nullptr;
+	const Enemy* aimAssistEnemy = nullptr;
 	LockOnManager* lockOnManager = nullptr;
 	MissilePresetManager* missilePresetManager = nullptr;
 	const SpecialAttackState* specialAttackState = nullptr;

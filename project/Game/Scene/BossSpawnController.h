@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "Game/enemy/Boss.h"
 
@@ -12,6 +13,6 @@ class Obstacle;
 class BossSpawnController {
 public:
 	void Spawn(const Vector3& requestedPosition, const Boss::Tuning* tuning,
-		const std::list<std::unique_ptr<Obstacle>>& obstacles,
+		ObjectView<const Obstacle> obstacles,
 		std::list<std::unique_ptr<Enemy>>& enemies) const;
 };

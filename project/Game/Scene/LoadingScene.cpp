@@ -98,15 +98,15 @@ void LoadingScene::Initialize() {
 	warpPlayer_->Initialize("vf-15c/scene.gltf");
 	warpPlayer_->SetScale({ 0.28f, 0.28f, 0.28f });
 	// エンジン部分のスラスターエフェクトを超音速ワープ用に通常時より大幅に強化発光
-	if (warpPlayer_->GetBoosterEffect()) {
-		BoosterEffect::EffectSettings settings = warpPlayer_->GetBoosterEffect()->GetEffectSettings();
+	if (const BoosterEffect* booster = warpPlayer_->GetBoosterEffect()) {
+		BoosterEffect::EffectSettings settings = booster->GetEffectSettings();
 		// 少し引いた後方視点でも、ノズルから続く炎と光跡を読み取れる強さにする。
 		settings.brightness = 5.6f;
 		settings.glowScale = 3.2f;
 		settings.lengthScale = 4.0f;
 		settings.boostWidthMultiplier = 1.8f;
 		settings.boostLengthMultiplier = 2.2f;
-		warpPlayer_->GetBoosterEffect()->SetEffectSettings(settings);
+		warpPlayer_->SetBoosterEffectSettings(settings);
 	}
 
 	// 3. パーティクルエフェクトの追加（スピードライン＆プラズマ）

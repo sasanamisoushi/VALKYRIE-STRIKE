@@ -20,7 +20,7 @@ public:
 
 	//getter
 	Camera *GetActiveCamera() const {
-		if (cameras_.empty()) return nullptr;
+		if (activeIndex_ >= cameras_.size()) return nullptr;
 		return cameras_[activeIndex_].get();
 	}
 	const Matrix4x4 &GetViewMatrix() const { return cameras_[activeIndex_]->GetViewMatrix(); }

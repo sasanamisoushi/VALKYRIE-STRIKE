@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 #include "Enemy.h"
 #include "Game/combat/JammingState.h"
 #include <array>
@@ -10,7 +11,7 @@ public:
     ~JammerEnemy() override = default;
 
     void Initialize(const Vector3 &position) override;
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
     void Draw() override;
     void DrawTransparent() override;
     void UpdateModel() override;

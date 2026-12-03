@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include "engine/math/MyMath.h"
 
@@ -37,7 +38,7 @@ struct TutorialRequirements;
 struct EditorPreviewResetContext {
 	const char* playerModelName = nullptr;
 	bool isDebugCameraActive = false;
-	bool* isEditorPreviewPlaying = nullptr;
+	std::function<void()> stopPreview;
 	Camera* camera = nullptr;
 	Player* player = nullptr;
 	ParticleManager* particleManager = nullptr;
@@ -70,17 +71,14 @@ struct TutorialSessionContext {
 	int defeatedEnemyCount = 0;
 	int gameplayElapsedFrames = 0;
 	Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	const std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	EnemySpawnManager* enemySpawnManager = nullptr;
-	BossEncounterState* bossEncounterState = nullptr;
+	ObjectView<const Obstacle> obstacles = nullptr;
 	const TargetSelectionState* targetSelection = nullptr;
 	TutorialPhaseController* tutorialController = nullptr;
 	TutorialProgressTracker* tutorialProgress = nullptr;
 	const TutorialRequirements* tutorialRequirements = nullptr;
 	TutorialGoalMarker* tutorialGoalMarker = nullptr;
-	std::function<void()> clearAllEnemyReferences;
+	bool combatTargetsDefeated = false;
+	std::function<void()> beginCombatTargets;
 };
 
 class IntroBoostState;
@@ -92,22 +90,18 @@ struct InitialStageTransitionContext {
 	bool isAutoFlightMode = false;
 	bool isAttractDemoMode = false;
 	Player* player = nullptr;
-	std::list<std::unique_ptr<Enemy>>* enemies = nullptr;
-	std::vector<EnemySpawnData>* enemySpawns = nullptr;
-	EnemySpawnManager* enemySpawnManager = nullptr;
-	BossEncounterState* bossEncounterState = nullptr;
 	TutorialPhaseController* tutorialController = nullptr;
 	TutorialProgressTracker* tutorialProgress = nullptr;
 	TutorialGoalMarker* tutorialGoalMarker = nullptr;
 	WarpExitPresentationState* warpExitPresentation = nullptr;
 	IntroBoostState* introBoostState = nullptr;
-	std::function<void()> clearAllEnemyReferences;
+	std::function<void()> clearCombatants;
 };
 
 struct WarpActivationContext {
 	Camera* camera = nullptr;
 	Player* player = nullptr;
-	std::list<std::unique_ptr<Obstacle>>* obstacles = nullptr;
+	std::function<void()> prepareStageObstacles;
 	TitleLaunchState* titleLaunchState = nullptr;
 	TitleBackgroundEnemyState* titleBackgroundEnemyState = nullptr;
 	IntroBoostState* introBoostState = nullptr;
@@ -119,12 +113,9 @@ struct WarpActivationContext {
 	TutorialPhaseController* tutorialController = nullptr;
 	TutorialProgressTracker* tutorialProgress = nullptr;
 	TutorialGoalMarker* tutorialGoalMarker = nullptr;
-	int* defeatedEnemyCount = nullptr;
-	int* gameplayElapsedFrames = nullptr;
-	bool* isEditorPreviewPlaying = nullptr;
-	float* warpFadeInAlpha = nullptr;
 	std::function<void()> reloadSceneJson;
 	std::function<void()> applyAudioSettings;
+	std::function<void()> resetSessionProgress;
 };
 
 // ポーズ・タイトル帰還遷移・チュートリアル進行・エディタプレビューリセットのセッション制御を担う。
@@ -144,6 +135,4 @@ public:
 	// チュートリアル完了により CLEAR シーンへ遷移すべきなら true を返す。
 	bool UpdateTutorial(const TutorialSessionContext& context) const;
 
-private:
-	void BeginTutorialCombat(const TutorialSessionContext& context) const;
 };

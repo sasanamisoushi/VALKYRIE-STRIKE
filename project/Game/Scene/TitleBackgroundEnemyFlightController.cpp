@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "TitleBackgroundEnemyFlightController.h"
 
 #include "TitleBackgroundEnemyState.h"
@@ -26,7 +27,7 @@ namespace {
 }
 
 void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, Camera& camera,
-	const std::list<std::unique_ptr<Obstacle>>& obstacles, TitleBackgroundEnemyState& state,
+	ObjectView<const Obstacle> obstacles, TitleBackgroundEnemyState& state,
 	int titleBackgroundFrame) const {
 	const float time = static_cast<float>(titleBackgroundFrame) * (1.0f / 60.0f);
 	const Vector3 forward = NormalizeOr(player.GetForwardVector(), { 0.0f, 0.0f, 1.0f });
@@ -75,7 +76,7 @@ void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, 
 		candidatePosition.y += right.y * (sideSign * 28.0f);
 		candidatePosition.z += right.z * (sideSign * 28.0f);
 		if (const auto stageBoundsIt = std::find_if(obstacles.begin(), obstacles.end(),
-			[](const std::unique_ptr<Obstacle>& obstacle) { return obstacle && obstacle->IsStageBounds(); });
+			[](const Obstacle* obstacle) { return obstacle && obstacle->IsStageBounds(); });
 			stageBoundsIt != obstacles.end()) {
 			const Vector3 center = (*stageBoundsIt)->GetPosition();
 			const Vector3 halfExtents = (*stageBoundsIt)->GetWorldHalfExtents();
@@ -95,7 +96,7 @@ void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, 
 	}
 
 	if (const auto stageBoundsIt = std::find_if(obstacles.begin(), obstacles.end(),
-		[](const std::unique_ptr<Obstacle>& obstacle) { return obstacle && obstacle->IsStageBounds(); });
+		[](const Obstacle* obstacle) { return obstacle && obstacle->IsStageBounds(); });
 		stageBoundsIt != obstacles.end()) {
 		const Vector3 center = (*stageBoundsIt)->GetPosition();
 		const Vector3 halfExtents = (*stageBoundsIt)->GetWorldHalfExtents();

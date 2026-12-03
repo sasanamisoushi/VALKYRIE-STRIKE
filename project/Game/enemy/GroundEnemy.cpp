@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "GroundEnemy.h"
 #include "3D/Object3dCommon.h"
 #include "Game/enemy/EnemyBulletManager.h"
@@ -211,11 +212,11 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     SyncModelTransform();
 }
 
-void GroundEnemy::OnSpawned(const std::list<std::unique_ptr<Obstacle>>& obstacles) {
+void GroundEnemy::OnSpawned(ObjectView<const Obstacle> obstacles) {
     SnapToGround(obstacles);
 }
 
-void GroundEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void GroundEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
     if (IsDead()) return;
 
     // 撃破後も即座に削除せず、慣性滑走と誘爆が完了するまで表示し続ける。

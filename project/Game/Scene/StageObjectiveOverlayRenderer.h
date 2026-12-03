@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Utility/ObjectView.h"
 
 #include <list>
 #include <memory>
@@ -10,6 +11,6 @@ class Player;
 class StageObjectiveOverlayRenderer {
 public:
 	void Draw(bool enabled, const Player* player,
-		const std::list<std::unique_ptr<Enemy>>& enemies, bool isBossObjective,
+		ObjectView<const Enemy> enemies, bool isBossObjective,
 		float screenWidth, float screenHeight) const;
 };

@@ -1,3 +1,4 @@
+#include "engine/Utility/ObjectView.h"
 #include "JammerEnemy.h"
 #include "3D/Object3dCommon.h"
 #include "3D/ModelManager.h"
@@ -55,7 +56,7 @@ void JammerEnemy::Initialize(const Vector3 &position) {
     UpdateModel();
 }
 
-void JammerEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, const std::list<std::unique_ptr<Obstacle>> &obstacles) {
+void JammerEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
     // 移動AIは共有するが、通常弾ではなく磁場を武器として使う。
     if (!stationaryTestMode_) Enemy::Update(playerPos, nullptr, obstacles);
     if (IsDead()) return;

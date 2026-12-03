@@ -1,3 +1,4 @@
+#include <cmath>
 #include "GameplayBalanceSettingsManager.h"
 #include "Game/enemy/JammerEnemy.h"
 
@@ -28,6 +29,18 @@ void GameplayBalanceSettingsManager::Set(
 }
 
 void GameplayBalanceSettingsManager::ClampMissileSettings(GameplayBalanceMissileSettings& missileSettings) {
+	const GameplayBalanceMissileSettings defaults{};
+	if (!std::isfinite(missileSettings.normalSpeed)) missileSettings.normalSpeed = defaults.normalSpeed;
+	if (!std::isfinite(missileSettings.normalHomingStrength)) missileSettings.normalHomingStrength = defaults.normalHomingStrength;
+	if (!std::isfinite(missileSettings.normalScale)) missileSettings.normalScale = defaults.normalScale;
+	if (!std::isfinite(missileSettings.normalCollisionRadius)) missileSettings.normalCollisionRadius = defaults.normalCollisionRadius;
+	if (!std::isfinite(missileSettings.homingSpeed)) missileSettings.homingSpeed = defaults.homingSpeed;
+	if (!std::isfinite(missileSettings.homingStrength)) missileSettings.homingStrength = defaults.homingStrength;
+	if (!std::isfinite(missileSettings.homingScale)) missileSettings.homingScale = defaults.homingScale;
+	if (!std::isfinite(missileSettings.homingCollisionRadius)) missileSettings.homingCollisionRadius = defaults.homingCollisionRadius;
+	if (!std::isfinite(missileSettings.homingTrailWidth)) missileSettings.homingTrailWidth = defaults.homingTrailWidth;
+	if (!std::isfinite(missileSettings.muzzleOffset)) missileSettings.muzzleOffset = defaults.muzzleOffset;
+
 	missileSettings.normalSpeed = std::clamp(missileSettings.normalSpeed, 0.01f, 10.0f);
 	missileSettings.normalHomingStrength = std::clamp(missileSettings.normalHomingStrength, 0.0f, 1.0f);
 	missileSettings.normalScale = std::clamp(missileSettings.normalScale, 0.01f, 5.0f);

@@ -41,6 +41,9 @@ SkinCluster& SkinCluster::operator=(SkinCluster&& other) noexcept {
 	}
 
 	ReleaseDescriptorIndices();
+	modelCommon_ = std::exchange(other.modelCommon_, nullptr);
+	outputVertexResource_ = std::move(other.outputVertexResource_);
+	vertexCount_ = std::exchange(other.vertexCount_, 0);
 	inverseBindMatrices = std::move(other.inverseBindMatrices);
 	paletteResource = std::move(other.paletteResource);
 	mappedPalette = other.mappedPalette;
@@ -464,9 +467,18 @@ void Model::UpdateLineVertices(const std::vector<VertexData>& lines) {
 }
 
 SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton) {
+	return SkinCluster::Create(modelData, skeleton, modelCommon_, inputVertexResource.Get(), vertexResource.Get());
+}
+
+SkinCluster SkinCluster::Create(const ModelData& modelData, const Skeleton& skeleton, ModelCommon* modelCommon_, ID3D12Resource* inputVertexResource, ID3D12Resource* vertexResource) {
+	MyMath mathStorage;
+	MyMath* math = &mathStorage;
 	SkinCluster skinCluster;
 	skinCluster.isValid = false;
-	if (!modelData.isSkinned || modelData.boneNames.empty()) return skinCluster;
+	if (!modelCommon_ || !inputVertexResource || !vertexResource || !modelData.isSkinned || modelData.boneNames.empty()) return skinCluster;
+	skinCluster.modelCommon_ = modelCommon_;
+	skinCluster.outputVertexResource_ = vertexResource;
+	skinCluster.vertexCount_ = static_cast<uint32_t>(modelData.vertices.size());
 
 	// ボーンインデックスの最大値をチェックして、パレットサイズを確定する
 	uint32_t maxBoneIndex = 0;
@@ -532,11 +544,11 @@ SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton) {
 	
 	// 入力頂点SRV (t1)
 	skinCluster.srvIndexInputVertex = srvManager->Allocate();
-	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexInputVertex, inputVertexResource.Get(), static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
+	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexInputVertex, inputVertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
 
 	// 出力頂点UAV (u0)
 	skinCluster.uavIndexOutputVertex = srvManager->Allocate();
-	srvManager->CreateUAVforStructuredBuffer(skinCluster.uavIndexOutputVertex, vertexResource.Get(), static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
+	srvManager->CreateUAVforStructuredBuffer(skinCluster.uavIndexOutputVertex, vertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
 
 	// パレットSRV (t0)
 	skinCluster.srvIndexPalette = srvManager->Allocate();
@@ -547,35 +559,46 @@ SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton) {
 }
 
 void Model::UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton) {
-	if (!skinCluster.isValid || !skinCluster.mappedPalette) return;
+	skinCluster.UpdatePose(skeleton);
+}
 
-	for (size_t i = 0; i < skinCluster.boneIndexToJointIndex.size(); ++i) {
-		int32_t jointIndex = skinCluster.boneIndexToJointIndex[i];
+void SkinCluster::UpdatePose(const Skeleton& skeleton) {
+	MyMath mathStorage;
+	MyMath* math = &mathStorage;
+	if (!isValid || !mappedPalette) return;
+
+	for (size_t i = 0; i < boneIndexToJointIndex.size(); ++i) {
+		int32_t jointIndex = boneIndexToJointIndex[i];
 		if (jointIndex >= 0 && jointIndex < static_cast<int32_t>(skeleton.joints.size())) {
 			Matrix4x4 skeletonSpaceMatrix = skeleton.joints[jointIndex].skeletonSpaceMatrix;
 			// InverseBind * SkeletonSpace
-			Matrix4x4 paletteMatrix = math->Multiply(skinCluster.inverseBindMatrices[i], skeletonSpaceMatrix);
+			Matrix4x4 paletteMatrix = math->Multiply(inverseBindMatrices[i], skeletonSpaceMatrix);
 			
 			// NaNチェック
 			if (std::isnan(paletteMatrix.m[0][0])) {
 				paletteMatrix = math->MakeIdentity4x4();
 			}
 			
-			skinCluster.mappedPalette[i].skeletonSpaceMatrix = paletteMatrix;
+			mappedPalette[i].skeletonSpaceMatrix = paletteMatrix;
 		} else {
-			skinCluster.mappedPalette[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
+			mappedPalette[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
 		}
 	}
 	// 更新されたのでスキニングが必要
-	skinCluster.isUpdated = false;
+	isUpdated = false;
 }
 
 bool Model::Skinning(SkinCluster& skinCluster) {
-	if (!skinCluster.isValid || !modelData.isSkinned) return false;
-	// すでにこのフレームでスキニング済みならスキップ
-	if (skinCluster.isUpdated) return false;
+	return modelData.isSkinned && skinCluster.Dispatch();
+}
 
-	uint32_t vertexCount = static_cast<uint32_t>(modelData.vertices.size());
+bool SkinCluster::Dispatch() {
+	ID3D12Resource* vertexResource = outputVertexResource_.Get();
+	const uint32_t vertexCount = vertexCount_;
+	if (!isValid) return false;
+	// すでにこのフレームでスキニング済みならスキップ
+	if (isUpdated) return false;
+
 	if (vertexCount == 0 || vertexCount > 1000000) return false; // 異常な頂点数はスキップ
 
 	ID3D12GraphicsCommandList* commandList = modelCommon_->GetDxCommon()->GetCommandList();
@@ -585,7 +608,7 @@ bool Model::Skinning(SkinCluster& skinCluster) {
 	D3D12_RESOURCE_BARRIER barrier = {};
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Transition.pResource = vertexResource.Get();
+	barrier.Transition.pResource = vertexResource;
 	barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER; 
 	barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
@@ -596,14 +619,14 @@ bool Model::Skinning(SkinCluster& skinCluster) {
 	commandList->SetPipelineState(modelCommon_->GetSkinningPipelineState());
 
 	// 記述子テーブルのセット
-	srvManager->SetComputeRootDescriptorTable(0, skinCluster.srvIndexPalette);
-	srvManager->SetComputeRootDescriptorTable(1, skinCluster.srvIndexInputVertex);
-	srvManager->SetComputeRootDescriptorTable(2, skinCluster.uavIndexOutputVertex);
-	commandList->SetComputeRootConstantBufferView(3, skinCluster.skinningInfoResource->GetGPUVirtualAddress());
+	srvManager->SetComputeRootDescriptorTable(0, srvIndexPalette);
+	srvManager->SetComputeRootDescriptorTable(1, srvIndexInputVertex);
+	srvManager->SetComputeRootDescriptorTable(2, uavIndexOutputVertex);
+	commandList->SetComputeRootConstantBufferView(3, skinningInfoResource->GetGPUVirtualAddress());
 
 	// ボーン数が0の場合はスキップ (skinningInfo はこの関数の冒頭で定義すべき)
 	if (vertexCount == 0) {
-		skinCluster.isUpdated = true;
+		isUpdated = true;
 		return true; 
 	}
 
@@ -614,19 +637,19 @@ bool Model::Skinning(SkinCluster& skinCluster) {
 	// 1. 書き込み完了を待機 (UAV Barrier)
 	D3D12_RESOURCE_BARRIER uavBarrier = {};
 	uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-	uavBarrier.UAV.pResource = vertexResource.Get();
+	uavBarrier.UAV.pResource = vertexResource;
 	commandList->ResourceBarrier(1, &uavBarrier);
 
 	// 2. 状態を遷移 (Transition Barrier)
 	D3D12_RESOURCE_BARRIER transBarrier = {};
 	transBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	transBarrier.Transition.pResource = vertexResource.Get();
+	transBarrier.Transition.pResource = vertexResource;
 	transBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	transBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 	commandList->ResourceBarrier(1, &transBarrier);
 
 	// 実行済みフラグを立てる
-	skinCluster.isUpdated = true;
+	isUpdated = true;
 	return true;
 }
 
