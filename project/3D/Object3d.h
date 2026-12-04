@@ -31,7 +31,7 @@ struct CameraForGPU {
 	Vector3 worldPosition;
 };
 
-// 環境マップの設定構造体（HLSLと合わせる）
+// 環境マップ・クリップ面・距離フォグの設定構造体（HLSLと合わせる）
 struct EnvMapParam {
 	int32_t enable;
 	float weight;
@@ -40,7 +40,15 @@ struct EnvMapParam {
 	// 0 未満のピクセルを描画しない。演出用にオブジェクト単位で利用する。
 	Vector4 clipPlane = { 0.0f, 0.0f, 0.0f, 0.0f };
 	int32_t clipPlaneEnabled = 0;
-	float clipPlanePadding[3] = {};
+	float fogStart = 420.0f;
+	float fogEnd = 1650.0f;
+	int32_t fogEnabled = 0;
+	Vector3 fogColor = { 0.68f, 0.78f, 0.88f };
+	float fogPadding = 0.0f;
+	int32_t heightFogEnabled = 0;
+	float heightFogBottom = 52.0f;
+	float heightFogTop = 155.0f;
+	float heightFogStrength = 0.78f;
 };
 
 class Object3d {
@@ -110,6 +118,8 @@ public:
 	}
 	Model* GetModel() { return model; }
 	const Model* GetModel() const { return model; }
+	void SetFogEnabled(bool enabled) { fogEnabled_ = enabled; }
+	bool IsFogEnabled() const { return fogEnabled_; }
 
 private:
 	EulerTransform transform{};
@@ -150,4 +160,6 @@ private:
 
 	bool useQuaternion_ = false;
 	Quaternion quaternionRotate_ = {0.0f, 0.0f, 0.0f, 1.0f};
+	// 通常オブジェクトは霧を使わない。遠景の湖面・山並みだけが明示的に有効化する。
+	bool fogEnabled_ = false;
 };

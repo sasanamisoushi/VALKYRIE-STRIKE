@@ -14,6 +14,7 @@
 #include "engine/Scene/SceneManager.h"
 #include "engine/math/MyMath.h"
 #include "Game/obstacle/Obstacle.h"
+#include "3D/Object3dCommon.h"
 #include "externals/json.hpp"
 #include <Windows.h>
 #include <cstdio>
@@ -122,6 +123,47 @@ void GamePlayUIManager::UpdateUI(EditorPanels panels) {
 			ImGui::Text("描画三角形: %llu", static_cast<unsigned long long>(terrainStats.drawnTriangles));
 			ImGui::TextDisabled("旧3x3高詳細タイルなら: %llu 三角形", static_cast<unsigned long long>(terrainStats.legacyNineTileTriangles));
 			ImGui::Text("地面処理時間: %.3f ms", terrainStats.updateMilliseconds);
+
+			if (ImGui::TreeNode("外周平面・遠景フォグ・遠景山並み")) {
+				Obstacle::FarTerrainSettings farSettings = Obstacle::GetFarTerrainSettings();
+				bool farChanged = false;
+				ImGui::Text("外周平面（Step 2）");
+				farChanged |= ImGui::SliderFloat("外周平面の高さ調整", &farSettings.apronHeightOffset, -15.0f, 20.0f, "%.2f m");
+				farChanged |= ImGui::SliderFloat("外周平面の広さ倍率", &farSettings.apronExtentMultiplier, 2.0f, 24.0f, "%.1f 倍");
+				ImGui::TextDisabled("外周地面は単色＋フォグで描画（UVタイリングは不要）");
+				farChanged |= ImGui::ColorEdit3("外周平面の色調", &farSettings.apronTint.x);
+				farChanged |= ImGui::Checkbox("外周を霧の湖面にする", &farSettings.apronLakeEnabled);
+				farChanged |= ImGui::SliderFloat("湖面の揺れ速度", &farSettings.apronWaveSpeed, 0.0f, 1.2f, "%.2f");
+				ImGui::Separator();
+				ImGui::Text("遠景ローポリ山並み（Step 4）");
+				farChanged |= ImGui::Checkbox("遠景山並みを表示", &farSettings.enableDistantMountains);
+				farChanged |= ImGui::SliderFloat("山並みリング半径", &farSettings.mountainRingRadius, 300.0f, 1800.0f, "%.0f m");
+				farChanged |= ImGui::SliderFloat("山並みの高さ", &farSettings.mountainPeakHeight, 20.0f, 320.0f, "%.0f m");
+				farChanged |= ImGui::ColorEdit3("山並みの色調", &farSettings.mountainTint.x);
+				farChanged |= ImGui::Checkbox("外周・山・地形境界をワイヤー表示", &farSettings.debugWireframe);
+				ImGui::TextDisabled("黄: 地形境界 / 青: 湖面外周 / 紫: 山リング");
+				if (farChanged) {
+					Obstacle::SetFarTerrainSettings(farSettings);
+				}
+
+				ImGui::Separator();
+				ImGui::Text("遠景フォグ（湖面・山並みのみ）");
+				ImGui::TextDisabled("通常の地形・プレイヤー・敵には適用されません。");
+				Object3dCommon::FogSettings fogSettings = Object3dCommon::GetInstance()->GetFogSettings();
+				bool fogChanged = false;
+				fogChanged |= ImGui::Checkbox("距離フォグを有効化", &fogSettings.enabled);
+				fogChanged |= ImGui::SliderFloat("フォグ開始距離", &fogSettings.start, 0.0f, 1500.0f, "%.0f m");
+				fogChanged |= ImGui::SliderFloat("フォグ終了距離", &fogSettings.end, 50.0f, 3000.0f, "%.0f m");
+				fogChanged |= ImGui::ColorEdit3("フォグ色（地平線）", &fogSettings.color.x);
+				fogChanged |= ImGui::Checkbox("高さフォグを有効化", &fogSettings.heightEnabled);
+				fogChanged |= ImGui::SliderFloat("霧が最も濃い高さ", &fogSettings.heightBottom, 0.0f, 250.0f, "%.0f m");
+				fogChanged |= ImGui::SliderFloat("高さフォグの消える高さ", &fogSettings.heightTop, fogSettings.heightBottom + 1.0f, 500.0f, "%.0f m");
+				fogChanged |= ImGui::SliderFloat("高さフォグの濃さ", &fogSettings.heightStrength, 0.0f, 1.0f, "%.2f");
+				if (fogChanged) {
+					Object3dCommon::GetInstance()->SetFogSettings(fogSettings);
+				}
+				ImGui::TreePop();
+			}
 		}
 
 		if (currentEngineSettingsTarget_ == 3) {
