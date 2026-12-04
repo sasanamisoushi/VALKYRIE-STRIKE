@@ -132,6 +132,26 @@ void Object3d::Draw() {
 		object3dCommon->SetLineDrawSettings();
 	}
 
+	// 静止オブジェクトでもカメラ移動と距離フォグ設定が即座に反映されるよう描画直前に同期する。
+	Camera* activeCamera = object3dCommon->GetDefaultCamera();
+	if (!activeCamera) {
+		activeCamera = camera;
+	}
+	if (activeCamera && cameraData) {
+		cameraData->worldPosition = activeCamera->GetTranslate();
+	}
+	if (envMapParamData_) {
+		const auto& fog = object3dCommon->GetFogSettings();
+		envMapParamData_->fogEnabled = (fog.enabled && fogEnabled_) ? 1 : 0;
+		envMapParamData_->fogStart = fog.start;
+		envMapParamData_->fogEnd = fog.end;
+		envMapParamData_->fogColor = fog.color;
+		envMapParamData_->heightFogEnabled = fog.heightEnabled ? 1 : 0;
+		envMapParamData_->heightFogBottom = fog.heightBottom;
+		envMapParamData_->heightFogTop = fog.heightTop;
+		envMapParamData_->heightFogStrength = fog.heightStrength;
+	}
+
 	// スキニング実行
 	if (skinCluster.IsValid()) {
 		if (model->Skinning(skinCluster)) {
@@ -229,6 +249,8 @@ void Object3d::CreateEnvMapParamData() {
 	envMapParamData_->weight = 0.3f;   // 30%の反射
 	envMapParamData_->clipPlane = { 0.0f, 0.0f, 0.0f, 0.0f };
 	envMapParamData_->clipPlaneEnabled = 0;
+	envMapParamData_->fogEnabled = 0;
+	envMapParamData_->heightFogEnabled = 0;
 }
 
 void Object3d::SetModel(const std::string &filepath) {

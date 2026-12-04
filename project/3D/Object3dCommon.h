@@ -1,9 +1,21 @@
 #pragma once
+#include <algorithm>
 #include <engine/Graphics/DirectXCommon.h>
 #include "engine/Camera/Camera.h"
 
 class Object3dCommon {
 public:
+	struct FogSettings {
+		bool enabled = true;
+		float start = 420.0f;
+		float end = 1650.0f;
+		Vector3 color = { 0.68f, 0.78f, 0.88f };
+		// 地形の裾野・湖面を霞ませる高さフォグ。bottom 以下で最大、top で消える。
+		bool heightEnabled = true;
+		float heightBottom = 52.0f;
+		float heightTop = 155.0f;
+		float heightStrength = 0.78f;
+	};
 
 	// シングルトンインスタンスの取得
 	static Object3dCommon *GetInstance();
@@ -45,6 +57,20 @@ public:
 	//getter
 	Camera *GetDefaultCamera()const { return defaultCamera; }
 
+	void SetFogSettings(const FogSettings& settings) {
+		fogSettings_.enabled = settings.enabled;
+		fogSettings_.start = (std::max)(0.0f, settings.start);
+		fogSettings_.end = (std::max)(fogSettings_.start + 1.0f, settings.end);
+		fogSettings_.color.x = std::clamp(settings.color.x, 0.0f, 1.0f);
+		fogSettings_.color.y = std::clamp(settings.color.y, 0.0f, 1.0f);
+		fogSettings_.color.z = std::clamp(settings.color.z, 0.0f, 1.0f);
+		fogSettings_.heightEnabled = settings.heightEnabled;
+		fogSettings_.heightBottom = settings.heightBottom;
+		fogSettings_.heightTop = (std::max)(settings.heightBottom + 1.0f, settings.heightTop);
+		fogSettings_.heightStrength = std::clamp(settings.heightStrength, 0.0f, 1.0f);
+	}
+	const FogSettings& GetFogSettings() const { return fogSettings_; }
+
 private:
 
 	//コンストラクタを隠蔽・コピー禁止にする
@@ -81,5 +107,6 @@ private:
 	Microsoft::WRL::ComPtr<IDxcBlob> speedTrailPixelShaderBlob;
 
 	Camera *defaultCamera = nullptr;
+	FogSettings fogSettings_{};
 };
 
