@@ -41,7 +41,7 @@ struct Camera
 };
 ConstantBuffer<Camera> gCamera : register(b2);
 
-// 環境マップ用の設定パラメータ (b3レジスタ)
+// 環境マップ・クリップ面・距離フォグ用の設定パラメータ (b3レジスタ)
 struct EnvMapParam
 {
     int32_t enable; // 0:OFF, 1:ON
@@ -49,7 +49,15 @@ struct EnvMapParam
     float32_t2 padding;
     float32_t4 clipPlane;
     int32_t clipPlaneEnabled;
-    float32_t3 clipPlanePadding;
+    float32_t fogStart;
+    float32_t fogEnd;
+    int32_t fogEnabled;
+    float32_t3 fogColor;
+    float32_t fogPadding;
+	int32_t heightFogEnabled;
+	float32_t heightFogBottom;
+	float32_t heightFogTop;
+	float32_t heightFogStrength;
 };
 ConstantBuffer<EnvMapParam> gEnvMapParam : register(b3);
 
@@ -153,7 +161,16 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     }
     
     float4 transformedUV = mul(float32_t4(input.texcoord, 0.0f, 1.0f), gMaterial.uvTransform);
+    // 地形接続専用。元地形でサンプリングしたUVを縁に沿って引き継ぎ、
+    // 外側へは反復せず暗い地面色へ変えるため、Clamp由来の縞模様を作らない。
+    const bool terrainConnection = gMaterial.proceduralEnergyScanStyle == 7;
+    const float32_t connectionBlend = terrainConnection ? saturate(input.color.a) : 1.0f;
     float32_t4 textureColor = gTexture.Sample(gSampler, transformedUV.xy);
+    if (terrainConnection)
+    {
+        textureColor.rgb = lerp(textureColor.rgb, float32_t3(0.15f, 0.28f, 0.12f), connectionBlend);
+        textureColor.a = 1.0f;
+    }
     float32_t3 toEye = normalize(gCamera.worldPosition - input.worldPosition);
     float32_t3 surfaceNormal = normalize(input.normal);
 
@@ -231,6 +248,21 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     else
     {
         output.color.rgb = gMaterial.color.rgb * textureColor.rgb * input.color.rgb;
+    }
+
+    // 外周平面だけを湖・雲霧の下地として描く。低コストの2三角形でも、
+    // 緩い波紋と淡い反射があることで地形の切れ目が水面へ自然に繋がる。
+    if (gMaterial.proceduralEnergyScanStyle == 6)
+    {
+        const float32_t time = gMaterial.proceduralEnergyTime;
+        const float32_t waveA = sin(input.worldPosition.x * 0.018f + time * 1.40f);
+        const float32_t waveB = sin(input.worldPosition.z * 0.024f - time * 1.05f);
+        const float32_t wave = waveA * 0.5f + waveB * 0.5f;
+        const float32_t facing = pow(1.0f - saturate(abs(dot(surfaceNormal, toEye))), 3.0f);
+        const float32_t shimmer = saturate(wave * 0.5f + 0.5f) * 0.16f + facing * 0.30f;
+        const float32_t3 deepWater = float32_t3(0.025f, 0.12f, 0.16f);
+        const float32_t3 shallowWater = float32_t3(0.16f, 0.40f, 0.43f);
+        output.color.rgb = lerp(deepWater, shallowWater, shimmer);
     }
 
     // 薄いエネルギー面は、正面よりも縁を明るくすることで膜らしく見せる。
@@ -322,6 +354,11 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     // ベース面はほぼ透明にし、格子・走査線・縁の部分だけを濃く描く。
     // Alpha をここで最後にまとめることで、上のエネルギー模様の不透明度が上書きされない。
     output.color.a = saturate(gMaterial.color.a * textureColor.a * input.color.a * verticalEdgeFade + energyAlphaBoost);
+    if (terrainConnection)
+    {
+        // 頂点αは接続のブレンド量。実際の地面は全域で不透明かつ深度書き込みあり。
+        output.color.a = 1.0f;
+    }
     
     //textureのa値が閾値以下のときにPixelを破棄
     if (textureColor.a <= gMaterial.alphaReference)
@@ -340,6 +377,30 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     {
         discard;
     }
+
+    // 距離フォグ：外周平面や遠景の端を空の色へ自然に溶かす。
+    if (gEnvMapParam.fogEnabled != 0)
+    {
+        float32_t dist = distance(gCamera.worldPosition, input.worldPosition);
+        float32_t fogRange = max(gEnvMapParam.fogEnd - gEnvMapParam.fogStart, 0.001f);
+        float32_t fogFactor = saturate((dist - gEnvMapParam.fogStart) / fogRange);
+		// 高さフォグは谷・湖面・地形の裾野で強く、上空へ行くほど消える。
+		// 近距離で即座に濃くすると、霧なしの衝突地形との境界が帯状に見える。
+		// そのため距離フォグの開始距離まで徐々に有効化し、地面から自然に立ち上げる。
+		if (gEnvMapParam.heightFogEnabled != 0)
+		{
+			float32_t heightRange = max(gEnvMapParam.heightFogTop - gEnvMapParam.heightFogBottom, 0.001f);
+			float32_t lowAltitude = 1.0f - saturate((input.worldPosition.y - gEnvMapParam.heightFogBottom) / heightRange);
+			float32_t heightFogNearFadeStart = gEnvMapParam.fogStart * 0.35f;
+			float32_t heightFogDistanceFade = smoothstep(heightFogNearFadeStart, gEnvMapParam.fogStart, dist);
+			fogFactor = max(fogFactor, lowAltitude * gEnvMapParam.heightFogStrength * heightFogDistanceFade);
+		}
+        // 中央地形の縁では霧0から始め、接続地面の外側へ徐々に増やす。
+        // カメラからの距離だけで境界に急な白帯を作らない。
+        fogFactor *= connectionBlend;
+        output.color.rgb = lerp(output.color.rgb, gEnvMapParam.fogColor, fogFactor);
+    }
+
     return output;
 }
 

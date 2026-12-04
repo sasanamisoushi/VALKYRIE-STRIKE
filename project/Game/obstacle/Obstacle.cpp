@@ -95,18 +95,43 @@ void Obstacle::Draw() {
 }
 
 Obstacle::TerrainTilingStats Obstacle::terrainTilingStats_{};
+Obstacle::FarTerrainSettings Obstacle::farTerrainSettings_{};
 
 Obstacle::TerrainTilingStats Obstacle::GetTerrainTilingStats() {
     return terrainTilingStats_;
 }
 
+const Obstacle::FarTerrainSettings& Obstacle::GetFarTerrainSettings() {
+    return farTerrainSettings_;
+}
+
+void Obstacle::SetFarTerrainSettings(const FarTerrainSettings& settings) {
+    farTerrainSettings_.apronHeightOffset = std::clamp(settings.apronHeightOffset, -30.0f, 30.0f);
+    farTerrainSettings_.apronExtentMultiplier = std::clamp(settings.apronExtentMultiplier, 2.0f, 30.0f);
+    farTerrainSettings_.apronUvTiling = std::clamp(settings.apronUvTiling, 1.0f, 256.0f);
+    farTerrainSettings_.apronTint.x = std::clamp(settings.apronTint.x, 0.0f, 1.0f);
+    farTerrainSettings_.apronTint.y = std::clamp(settings.apronTint.y, 0.0f, 1.0f);
+    farTerrainSettings_.apronTint.z = std::clamp(settings.apronTint.z, 0.0f, 1.0f);
+	farTerrainSettings_.apronLakeEnabled = settings.apronLakeEnabled;
+	farTerrainSettings_.apronWaveSpeed = std::clamp(settings.apronWaveSpeed, 0.0f, 2.0f);
+    farTerrainSettings_.enableDistantMountains = settings.enableDistantMountains;
+    farTerrainSettings_.mountainRingRadius = std::clamp(settings.mountainRingRadius, 250.0f, 2400.0f);
+    farTerrainSettings_.mountainPeakHeight = std::clamp(settings.mountainPeakHeight, 10.0f, 500.0f);
+    farTerrainSettings_.mountainTint.x = std::clamp(settings.mountainTint.x, 0.0f, 1.0f);
+    farTerrainSettings_.mountainTint.y = std::clamp(settings.mountainTint.y, 0.0f, 1.0f);
+    farTerrainSettings_.mountainTint.z = std::clamp(settings.mountainTint.z, 0.0f, 1.0f);
+	farTerrainSettings_.debugWireframe = settings.debugWireframe;
+}
+
 void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frustumPlanes[6]) {
+	(void)focusPosition; // 地形の継ぎ目は固定。カメラ／プレイヤーの移動で再配置しない。
     if (!isTerrainModel_ || !object_ || !object_->GetModel()) {
         Draw();
         return;
     }
 
     const auto start = std::chrono::steady_clock::now();
+	farTerrainVisualTime_ += farTerrainSettings_.apronWaveSpeed / 60.0f;
     terrainTilingStats_ = {};
     const Vector3 halfExtent = GetWorldHalfExtents();
     const Model* terrainModel = object_->GetModel();
@@ -114,44 +139,341 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
     const uint64_t terrainTriangles = !terrainData.indices.empty()
         ? terrainData.indices.size() / 3 : terrainData.vertices.size() / 3;
     terrainTilingStats_.legacyNineTileTriangles = terrainTriangles * 9;
+	const Vector3 terrainCenter = GetOBB().center;
 
-    // 高密度の地形を複製すると段差もGPU負荷も9倍になるため、外周は2三角形の
-    // 遠景平面へ置き換える。元地形と少し重ね、下側へ配置して細い隙間を隠す。
+    // 外周平面（Step 2）：2三角形の広大な平面を沈めた外周と谷間の間に配置し、
+    // 距離フォグで地平線へ溶かす。
     constexpr char kFarTerrainModelName[] = "TerrainFarField";
-    constexpr float kApronBelowTerrain = 0.15f;
     if (!farTerrainApron_) {
         ModelManager::GetInstance()->CreatePlaneModel(kFarTerrainModelName);
         if (Model* farModel = ModelManager::GetInstance()->FindModel(kFarTerrainModelName)) {
-            farModel->SetTextureFilePath("resources/ohirayama_terrain/textures/material_0_baseColor.png");
+			// 巨大な面に地形テクスチャを貼ると、V方向Clampにより縞模様になる。
+			// 遠景の下地は単色・マットにして、フォグだけで地平線へ溶かす。
+            farModel->SetTextureFilePath("resources/white1x1.png");
             farModel->SetEnableLighting(false);
             farModel->SetShininess(0.0f);
-            farModel->SetColor({ 0.55f, 0.60f, 0.48f, 1.0f });
-            MyMath math;
-            farModel->SetUvTransform(math.MakeAffineMatrix(
-                Vector3{ 32.0f, 32.0f, 1.0f }, Vector3{ 0.0f, 0.0f, 0.0f }, Vector3{ 0.0f, 0.0f, 0.0f }));
         }
         farTerrainApron_ = std::make_unique<Object3d>();
         farTerrainApron_->Initialize(Object3dCommon::GetInstance());
         farTerrainApron_->SetModel(kFarTerrainModelName);
         farTerrainApron_->SetEnvironmentMapEnabled(false);
+		// 谷間を覆う湖面だけを高さ・距離フォグの対象にする。
+		farTerrainApron_->SetFogEnabled(true);
+    }
+
+    if (Model* farModel = farTerrainApron_->GetModel()) {
+        farModel->SetColor({
+            farTerrainSettings_.apronTint.x,
+            farTerrainSettings_.apronTint.y,
+            farTerrainSettings_.apronTint.z,
+            1.0f
+        });
+        MyMath math;
+        farModel->SetUvTransform(math.MakeAffineMatrix(
+            Vector3{ farTerrainSettings_.apronUvTiling, farTerrainSettings_.apronUvTiling, 1.0f },
+            Vector3{ 0.0f, 0.0f, 0.0f },
+            Vector3{ 0.0f, 0.0f, 0.0f }));
+		// style 6 は外周平面だけに使う、霧の湖面用シェーダー分岐。
+		farModel->SetProceduralEnergy(farTerrainVisualTime_, 0.0f, 0.0f, 0,
+			farTerrainSettings_.apronLakeEnabled ? 6 : 0);
     }
 
     // 巨大な平面はプレイヤーの周囲でだけグリッド移動するため、遠景の模様が細かく
     // 揺れず、地面端へ達しても継ぎ目のない下地が常に残る。
-    const float apronHalfWidth = halfExtent.x * 8.0f;
-    const float apronHalfDepth = halfExtent.z * 8.0f;
-    const float apronSpanX = apronHalfWidth * 2.0f;
-    const float apronSpanZ = apronHalfDepth * 2.0f;
-    const float snappedX = position_.x + std::floor((focusPosition.x - position_.x) / apronSpanX) * apronSpanX;
-    const float snappedZ = position_.z + std::floor((focusPosition.z - position_.z) / apronSpanZ) * apronSpanZ;
-    const Vector3 terrainCenter = GetOBB().center;
-    farTerrainApron_->SetTranslate({ snappedX, terrainCenter.y - halfExtent.y - kApronBelowTerrain, snappedZ });
+    // 山リングの外側と山の裾野まで覆う最低半径を確保する。地形サイズ依存だけに
+    // すると、小さな地形で山の外に湖面が届かず、スカイボックスが見えてしまう。
+    constexpr float kMaxMountainRadiusVariation = 1.22f;
+    constexpr float kMaxMountainHeightVariation = 1.35f;
+    constexpr float kMaxMountainWidthVariation = 1.40f;
+    constexpr float kFarFieldSafetyMargin = 96.0f;
+    const float mountainOuterRadius = farTerrainSettings_.mountainRingRadius * kMaxMountainRadiusVariation;
+    const float mountainMaxBaseRadius = farTerrainSettings_.mountainPeakHeight *
+        kMaxMountainHeightVariation * 1.65f * kMaxMountainWidthVariation;
+    const float minimumApronHalfExtent = mountainOuterRadius + mountainMaxBaseRadius + kFarFieldSafetyMargin;
+    const float apronHalfWidth = (std::max)(halfExtent.x * farTerrainSettings_.apronExtentMultiplier, minimumApronHalfExtent);
+    const float apronHalfDepth = (std::max)(halfExtent.z * farTerrainSettings_.apronExtentMultiplier, minimumApronHalfExtent);
+	// floor()による追従は中心をまたいだ瞬間に平面一枚分ずれ、リングを折り返してしまう。
+	// 中央地形と外周は同じ中心に固定して接続を安定させる。
+    const float snappedX = terrainCenter.x;
+    const float snappedZ = terrainCenter.z;
+	// 旧来の巨大平面は穴の最終フォールバック用の下地にだけ使う。
+	// 地面リングと同じ深度に置くと遠景でZ-fightingを起こすため、十分下へ沈める。
+	constexpr float kFarFieldUnderlayDepth = 24.0f;
+    const float apronY = terrainCenter.y - halfExtent.y + farTerrainSettings_.apronHeightOffset;
+    farTerrainApron_->SetTranslate({ snappedX, apronY - kFarFieldUnderlayDepth, snappedZ });
     farTerrainApron_->SetRotate({ -1.5707963f, 0.0f, 0.0f });
     farTerrainApron_->SetScale({ apronHalfWidth, apronHalfDepth, 1.0f });
     farTerrainApron_->Update();
     farTerrainApron_->Draw();
     terrainTilingStats_.drawCalls = 1;
     terrainTilingStats_.drawnTriangles = 2;
+
+	// 中央地形と外周山の間を埋める地面リング。従来の巨大平面だけでは、
+	// 視線が地形端の下へ抜けたときに空が見えるため、ここで実際の三角形を
+	// 地形の外周から湖面まで連続配置する。これは描画専用で当たり判定を持たない。
+	constexpr char kTerrainGapGroundModelName[] = "TerrainGapGround";
+	if (!terrainGapGround_) {
+		ModelManager::GetInstance()->CreateTrailModel(kTerrainGapGroundModelName);
+		if (Model* gapModel = ModelManager::GetInstance()->FindModel(kTerrainGapGroundModelName)) {
+			// 接続部のみ元地形のUVを引き継ぎ、外側は暗い単色へ滑らかに変える。
+			gapModel->SetTextureFilePath(terrainData.material.textureFilePath.empty()
+				? "resources/ohirayama_terrain/textures/material_0_baseColor.png" : terrainData.material.textureFilePath);
+			gapModel->SetEnableLighting(true);
+			gapModel->SetShininess(0.0f);
+			gapModel->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
+			gapModel->SetProceduralEnergy(0.0f, 0.0f, 0.0f, 0, 7);
+		}
+		terrainGapGround_ = std::make_unique<Object3d>();
+		terrainGapGround_->Initialize(Object3dCommon::GetInstance());
+		terrainGapGround_->SetModel(kTerrainGapGroundModelName);
+		terrainGapGround_->SetEnvironmentMapEnabled(false);
+		terrainGapGround_->SetFogEnabled(true);
+	}
+
+	if (Model* gapModel = terrainGapGround_->GetModel()) {
+		const std::array<float, 13> geometryKey = { position_.x, position_.y, position_.z,
+			rotation_.x, rotation_.y, rotation_.z, scale_.x, scale_.y, scale_.z,
+			terrainCenter.x, terrainCenter.z, apronHalfWidth, apronHalfDepth };
+		if (groundConnectionDirty_ || geometryKey != groundConnectionKey_ || groundConnectionY_ != apronY) {
+		constexpr float kTerrainOverlap = 6.0f;
+		const float groundOuterY = apronY + 0.10f;
+		const float innerHalfWidth = (std::max)(halfExtent.x * 0.5f, halfExtent.x - kTerrainOverlap);
+		const float innerHalfDepth = (std::max)(halfExtent.z * 0.5f, halfExtent.z - kTerrainOverlap);
+
+		// 地形の外周高さを複数点で読む。全体の最低Yを使う平面と違い、
+		// 切り立った地形端へスカートを自然に接続できる。
+		const Matrix4x4 world = MyMath::Multiply(MyMath::Multiply(MyMath::MkeScaleMatrix(scale_),
+			MyMath::Multiply(MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::MakeRotateYMatrix(rotation_.y)),
+				MyMath::MakeRotateZMatrix(rotation_.z))), MyMath::MakeTranslateMatrix(position_));
+		MyMath math;
+		const Matrix4x4 normalMatrix = math.Transpose(math.Inverse(world));
+		const auto sampleTerrainSurface = [this, &terrainCenter, &halfExtent, &terrainData, &normalMatrix](float x, float z) {
+			constexpr float kSampleRadius = 0.5f;
+			constexpr float kEpsilon = 0.001f;
+			const Sphere probe{ { x, terrainCenter.y, z }, kSampleRadius };
+			const std::vector<size_t>& nearby = GetNearbyWorldTriangleIndices(probe);
+			float highestY = terrainCenter.y - halfExtent.y;
+			VertexData surface{};
+			surface.position = { x, highestY, z, 1.0f };
+			surface.normal = { 0.0f, 1.0f, 0.0f, 0.0f };
+			surface.color = { 1.0f, 1.0f, 1.0f, 0.0f };
+			for (const size_t index : nearby) {
+				if (index >= worldTriangles_.size()) continue;
+				const Triangle& triangle = worldTriangles_[index];
+				const Vector3& a = triangle.p[0];
+				const Vector3& b = triangle.p[1];
+				const Vector3& c = triangle.p[2];
+				const float denominator = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+				if (std::abs(denominator) <= kEpsilon) continue;
+				const float weightA = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / denominator;
+				const float weightB = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / denominator;
+				const float weightC = 1.0f - weightA - weightB;
+				if (weightA < -kEpsilon || weightB < -kEpsilon || weightC < -kEpsilon) continue;
+				const float height = weightA * a.y + weightB * b.y + weightC * c.y;
+				if (height < highestY) continue;
+				highestY = height;
+				surface.position.y = height;
+				const auto& vertices = terrainData.vertices;
+				const auto& indices = terrainData.indices;
+				const size_t base = index * 3;
+				const VertexData& v0 = vertices[indices.empty() ? base : indices[base]];
+				const VertexData& v1 = vertices[indices.empty() ? base + 1 : indices[base + 1]];
+				const VertexData& v2 = vertices[indices.empty() ? base + 2 : indices[base + 2]];
+				surface.texcoord = { weightA * v0.texcoord.x + weightB * v1.texcoord.x + weightC * v2.texcoord.x,
+					weightA * v0.texcoord.y + weightB * v1.texcoord.y + weightC * v2.texcoord.y, 0.0f, 0.0f };
+				Vector3 normal = { weightA * v0.normal.x + weightB * v1.normal.x + weightC * v2.normal.x,
+					weightA * v0.normal.y + weightB * v1.normal.y + weightC * v2.normal.y,
+					weightA * v0.normal.z + weightB * v1.normal.z + weightC * v2.normal.z };
+				normal = MyMath::Normalize(MyMath::Transform(normal, normalMatrix));
+				surface.normal = { normal.x, normal.y, normal.z, 0.0f };
+			}
+			return surface;
+		};
+
+		constexpr int kSkirtSegmentsPerSide = 64;
+		constexpr int kSkirtBands = 8;
+		std::vector<VertexData> groundTriangles;
+		groundTriangles.reserve(kSkirtSegmentsPerSide * 4 * kSkirtBands * 6);
+		cameraOnlyGroundTriangles_.clear();
+		cameraOnlyGroundTriangles_.reserve(kSkirtSegmentsPerSide * 4 * kSkirtBands * 2);
+		const auto addTriangle = [this, &groundTriangles](const VertexData& a, const VertexData& b, const VertexData& c) {
+			groundTriangles.push_back(a);
+			groundTriangles.push_back(b);
+			groundTriangles.push_back(c);
+			Triangle cameraTriangle{};
+			cameraTriangle.p[0] = { a.position.x, a.position.y, a.position.z };
+			cameraTriangle.p[1] = { b.position.x, b.position.y, b.position.z };
+			cameraTriangle.p[2] = { c.position.x, c.position.y, c.position.z };
+			cameraTriangle.normal = { 0.0f, 1.0f, 0.0f };
+			cameraOnlyGroundTriangles_.push_back(cameraTriangle);
+		};
+		const auto addQuad = [&addTriangle](const VertexData& a, const VertexData& b,
+			const VertexData& c, const VertexData& d) {
+			addTriangle(a, b, c);
+			addTriangle(a, c, d);
+		};
+
+		const auto buildSide = [&](const Vector3& innerStart, const Vector3& innerEnd,
+			const Vector3& sampleStart, const Vector3& sampleEnd,
+			const Vector3& outerStart, const Vector3& outerEnd) {
+			for (int segment = 0; segment < kSkirtSegmentsPerSide; ++segment) {
+				const float t0 = static_cast<float>(segment) / static_cast<float>(kSkirtSegmentsPerSide);
+				const float t1 = static_cast<float>(segment + 1) / static_cast<float>(kSkirtSegmentsPerSide);
+				auto lerpPoint = [](const Vector3& from, const Vector3& to, float t) {
+					return Vector3{ from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t };
+				};
+				Vector3 innerA = lerpPoint(innerStart, innerEnd, t0);
+				Vector3 innerB = lerpPoint(innerStart, innerEnd, t1);
+				const Vector3 sampleA = lerpPoint(sampleStart, sampleEnd, t0);
+				const Vector3 sampleB = lerpPoint(sampleStart, sampleEnd, t1);
+				const VertexData surfaceA = sampleTerrainSurface(sampleA.x, sampleA.z);
+				const VertexData surfaceB = sampleTerrainSurface(sampleB.x, sampleB.z);
+				Vector3 outerA = lerpPoint(outerStart, outerEnd, t0);
+				Vector3 outerB = lerpPoint(outerStart, outerEnd, t1);
+				outerA.y = groundOuterY;
+				outerB.y = groundOuterY;
+				const auto bandVertex = [groundOuterY](const VertexData& surface, const Vector3& inner,
+					const Vector3& outer, int band) {
+					// 最初の80mでゆっくり下り、残りは遠景の平地。巨大な一枚斜面にしない。
+					const float dx = outer.x - inner.x;
+					const float dz = outer.z - inner.z;
+					const float span = (std::max)(1.0f, std::sqrt(dx * dx + dz * dz));
+					const float distance = band == kSkirtBands ? span : (std::min)(span, static_cast<float>(band) * 12.0f);
+					const float t = distance / span;
+					const float fade = (std::min)(1.0f, distance / 80.0f);
+					const float smooth = fade * fade * (3.0f - 2.0f * fade);
+					VertexData vertex = surface;
+					vertex.position = { inner.x + dx * t,
+						(surface.position.y - 0.15f) * (1.0f - smooth) + groundOuterY * smooth,
+						inner.z + dz * t, 1.0f };
+					const Vector3 normal = MyMath::Normalize(Vector3{ surface.normal.x * (1.0f - smooth),
+						surface.normal.y * (1.0f - smooth) + smooth, surface.normal.z * (1.0f - smooth) });
+					vertex.normal = { normal.x, normal.y, normal.z, 0.0f };
+					vertex.color.w = smooth; // style 7では透明度でなく色・霧の接続量。
+					return vertex;
+				};
+				for (int band = 0; band < kSkirtBands; ++band) {
+					addQuad(bandVertex(surfaceA, innerA, outerA, band), bandVertex(surfaceB, innerB, outerB, band),
+						bandVertex(surfaceB, innerB, outerB, band + 1), bandVertex(surfaceA, innerA, outerA, band + 1));
+				}
+			}
+		};
+
+		const float sampleHalfWidth = innerHalfWidth;
+		const float sampleHalfDepth = innerHalfDepth;
+		buildSide(
+			{ terrainCenter.x - innerHalfWidth, 0.0f, terrainCenter.z - innerHalfDepth },
+			{ terrainCenter.x + innerHalfWidth, 0.0f, terrainCenter.z - innerHalfDepth },
+			{ terrainCenter.x - sampleHalfWidth, 0.0f, terrainCenter.z - sampleHalfDepth },
+			{ terrainCenter.x + sampleHalfWidth, 0.0f, terrainCenter.z - sampleHalfDepth },
+			{ snappedX - apronHalfWidth, 0.0f, snappedZ - apronHalfDepth },
+			{ snappedX + apronHalfWidth, 0.0f, snappedZ - apronHalfDepth });
+		buildSide(
+			{ terrainCenter.x + innerHalfWidth, 0.0f, terrainCenter.z - innerHalfDepth },
+			{ terrainCenter.x + innerHalfWidth, 0.0f, terrainCenter.z + innerHalfDepth },
+			{ terrainCenter.x + sampleHalfWidth, 0.0f, terrainCenter.z - sampleHalfDepth },
+			{ terrainCenter.x + sampleHalfWidth, 0.0f, terrainCenter.z + sampleHalfDepth },
+			{ snappedX + apronHalfWidth, 0.0f, snappedZ - apronHalfDepth },
+			{ snappedX + apronHalfWidth, 0.0f, snappedZ + apronHalfDepth });
+		buildSide(
+			{ terrainCenter.x + innerHalfWidth, 0.0f, terrainCenter.z + innerHalfDepth },
+			{ terrainCenter.x - innerHalfWidth, 0.0f, terrainCenter.z + innerHalfDepth },
+			{ terrainCenter.x + sampleHalfWidth, 0.0f, terrainCenter.z + sampleHalfDepth },
+			{ terrainCenter.x - sampleHalfWidth, 0.0f, terrainCenter.z + sampleHalfDepth },
+			{ snappedX + apronHalfWidth, 0.0f, snappedZ + apronHalfDepth },
+			{ snappedX - apronHalfWidth, 0.0f, snappedZ + apronHalfDepth });
+		buildSide(
+			{ terrainCenter.x - innerHalfWidth, 0.0f, terrainCenter.z + innerHalfDepth },
+			{ terrainCenter.x - innerHalfWidth, 0.0f, terrainCenter.z - innerHalfDepth },
+			{ terrainCenter.x - sampleHalfWidth, 0.0f, terrainCenter.z + sampleHalfDepth },
+			{ terrainCenter.x - sampleHalfWidth, 0.0f, terrainCenter.z - sampleHalfDepth },
+			{ snappedX - apronHalfWidth, 0.0f, snappedZ + apronHalfDepth },
+			{ snappedX - apronHalfWidth, 0.0f, snappedZ - apronHalfDepth });
+		gapModel->UpdateTrailVertices(groundTriangles, false);
+		groundConnectionKey_ = geometryKey;
+		groundConnectionY_ = apronY;
+		groundConnectionDirty_ = false;
+		}
+		terrainGapGround_->SetTranslate({ 0.0f, 0.0f, 0.0f });
+		terrainGapGround_->SetRotate({ 0.0f, 0.0f, 0.0f });
+		terrainGapGround_->SetScale({ 1.0f, 1.0f, 1.0f });
+		terrainGapGround_->Update();
+		terrainGapGround_->Draw();
+		++terrainTilingStats_.drawCalls;
+		terrainTilingStats_.drawnTriangles += static_cast<uint64_t>(gapModel->GetModelData().vertices.size() / 3);
+	}
+
+    // 遠景ローポリ山並み（Step 4）：当たり判定なしの超ローポリ山をプレイエリア外周に
+    // リング配置し、距離フォグで霞んだ遠景シルエットを作る。
+    if (farTerrainSettings_.enableDistantMountains) {
+        constexpr char kMountainModelName[] = "DistantMountainPeak";
+        constexpr size_t kMountainCount = 24;
+        constexpr int kMountainSubdivision = 7;
+        constexpr uint64_t kMountainTriangles = kMountainSubdivision * 2;
+        if (distantMountains_.empty()) {
+            if (!ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+                ModelManager::GetInstance()->CreateCylinderModel(kMountainModelName, kMountainSubdivision, 0.08f, 1.0f, 1.0f);
+                if (Model* mountainModel = ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+                    mountainModel->SetTextureFilePath("resources/ohirayama_terrain/textures/material_0_baseColor.png");
+                    mountainModel->SetEnableLighting(true);
+                    mountainModel->SetShininess(0.0f);
+                }
+            }
+            distantMountains_.reserve(kMountainCount);
+            for (size_t i = 0; i < kMountainCount; ++i) {
+                auto mountain = std::make_unique<Object3d>();
+                mountain->Initialize(Object3dCommon::GetInstance());
+                mountain->SetModel(kMountainModelName);
+                mountain->SetEnvironmentMapEnabled(false);
+				// 地平線の山だけを霞ませ、プレイ領域の地形へは適用しない。
+				mountain->SetFogEnabled(true);
+                distantMountains_.push_back(std::move(mountain));
+            }
+        }
+
+        if (Model* mountainModel = ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+            mountainModel->SetColor({
+                farTerrainSettings_.mountainTint.x,
+                farTerrainSettings_.mountainTint.y,
+                farTerrainSettings_.mountainTint.z,
+                1.0f
+            });
+        }
+
+        constexpr float kTwoPi = 6.2831853f;
+        for (size_t i = 0; i < distantMountains_.size(); ++i) {
+            const float ratio = static_cast<float>(i) / static_cast<float>(kMountainCount);
+            const float angle = ratio * kTwoPi + 0.17f * std::sin(static_cast<float>(i) * 2.31f);
+            const float radiusVariation = 0.88f + 0.34f * (0.5f + 0.5f * std::sin(static_cast<float>(i) * 1.73f + 0.4f));
+            const float heightVariation = 0.65f + 0.70f * (0.5f + 0.5f * std::cos(static_cast<float>(i) * 2.91f + 1.1f));
+            const float widthVariation = 0.85f + 0.55f * (0.5f + 0.5f * std::sin(static_cast<float>(i) * 3.47f));
+
+            const float radius = farTerrainSettings_.mountainRingRadius * radiusVariation;
+            const float peakHeight = farTerrainSettings_.mountainPeakHeight * heightVariation;
+            const float baseRadiusX = peakHeight * 1.65f * widthVariation;
+            const float baseRadiusZ = peakHeight * 1.45f * (1.2f - 0.2f * widthVariation);
+            // 円錐モデルの底面はローカルY=0にある。湖面へ十分めり込ませることで、
+            // 遠景山の底からスカイボックスが見える隙間をなくす。
+            const float mountainBaseSink = (std::max)(10.0f, peakHeight * 0.15f);
+            const Vector3 mountainPos = {
+                terrainCenter.x + std::cos(angle) * radius,
+                apronY - mountainBaseSink,
+                terrainCenter.z + std::sin(angle) * radius
+            };
+            const float boundRadius = (std::max)(peakHeight, (std::max)(baseRadiusX, baseRadiusZ));
+            const Sphere mountainSphere{ { mountainPos.x, mountainPos.y + peakHeight * 0.5f, mountainPos.z }, boundRadius };
+            if (MyMath::IsInFrustum(mountainSphere, frustumPlanes)) {
+                auto& mountain = distantMountains_[i];
+                mountain->SetTranslate(mountainPos);
+                mountain->SetRotate({ 0.0f, angle + 0.5f, 0.0f });
+                mountain->SetScale({ baseRadiusX, peakHeight, baseRadiusZ });
+                mountain->Update();
+                mountain->Draw();
+                ++terrainTilingStats_.drawCalls;
+                terrainTilingStats_.drawnTriangles += kMountainTriangles;
+            }
+        }
+    }
 
     const Sphere terrainSphere{ terrainCenter, MyMath::Length(halfExtent) };
     if (MyMath::IsInFrustum(terrainSphere, frustumPlanes)) {
@@ -160,6 +482,65 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
         ++terrainTilingStats_.highDetailDrawCalls;
         terrainTilingStats_.drawnTriangles += terrainTriangles;
     }
+
+	if (farTerrainSettings_.debugWireframe) {
+		constexpr char kFarTerrainDebugModelName[] = "TerrainFarFieldDebugWire";
+		if (!farTerrainDebugLines_) {
+			ModelManager::GetInstance()->CreateLineModel(kFarTerrainDebugModelName);
+			farTerrainDebugLines_ = std::make_unique<Object3d>();
+			farTerrainDebugLines_->Initialize(Object3dCommon::GetInstance());
+			farTerrainDebugLines_->SetModel(kFarTerrainDebugModelName);
+		}
+
+		if (Model* debugModel = farTerrainDebugLines_->GetModel()) {
+			std::vector<VertexData> lines;
+			lines.reserve(8 * 2 + 4 * 2 + 48 * 2);
+			const auto addLine = [&lines](const Vector3& from, const Vector3& to, const Vector4& color) {
+				VertexData first{};
+				VertexData second{};
+				first.position = { from.x, from.y, from.z, 1.0f };
+				second.position = { to.x, to.y, to.z, 1.0f };
+				first.color = color;
+				second.color = color;
+				lines.push_back(first);
+				lines.push_back(second);
+			};
+			const auto addRectangle = [&addLine](float centerX, float centerZ, float halfWidth, float halfDepth,
+				float height, const Vector4& color) {
+				const Vector3 p0{ centerX - halfWidth, height, centerZ - halfDepth };
+				const Vector3 p1{ centerX + halfWidth, height, centerZ - halfDepth };
+				const Vector3 p2{ centerX + halfWidth, height, centerZ + halfDepth };
+				const Vector3 p3{ centerX - halfWidth, height, centerZ + halfDepth };
+				addLine(p0, p1, color); addLine(p1, p2, color);
+				addLine(p2, p3, color); addLine(p3, p0, color);
+			};
+
+			// 地形境界は少し高く描き、地面に埋もれず位置のずれを確認できるようにする。
+			addRectangle(terrainCenter.x, terrainCenter.z, halfExtent.x, halfExtent.z,
+				terrainCenter.y + halfExtent.y + 2.0f, { 1.0f, 0.85f, 0.10f, 1.0f });
+			// 湖面の外周。山リングより十分外側まで届いていることを確認するための線。
+			addRectangle(snappedX, snappedZ, apronHalfWidth, apronHalfDepth,
+				apronY + 1.0f, { 0.10f, 0.75f, 1.0f, 1.0f });
+			// 遠景山の基準リング。
+			constexpr float kDebugTwoPi = 6.2831853f;
+			constexpr int kRingSegments = 48;
+			for (int segment = 0; segment < kRingSegments; ++segment) {
+				const float startAngle = kDebugTwoPi * static_cast<float>(segment) / static_cast<float>(kRingSegments);
+				const float endAngle = kDebugTwoPi * static_cast<float>(segment + 1) / static_cast<float>(kRingSegments);
+				const Vector3 from{ terrainCenter.x + std::cos(startAngle) * farTerrainSettings_.mountainRingRadius,
+					apronY + 2.0f, terrainCenter.z + std::sin(startAngle) * farTerrainSettings_.mountainRingRadius };
+				const Vector3 to{ terrainCenter.x + std::cos(endAngle) * farTerrainSettings_.mountainRingRadius,
+					apronY + 2.0f, terrainCenter.z + std::sin(endAngle) * farTerrainSettings_.mountainRingRadius };
+				addLine(from, to, { 0.92f, 0.20f, 1.0f, 1.0f });
+			}
+			debugModel->UpdateLineVertices(lines);
+			farTerrainDebugLines_->SetTranslate({ 0.0f, 0.0f, 0.0f });
+			farTerrainDebugLines_->SetRotate({ 0.0f, 0.0f, 0.0f });
+			farTerrainDebugLines_->SetScale({ 1.0f, 1.0f, 1.0f });
+			farTerrainDebugLines_->Update();
+			farTerrainDebugLines_->Draw();
+		}
+	}
 
     const auto end = std::chrono::steady_clock::now();
     terrainTilingStats_.updateMilliseconds =
@@ -319,6 +700,7 @@ void Obstacle::UpdateMeshCollider() {
 }
 
 void Obstacle::RebuildMeshTriangleGrid() {
+	groundConnectionDirty_ = true;
     for (auto& cell : meshTriangleGrid_) {
         cell.clear();
     }

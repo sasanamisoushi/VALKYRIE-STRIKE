@@ -16,6 +16,21 @@ public:
 		float updateMilliseconds = 0.0f;
 	};
 
+	struct FarTerrainSettings {
+		// 中央地形の最下端より少し下へ沈め、地形端の下に空の穴を作らない。
+		float apronHeightOffset = -3.0f;
+		float apronExtentMultiplier = 12.0f;
+		float apronUvTiling = 48.0f;
+		Vector3 apronTint = { 0.56f, 0.62f, 0.50f };
+		bool apronLakeEnabled = true;
+		float apronWaveSpeed = 0.32f;
+		bool enableDistantMountains = true;
+		float mountainRingRadius = 760.0f;
+		float mountainPeakHeight = 130.0f;
+		Vector3 mountainTint = { 0.50f, 0.58f, 0.52f };
+		bool debugWireframe = false;
+	};
+
     // 初期化
     void Initialize(const std::string& modelName, const Vector3& position, const Vector3& rotation = {0.0f, 0.0f, 0.0f}, const Vector3& scale = {1.0f, 1.0f, 1.0f});
 
@@ -36,6 +51,8 @@ public:
     bool IsStageBounds() const { return isStageBounds_; }
     bool IsTerrainModel() const { return isTerrainModel_; }
 	static TerrainTilingStats GetTerrainTilingStats();
+	static const FarTerrainSettings& GetFarTerrainSettings();
+	static void SetFarTerrainSettings(const FarTerrainSettings& settings);
     Vector3 GetCollisionOffset() const { return collisionOffset_; }
     Vector3 GetCollisionScale() const { return collisionScale_; }
     bool IsCollisionEnabled() const { return isCollisionEnabled_; }
@@ -43,6 +60,8 @@ public:
 
     // モデルの頂点からワールド座標系の三角形リストを生成して返す（キャッシュ版）
     const std::vector<Triangle>& GetWorldTriangles() const { return worldTriangles_; }
+	// 描画専用の外周地面。プレイヤー当たり判定には使わず、カメラだけが貫通しないようにする。
+	const std::vector<Triangle>& GetCameraOnlyGroundTriangles() const { return cameraOnlyGroundTriangles_; }
     const std::vector<size_t>& GetNearbyWorldTriangleIndices(const Sphere& sphere) const;
     Vector3 GetWorldHalfExtents() const {
         auto absf = [](float value) { return value < 0.0f ? -value : value; };
@@ -71,6 +90,11 @@ public:
 private:
     std::unique_ptr<Object3d> object_;
 	std::unique_ptr<Object3d> farTerrainApron_;
+	// 中央地形と外周山の間を実ポリゴンでつなぐ、当たり判定なしの地面リング。
+	std::unique_ptr<Object3d> terrainGapGround_;
+	std::vector<std::unique_ptr<Object3d>> distantMountains_;
+	std::unique_ptr<Object3d> farTerrainDebugLines_;
+	float farTerrainVisualTime_ = 0.0f;
     std::string modelName_;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 rotation_ = { 0.0f, 0.0f, 0.0f };
@@ -80,11 +104,16 @@ private:
     bool isStageBounds_ = false;
     bool isTerrainModel_ = false;
 	static TerrainTilingStats terrainTilingStats_;
+	static FarTerrainSettings farTerrainSettings_;
     bool isCollisionEnabled_ = true;
     bool useMeshCollider_ = false;
 
     // メッシュコライダー用キャッシュ
     std::vector<Triangle> worldTriangles_;
+	std::vector<Triangle> cameraOnlyGroundTriangles_;
+	std::array<float, 13> groundConnectionKey_{};
+	float groundConnectionY_ = 0.0f;
+	bool groundConnectionDirty_ = true;
     // 高密度な地形でも近傍検索が十分に絞り込まれるよう、32 x 32 の空間グリッドを使う。
     static constexpr int kMeshGridDimension = 32;
     std::array<std::vector<size_t>, kMeshGridDimension * kMeshGridDimension> meshTriangleGrid_;

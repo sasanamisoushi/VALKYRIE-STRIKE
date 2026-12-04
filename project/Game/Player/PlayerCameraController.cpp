@@ -321,6 +321,18 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 				}
 			}
 		}
+		// 外周の地面スカートはプレイヤーの移動を妨げない描画専用メッシュだが、
+		// カメラが裏側へ入り込むと画面を覆ってしまう。そのためカメラだけは遮蔽物として扱う。
+		for (const auto& obstacle : obstacles) {
+			if (!obstacle) continue;
+			for (const Triangle& triangle : obstacle->GetCameraOnlyGroundTriangles()) {
+				float hitFraction = 0.0f;
+				if (CameraTerrainCollision::IntersectSegment(anchor, candidate, triangle, hitFraction)) {
+					closestFraction = (std::min)(closestFraction, (std::max)(0.0f,
+						hitFraction - kCameraClearance / (std::max)(boomLength, 0.0001f)));
+				}
+			}
+		}
 		cameraFollowPosition_ = Add(anchor, Scale(boom, closestFraction));
 		// 補間後の実カメラを補正する。目標位置だけ直すと移動途中に地面へ潜る。
 		search.center = cameraFollowPosition_;
@@ -331,6 +343,13 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 			for (const size_t index : obstacle->GetNearbyWorldTriangleIndices(search)) {
 				// 頭上の屋根を地面として扱わない。高い遮蔽物は上の線分判定で手前へ寄せる。
 				CameraTerrainCollision::RaiseAboveSurface(cameraFollowPosition_, triangles[index],
+					kCameraClearance, anchor.y + kCameraClearance);
+			}
+		}
+		for (const auto& obstacle : obstacles) {
+			if (!obstacle) continue;
+			for (const Triangle& triangle : obstacle->GetCameraOnlyGroundTriangles()) {
+				CameraTerrainCollision::RaiseAboveSurface(cameraFollowPosition_, triangle,
 					kCameraClearance, anchor.y + kCameraClearance);
 			}
 		}
