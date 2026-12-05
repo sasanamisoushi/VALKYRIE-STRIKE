@@ -305,6 +305,12 @@ void SimulationBossEditor::DrawControls(SimulationBossEditorContext context) {
 			}
 			setStatus("発光膜の表示要素を更新しました。");
 		}
+		if (ImGui::Button("発光膜の設定を保存##saveEnergyEffects")) {
+			SaveSettings("resources/boss_thruster_settings.json", context);
+			if (context.readSettings) context.settings = context.readSettings();
+		}
+		ImGui::SameLine();
+		ImGui::TextDisabled("変更したチェック状態と走査線の形を保存します。");
 		if (context.focusDebugCameraOnShield) {
 			if (ImGui::Button("左シールドを見る##boss")) context.focusDebugCameraOnShield(0);
 			ImGui::SameLine();

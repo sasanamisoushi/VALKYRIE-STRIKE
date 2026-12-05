@@ -237,6 +237,42 @@ void DrawReloadWarning(ImDrawList* hudText, const GameViewTransform& view, const
 		warningColor, weaponLabel);
 }
 
+void DrawBoostGauge(ImDrawList* hudText, const GameViewTransform& view, const CombatHudOverlayContext& ctx) {
+	if (!ctx.player) return;
+	const float heat = ctx.player->GetBoostHeatRatio();
+	const bool overheated = ctx.player->IsBoostOverheated();
+	const float left = ctx.statusPanelX;
+	const float top = ctx.statusPanelY - 64.0f;
+	const float width = ctx.statusPanelWidth;
+	const ImU32 color = overheated ? IM_COL32(255, 78, 64, 255)
+		: (heat >= 0.75f ? IM_COL32(255, 202, 62, 255) : IM_COL32(65, 225, 255, 255));
+	hudText->AddRectFilled(view.ToGameView(left, top), view.ToGameView(left + width, top + 56.0f),
+		IM_COL32(4, 18, 34, 230), 4.0f * view.MinScale());
+	hudText->AddRect(view.ToGameView(left, top), view.ToGameView(left + width, top + 56.0f),
+		color, 4.0f * view.MinScale(), 1.0f * view.MinScale(), 0);
+	hudText->AddText(ImGui::GetFont(), 16.0f * view.MinScale(), view.ToGameView(left + 12.0f, top + 6.0f),
+		color, "BOOST HEAT");
+	char label[80]{};
+	const char* state = overheated ? "OVERHEAT / COOLING"
+		: (ctx.player->IsBoosting() ? "BOOSTING" : (heat > 0.0f ? "COOLING" : "READY"));
+	std::snprintf(label, sizeof(label), "%s  %d%%", state, static_cast<int>(std::ceil(heat * 100.0f)));
+	const float textWidth = ImGui::GetFont()->CalcTextSizeA(16.0f, 1000.0f, 0.0f, label).x;
+	hudText->AddText(ImGui::GetFont(), 16.0f * view.MinScale(),
+		view.ToGameView(left + width - 12.0f - textWidth, top + 6.0f), color, label);
+	const float gaugeWidth = width - 24.0f;
+	hudText->AddRectFilled(view.ToGameView(left + 12.0f, top + 31.0f),
+		view.ToGameView(left + width - 12.0f, top + 47.0f), IM_COL32(26, 50, 65, 255));
+	if (heat > 0.0f) {
+		hudText->AddRectFilled(view.ToGameView(left + 12.0f, top + 31.0f),
+			view.ToGameView(left + 12.0f + gaugeWidth * heat, top + 47.0f), color);
+	}
+	for (int cell = 1; cell < 10; ++cell) {
+		const float x = left + 12.0f + gaugeWidth * static_cast<float>(cell) / 10.0f;
+		hudText->AddLine(view.ToGameView(x, top + 31.0f), view.ToGameView(x, top + 47.0f),
+			IM_COL32(4, 18, 34, 230), 2.0f * view.MinScale());
+	}
+}
+
 void DrawStatusPanelOverlay(ImDrawList* hudText, const GameViewTransform& view, const CombatHudOverlayContext& ctx) {
 	const bool isSongActive = ctx.songState && ctx.songState->IsActive();
 	const float songGauge = ctx.songState ? ctx.songState->GetGauge() : 0.0f;
@@ -527,6 +563,7 @@ void CombatHudOverlayRenderer::Draw(const CombatHudOverlayContext& context) cons
 	}
 	DrawStatusPanelOverlay(hudText, view, context);
 	DrawSongOverdriveOverlay(hudText, view, context);
+	DrawBoostGauge(hudText, view, context);
 	DrawControlGuide(hudText, view, context);
 #else
 	(void)context;
