@@ -151,7 +151,7 @@ void PlayerFlightEffectController::EmitLowAltitudeSpeedRush(const PlayerFlightEf
 	const float fighterMaxSpeed = (std::max)(0.01f, context.player->GetModeParams(PlayerMode::Fighter).maxMoveSpeed);
 	const float speedRatio = MyMath::Length(context.player->GetVelocity()) / fighterMaxSpeed;
 	const bool isFighter = context.player->GetCurrentMode() == PlayerMode::Fighter;
-	const bool manualBoost = Input::GetInstance()->PushAction(PlayerAction::MoveForward) && speedRatio > 1.0f;
+	const bool manualBoost = context.player->IsBoosting() && speedRatio > 1.0f;
 	const bool isBoosting = isFighter && !context.player->IsDead() && !context.player->IsSpecialAttackActive() &&
 		(context.player->IsTransformBoostActive() || manualBoost);
 	constexpr float kDeltaTime = 1.0f / 60.0f;

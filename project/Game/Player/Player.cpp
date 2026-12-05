@@ -114,6 +114,7 @@ namespace {
 }
 
 void Player::Initialize(const std::string &modelName) {
+	boostState_.Reset();
 	currentCameraRoll = 0.0f;
 	modelName_ = modelName;
 	const bool isTransformPlayer = IsTransformPlayerModel();
@@ -324,7 +325,7 @@ void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
         transformTurnBoostFramesRemaining_ = transformBrakeFramesRemaining_;
         transformBrakeCameraTotalFrames_ = (std::max)(18, static_cast<int>(std::ceil((transformPhysicsParams_.fgBrakeDuration + 0.15f) * kFramesPerSecond)));
         transformBrakeCameraFramesRemaining_ = isCameraFollowInitialized_ ? transformBrakeCameraTotalFrames_ : 0;
-    } else if (previousMode == PlayerMode::Gerwalk && newMode == PlayerMode::Fighter) {
+    } else if (previousMode == PlayerMode::Gerwalk && newMode == PlayerMode::Fighter && !boostState_.IsOverheated()) {
         transformChargeFramesRemaining_ = (std::max)(1, static_cast<int>(std::ceil(transformPhysicsParams_.gfChargeDuration * kFramesPerSecond)));
         transformLaunchDirection_ = launchDirection;
         // 変形離脱は入力に依存しない自動加速。加速ボタン押下時と同じ速度を
@@ -405,6 +406,7 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 	ceilingBoundaryWarningIntensity_ = 0.0f;
 
 	if (isSpecialAttackActive_) {
+		boostState_.Update(false);
 		isGuarding_ = false;
 		// 必殺技中はその場に固定し、慣性による移動も止める。
 		velocity_ = { 0.0f, 0.0f, 0.0f };
@@ -454,7 +456,8 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 		PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
 		float speedVal = Length(velocity_);
 		float speedRatio = speedVal / (std::max)(0.0001f, p.maxMoveSpeed);
-		bool isAccelerating = input->PushAction(PlayerAction::MoveForward) || transformBoostFramesRemaining_ > 0;
+		bool isAccelerating = currentMode_ == PlayerMode::Fighter
+			? IsBoosting() : input->PushAction(PlayerAction::MoveForward);
 		Vector3 thrusterMovementIntent = { 0.0f, 0.0f, 0.0f };
 		if (currentMode_ == PlayerMode::Gerwalk) {
 			if (input->PushAction(PlayerAction::MoveForward)) thrusterMovementIntent.z += 1.0f;

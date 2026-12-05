@@ -65,6 +65,7 @@ public:
 
 private:
 	void AcquireNearestEnemyLockIfNeeded(const PlayerSpecialSongContext& context) const;
+	void FireHomingSalvoAtLockedTarget(const PlayerSpecialSongContext& context) const;
 
 	int normalFireCooldownTimer_ = 0;
 };
