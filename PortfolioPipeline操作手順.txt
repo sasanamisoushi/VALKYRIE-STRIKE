@@ -1,0 +1,93 @@
+作品収集パイプライン（画像の 01_02 ～ 01_07 に対応）
+
+対象: CG2 / ValkyrieStrike
+設定: config.psd1
+起動: PortfolioPipeline.ps1
+PowerShell 5.1 用の ps1 / psd1 は BOM付き UTF-8 で保存する。
+
+1. 設定だけを検証する
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PortfolioPipeline.ps1 -ValidateOnly -NoPause
+
+2. 収集・ビルド・起動確認を実行する
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PortfolioPipeline.ps1 -TargetWork 01_ValkyrieStrike -NoPause
+
+3. 開発中に収集だけを確認する
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PortfolioPipeline.ps1 -SkipDownload -SkipBuild -SkipSmokeTest -NoPause
+   この実行は「ビルド済み・起動確認済み」を意味しない。収集記録にも省略を記録する。
+
+出力
+   artifacts\portfolio\Generated\LE3B_12_ササナミ_ソウシ_ValkyrieStrike\01_ValkyrieStrike
+     ソースコード     ビルド前のソース（必要な階層を保持）
+     実行ファイル     EXE、dxcompiler.dll、dxil.dll、resources
+     収集記録.json    取得元、コミット（Gitの場合）、検証と省略の状態
+   artifacts\portfolio\Logs
+     実行ごとのログとJSON記録。正常終了しても保持する。
+   artifacts\portfolio\Intermediate\実行ID
+     収集元、ビルド用コピー、msbuild.log。失敗時は保持する。
+     正常終了時だけ当該実行の領域を削除する。-KeepIntermediate で保持できる。
+   zip_name は提出フォルダ名。ZIPファイルの作成はこの教材範囲の処理には含めていない。
+
+設定と運用方針
+   全作品の設定を、処理の開始前に検証する。
+   works が空、作品名の重複、不正なパス、取得元の二重指定はエラー。
+   TargetWork が見つからない場合も停止し、全作品を誤って処理しない。
+   1作品でも失敗したら全体を停止する。既に成功した作品は更新済みとして残る。
+   各作品は一時提出フォルダで全処理を完了してから公開する。
+   取得・ビルド・起動確認の失敗では、その作品の前回成果物を保持する。
+   成功時の置き換えではバックアップへ移し、移動失敗時は元へ戻す。
+   スクリプトのルート外の出力、コピー元と出力の重複、リンク経由の操作は拒否する。
+
+作品を追加する
+   works 配列にハッシュテーブルを追加する。処理本体の編集は不要。
+   work_folder_name と、次のどちらか一方が必須。
+     local_source_path : ソースを含むフォルダ。相対パスはスクリプトの位置が基準。
+     git_repository_url : git clone --depth 1 で取得するURL。
+   Gitに複数プロジェクトがある場合は source_subdirectory でソースルートを選択する。
+   提出用ソースから .git を除外し、取得コミットID・URLを記録する。
+   shallow clone は最新状態の収集用。過去履歴を比較する用途には適さない。
+
+実行版を用意する方法
+   project_msbuild_target_path を設定すると一時領域でビルドする。
+   project_build_copy_list に成果物を列挙するか、project_build_output_relative_path を指定する。
+   パスは一時ソースルート基準。../ は当該作品のビルド領域内に限って許可する。
+   ビルドしない作品は local_executable_path に実行版フォルダまたはZIPを指定できる。
+   google_drive_zip_id に実行版ZIPのIDを設定してもよい。
+   ZIPは単一のラッパーフォルダだけがある場合、その1階層を取り除いて配置する。
+   実行版を複数の方法で指定した場合、最後のビルド成果物が優先される。
+
+除外規則
+   教材の規則に従って、ドットで始まる項目、desktop.ini、Thumbs.db、__MACOSX、*.pdbを除外。
+   この作品では *.log、*.vcxproj.user、generated、tmp、backups も除外する。
+   .obj は3Dモデルに使うため一律除外しない。
+   サブフォルダのソース、画像、音声、説明書、LICENSE は保持する。
+   必要なドットファイルがある作品では config.psd1 の exclude を調整する。
+
+Google Drive（利用する場合）
+   Google CloudでDrive APIを有効にし、デスクトップアプリ用OAuthクライアントを作成する。
+   ダウンロードしたJSONは lib\credentials.json に置く。JSON本文は公開しない。
+   config.psd1 の google_drive_file_ids に資料IDの配列、google_drive_zip_id に実行ZIPのIDを設定する。
+   今回はプログラム説明資料とポートフォリオの2つのPDFを設定済み。
+   従来の google_drive_file_id（単一ID）も利用できる。両方に同じIDがあるときは1回だけ取得する。
+   IDが空ならその処理は行わない。-SkipDownload でダウンロードだけ省略できる。
+   初回はブラウザでログインする。認証トークンは lib\token.json に保存・再利用する。
+   スコープは drive.readonly。認証情報とトークンは .gitignore で除外済み。
+   ライブラリは artifacts\portfolio\.venv に導入する。
+   GoogleスライドはPDFとして出力し、通常ファイルは元の形式で取得する。
+   途中データは .part に書き、成功時だけ正式名へ移す。失敗時は .part を除去する。
+   OAuth認証とDrive APIへの接続確認は完了済み。認証JSONやトークンの内容は公開しない。
+
+起動確認
+   CG2の提出物では runtime_options の allowAttractDemo と playClearCinematicDemo をfalseにする。
+   取得・ビルド後、起動確認前に実行ファイル\resources\runtime_options.jsonへ適用する。
+   TABキーからのデモ開始とデモ案内を無効化する。開発用ソースの既定動作は変更しない。
+   指定EXEが起動し、待機時間内に非0コードで終了しないことを確認する。
+   まだ動いているプロセスは最後に終了し、残さない。
+   CG2 は smoke_test_required = $true。指定EXEの欠落はエラー。
+   任意の作品で必須をfalseにし、EXE名も未指定なら、EXE未検出時の起動確認は省略する。
+   画面、操作、データ読み込み、音声、ゲーム機能の正しさは手動の受入確認が別途必要。
+
+自動検証
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Test-PortfolioPipeline.ps1
+   Python: tools\test_download_file.py （標準ライブラリのみで模擬通信を検証）
+   PowerShellテストは独立した小さな作品を使い、元のCG2ソースを書き換えない。
+   -ExecutionPolicy Bypass は起動したプロセスのみの指定。PCの永続ポリシーは変更しない。
