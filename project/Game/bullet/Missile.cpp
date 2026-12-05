@@ -16,6 +16,7 @@ namespace {
 	constexpr const char* kBeamCoreModel = "PlayerMachineGunBeamCore";
 	constexpr const char* kBeamSheathModel = "PlayerMachineGunBeamSheath";
 	constexpr const char* kBeamGlowModel = "PlayerMachineGunBeamGlow";
+	constexpr const char* kHomingMissileModel = "MIsilu.obj";
 
 	void PrepareBeamModel(const char* name, const Vector4& color) {
 		ModelManager* models = ModelManager::GetInstance();
@@ -98,8 +99,8 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 		beamGlow_->Initialize(Object3dCommon::GetInstance());
 		beamGlow_->SetModel(kBeamGlowModel);
 	} else {
-		object_->SetModel("Sphere");
-		if (object_->GetModel()) object_->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
+		// ホーミング弾は専用のミサイルモデルを使う。読み込みはシーン初期化時に行う。
+		object_->SetModel(kHomingMissileModel);
 	}
 
 	const float visualScale = (std::max)(0.01f, tuning_.scale);
@@ -297,6 +298,11 @@ void Missile::UpdateModel(Camera *camera) {
 		return;
 	}
 	if (object_) {
+		// OBJ は +Z を機首にしているため、飛行ベクトルへ合わせて回転させる。
+		const Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
+		const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
+		const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+		object_->SetQuaternionRotate(MyMath::Normalize(MyMath::Multiply(yaw, pitch)));
 		object_->SetTranslate(position_);
 		object_->Update(camera);
 	}

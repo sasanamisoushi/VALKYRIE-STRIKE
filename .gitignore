@@ -372,6 +372,14 @@ signatures.txt
 *.env
 secrets/
 
+# Portfolio pipeline: generated data and OAuth credentials
+/artifacts/portfolio/
+/Intermediate/
+/lib/credentials.json
+/lib/token.json
+/lib/token.json.part
+__pycache__/
+
 # Blender stage files
 /project/resources/stage.blend
 /project/resources/stage.blend1

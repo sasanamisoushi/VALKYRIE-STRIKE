@@ -7,6 +7,7 @@
 #include "3D/Animation.h"
 #include <memory>
 #include "BoosterEffect.h"
+#include "BoostState.h"
 #include "PlayerPresentationController.h"
 #include "Game/combat/JammingState.h"
 #include <string>
@@ -234,6 +235,9 @@ public:
     bool IsDodging() const { return dodgeTimer_ > 0; }
     bool IsHomingCutActive() const { return homingCutFramesRemaining_ > 0; }
     bool IsTransformBoostActive() const { return transformBoostFramesRemaining_ > 0; }
+    float GetBoostHeatRatio() const { return boostState_.GetHeatRatio(); }
+    bool IsBoostOverheated() const { return boostState_.IsOverheated(); }
+    bool IsBoosting() const { return boostState_.IsBoosting(); }
     bool IsTransformCameraActive() const { return transformCameraFramesRemaining_ > 0 || transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0; }
     bool IsGuarding() const { return isGuarding_; }
     void ApplyJamming() { if (!isDead_) jammingStatus_.Apply(); }
@@ -281,6 +285,7 @@ public:
     void StopActionAnimation();
 
 private:
+    BoostState boostState_;
 	float currentCameraRoll = 0.0f;
     // Update() からのみ使う内部の更新手順。外部の Scene や UI から
     // プレイヤーの状態を途中で変更できないよう、公開 API には含めない。
