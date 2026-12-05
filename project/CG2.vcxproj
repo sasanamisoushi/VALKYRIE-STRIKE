@@ -574,6 +574,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClInclude Include="3D\Trail.h" />
     <ClInclude Include="3D\ThrusterTrailMeshBuilder.h" />
     <ClInclude Include="Game\Player\Player.h" />
+    <ClInclude Include="Game\Player\BoostState.h" />
     <ClInclude Include="Game\Player\PlayerPresentationController.h" />
     <ClInclude Include="Game\Player\BoosterEffect.h" />
     <ClInclude Include="Game\bullet\Missile.h" />
