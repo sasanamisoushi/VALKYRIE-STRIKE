@@ -86,6 +86,14 @@ void Player::Move(bool rotationLocked) {
 	}
 
 	PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
+	const bool boostRequested = currentMode_ == PlayerMode::Fighter && transformChargeFramesRemaining_ == 0 &&
+		(input->PushAction(PlayerAction::MoveForward) || transformBoostFramesRemaining_ > 0);
+	boostState_.Update(boostRequested);
+	if (boostState_.IsOverheated()) {
+		// 変形ブーストで過熱制限を回避できないよう、残りの自動加速も終了する。
+		transformChargeFramesRemaining_ = 0;
+		transformBoostFramesRemaining_ = 0;
+	}
 	const bool isTransformAutoFlight = transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0;
 	rotationLocked = rotationLocked || isTransformAutoFlight;
 	const float transformTurnMultiplier = transformTurnBoostFramesRemaining_ > 0
@@ -290,7 +298,7 @@ void Player::Move(bool rotationLocked) {
 		float currentAccel = p.moveAcceleration;
 
 		if (currentMode_ == PlayerMode::Fighter) {
-			bool mForward = input->PushAction(PlayerAction::MoveForward);
+			bool mForward = IsBoosting();
 			bool mBackward = input->PushAction(PlayerAction::MoveBackward);
 
 			if (mForward) {

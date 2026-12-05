@@ -18,6 +18,10 @@ GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsA
 	ModelManager* modelManager = ModelManager::GetInstance();
 	modelManager->LoadModel("plane.obj");
 	modelManager->LoadModel("multiMesh.obj");
+	modelManager->LoadModel("MIsilu.obj");
+	if (Model* model = modelManager->FindModel("MIsilu.obj")) {
+		model->SetColor({ 0.78f, 0.82f, 0.90f, 1.0f });
+	}
 	modelManager->CreateSphereModel("Sphere", 16);
 	modelManager->CreateSphereModel("EnemyBulletSphere", 6);
 	// 地上敵の射撃用。球を進行方向へ細長く伸ばすことで、箱型ではない丸いビーム芯になる。
