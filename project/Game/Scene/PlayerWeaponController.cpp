@@ -25,6 +25,8 @@
 
 namespace {
 constexpr char kSongBurstParticleGroup[] = "songSparkle";
+constexpr int kSpecialHomingSalvoCount = 8;
+constexpr float kSpecialHomingSalvoSpacing = 0.28f;
 
 Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
 	return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
@@ -75,6 +77,34 @@ void PlayerWeaponController::AcquireNearestEnemyLockIfNeeded(const PlayerSpecial
 		}
 	}
 	context.targetSelection->SetLockedTarget(nearestEnemy, -1);
+}
+
+void PlayerWeaponController::FireHomingSalvoAtLockedTarget(const PlayerSpecialSongContext& context) const {
+	if (!context.missilePresetManager || !context.targetSelection) {
+		return;
+	}
+
+	const Enemy* target = context.targetSelection->GetLockedEnemy();
+	if (!target || target->IsDead()) {
+		return;
+	}
+
+	// ボスの部位をロックしている場合は、その部位を追尾・命中先として渡す。
+	// 通常敵およびボス本体は Enemy 自身を渡せば GetAimPosition() を追い続ける。
+	Vector3 targetPoint{};
+	const Vector3* targetPointPtr = nullptr;
+	const int lockedPartIndex = context.targetSelection->GetLockedBossTurretIndex();
+	if (lockedPartIndex >= 0 && target->IsLockOnPartAvailable(static_cast<size_t>(lockedPartIndex))) {
+		targetPoint = target->GetLockOnPartPosition(static_cast<size_t>(lockedPartIndex));
+		targetPointPtr = &targetPoint;
+	}
+
+	const float center = (static_cast<float>(kSpecialHomingSalvoCount) - 1.0f) * 0.5f;
+	for (int index = 0; index < kSpecialHomingSalvoCount; ++index) {
+		const float horizontalOffset = (static_cast<float>(index) - center) * kSpecialHomingSalvoSpacing;
+		context.missilePresetManager->FirePlayerMissile(
+			MissileType::MissileWithTrail, target, horizontalOffset, false, targetPointPtr);
+	}
 }
 
 void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext& context) {
@@ -161,9 +191,22 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 				specialAttackState.GetFiringFrame(), balance.specialAttackDurationFrames);
 		}
 
-		if (specialAttackState.IsFireFrame(balance.specialAttackFireIntervalFrames) && context.missilePresetManager) {
-			context.missilePresetManager->FirePlayerMissile(MissileType::Normal, nullptr, -0.3f, false);
-			context.missilePresetManager->FirePlayerMissile(MissileType::MissileWithTrail, nullptr, 0.3f, false);
+		const int firingFrame = specialAttackState.GetFiringFrame();
+		const int firingDuration = (std::max)(1, balance.specialAttackDurationFrames);
+		// 前半2/3は通常弾の連射、残りは溜めに使う。最終フレームでのみ誘導弾を一斉発射する。
+		const int normalFireEndFrame = firingDuration * 2 / 3;
+		const int homingSalvoFrame = firingDuration - 1;
+		if (firingFrame >= 0 && firingFrame < normalFireEndFrame &&
+			specialAttackState.IsFireFrame(balance.specialAttackFireIntervalFrames) && context.missilePresetManager) {
+			const Enemy* normalTarget = context.targetSelection
+				? context.targetSelection->GetLockedEnemy()
+				: nullptr;
+			if (normalTarget && normalTarget->IsDead()) {
+				normalTarget = nullptr;
+			}
+			context.missilePresetManager->FirePlayerMissile(MissileType::Normal, normalTarget, 0.0f, false);
+		} else if (firingFrame == homingSalvoFrame) {
+			FireHomingSalvoAtLockedTarget(context);
 		}
 		if (specialAttackState.Advance(balance.specialAttackDurationFrames)) {
 			if (context.player) {

@@ -1,7 +1,7 @@
 {
     "bossPosition": [
         0.0,
-        4.356180191040039,
+        4.379883289337158,
         30.0
     ],
     "tuning": {
@@ -14,7 +14,7 @@
         "mainTurretPitchTracking": true,
         "mainTurretYawFollow": 0.09000000357627869,
         "mainTurretYawTracking": true,
-        "maxHP": 12,
+        "maxHP": 100,
         "rearThrusterBrightness": 0.8999999761581421,
         "rearThrusterCount": 12,
         "rearThrusterFlareRadius": 0.41999998688697815,
@@ -89,8 +89,8 @@
         "rearThrusterRadius": 0.27000001072883606,
         "rearThrusterSpacing": 0.6200000047683716,
         "sideShieldCollisionMode": 1,
-        "sideShieldEnergyEffects": 15,
-		"sideShieldEnergyScanStyle": 0,
+        "sideShieldEnergyEffects": 5,
+        "sideShieldEnergyScanStyle": 1,
         "sideShieldOpacity": 0.5,
         "sideShieldVisualStyle": 1
     },
