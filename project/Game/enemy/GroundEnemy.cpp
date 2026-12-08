@@ -155,6 +155,11 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     velocityY_ = 0.0f;
     isGrounded_ = true;
     jumpTimer_ = 0;
+    hasPlayerSample_ = false;
+    dodgeRequested_ = false;
+    isDodging_ = false;
+    boostFrames_ = boostCooldown_ = 0;
+    dodgeFrames_ = dodgeCooldown_ = 0;
     terrainClearance_ = 0.0f;
     turretPitch_ = kTurretPitchMax;
     turretAimError_ = 0.0f;
@@ -249,7 +254,7 @@ void GroundEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletMan
     // 照準対象をAIより先に更新する。これによりビーム開始フレームから砲塔は
     // 現在位置のプレイヤーへ旋回し、前フレームの位置へ向き続けない。
     turretTarget_ = playerPos;
-    if (IsChasingPlayer()) {
+    if (IsChasingPlayer() && !isDodging_) {
         UpdateAttackAI(playerPos, bulletManager);
     }
 
@@ -392,8 +397,11 @@ void GroundEnemy::UpdateAttackAI(const Vector3 &playerPos, EnemyBulletManager *b
         return;
     }
 
-    // 距離に応じた攻撃の選択
-    if (dist <= 10.0f) {
+    // 近距離でも素早く移動する相手や上空の相手には、近接攻撃を空振りせず砲撃する。
+    const float playerHorizontalSpeedSq = playerVelocity_.x * playerVelocity_.x +
+        playerVelocity_.z * playerVelocity_.z;
+    if (dist <= 10.0f && playerHorizontalSpeedSq < 0.07f * 0.07f &&
+        std::abs(diff.y) < 5.0f) {
         // 1. 近距離: 近接跳び蹴り攻撃を発動（跳び上がって急降下蹴り）
         attackSubState_ = GroundAttackState::Melee;
         meleePhase_ = MeleePhase::Rising;

@@ -238,8 +238,8 @@ void Input::ResetPlayerActionBindings() {
 	bind(PlayerAction::TurnRight, DIK_RIGHT, ControllerInput::RightStickRight);  // 右スティック→: 視点/旋回右
 	bind(PlayerAction::PitchUp, DIK_UP, ControllerInput::LeftStickUp);           // 左スティック↑: ピッチUp
 	bind(PlayerAction::PitchDown, DIK_DOWN, ControllerInput::LeftStickDown);     // 左スティック↓: ピッチDown
-	bind(PlayerAction::RollLeft, DIK_Q, ControllerInput::LeftStickLeft);         // 左スティック←: ロール左
-	bind(PlayerAction::RollRight, DIK_E, ControllerInput::LeftStickRight);       // 左スティック→: ロール右
+	bind(PlayerAction::RollLeft, DIK_TAB, ControllerInput::LeftStickLeft);       // 左スティック←: ロール左
+	bind(PlayerAction::RollRight, DIK_X, ControllerInput::LeftStickRight);       // 左スティック→: ロール右
 	
 	// ガウォーク/バトロイド時のストレイフ（横移動） / ファイター時のロール・旋回
 	bind(PlayerAction::DodgeLeft, DIK_A, ControllerInput::LeftStickLeft);        // 左スティック←: ガウォーク時左移動
@@ -248,8 +248,8 @@ void Input::ResetPlayerActionBindings() {
 	// 戦闘・ロックオン
 	bind(PlayerAction::NormalFire, 0, ControllerInput::RightBumper, MouseInput::LeftButton);  // RB: メイン射撃
 	bind(PlayerAction::HomingFire, 0, ControllerInput::LeftBumper, MouseInput::RightButton);  // LB: ホーミングミサイル
-	bind(PlayerAction::LockToggle, DIK_TAB, ControllerInput::RightThumb);                     // R3: ターゲットロック切替・解除
-	bind(PlayerAction::LockRelease, DIK_X, ControllerInput::None);
+	bind(PlayerAction::LockToggle, DIK_Q, ControllerInput::RightThumb);                       // Q/R3: 自動ロックオン ON/OFF
+	bind(PlayerAction::LockRelease, DIK_E, ControllerInput::None);                            // E: ロックオン対象変更
 	
 	// ガード・歌・必殺技
 	bind(PlayerAction::Guard, DIK_B, ControllerInput::B);                                     // B: ガード
@@ -364,7 +364,7 @@ const char* Input::GetPlayerActionName(PlayerAction action) {
 		"前進 / 加速", "後退 / 減速", "上昇", "下降", "左旋回", "右旋回",
 		"上向き", "下向き", "左ロール", "右ロール", "ガード",
 		"ファイター形態", "ガウォーク形態", "バトロイド形態", "左回避", "右回避",
-		"近接攻撃", "通常射撃", "ホーミング射撃", "ロックオン切替", "ロックオン解除",
+		"近接攻撃", "通常射撃", "ホーミング射撃", "自動ロックオン ON/OFF", "ロックオン対象変更",
 		"必殺技(SP攻撃)", "歌"
 	};
 	const size_t index = ToIndex(action);
@@ -398,7 +398,7 @@ std::string Input::GetKeyboardKeyName(BYTE keyNumber) {
 	case DIK_F: return "F"; case DIK_G: return "G"; case DIK_V: return "V"; case DIK_X: return "X";
 	case DIK_1: return "1"; case DIK_2: return "2"; case DIK_3: return "3";
 	case DIK_SPACE: return "Space"; case DIK_LSHIFT: return "Left Shift";
-	case DIK_UP: return "↑"; case DIK_DOWN: return "↓"; case DIK_LEFT: return "←"; case DIK_RIGHT: return "→";
+	case DIK_UP: return "上キー"; case DIK_DOWN: return "下キー"; case DIK_LEFT: return "左キー"; case DIK_RIGHT: return "右キー";
 	case DIK_TAB: return "Tab";
 	default: return "Key " + std::to_string(static_cast<int>(keyNumber));
 	}
@@ -436,13 +436,66 @@ bool Input::GetMouseClientPosition(POINT& position) const {
 	return true;
 }
 
+bool Input::GetMouseAimClientPosition(POINT& position) const {
+	if (!GetMouseClientPosition(position)) return false;
+	if (!isCenteredAimCursorAreaEnabled_) return true;
+	RECT clientRect{};
+	if (!GetClientRect(winApp_->GetHwnd(), &clientRect)) return true;
+	const LONG centerX = clientRect.left + (clientRect.right - clientRect.left) / 2;
+	const LONG centerY = clientRect.top + (clientRect.bottom - clientRect.top) / 2;
+	const LONG halfWidth = (std::max)(1L, static_cast<LONG>((clientRect.right - clientRect.left) * centeredAimCursorWidthRatio_ * 0.5f));
+	const LONG halfHeight = (std::max)(1L, static_cast<LONG>((clientRect.bottom - clientRect.top) * centeredAimCursorHeightRatio_ * 0.5f));
+	position.x = (std::clamp)(position.x, centerX - halfWidth, centerX + halfWidth - 1);
+	position.y = (std::clamp)(position.y, centerY - halfHeight, centerY + halfHeight - 1);
+	return true;
+}
+
+bool Input::GetCenteredAimCursorAxes(float& x, float& y) const {
+	x = 0.0f;
+	y = 0.0f;
+	if (!isCenteredAimCursorAreaEnabled_ || !winApp_) return false;
+	POINT position{};
+	if (!GetMouseAimClientPosition(position)) return false;
+	RECT clientRect{};
+	if (!GetClientRect(winApp_->GetHwnd(), &clientRect)) return false;
+	const LONG width = clientRect.right - clientRect.left;
+	const LONG height = clientRect.bottom - clientRect.top;
+	if (width <= 0 || height <= 0) return false;
+	const float centerX = static_cast<float>(clientRect.left) + static_cast<float>(width) * 0.5f;
+	const float centerY = static_cast<float>(clientRect.top) + static_cast<float>(height) * 0.5f;
+	const float halfWidth = (std::max)(1.0f, static_cast<float>(width) * centeredAimCursorWidthRatio_ * 0.5f);
+	const float halfHeight = (std::max)(1.0f, static_cast<float>(height) * centeredAimCursorHeightRatio_ * 0.5f);
+	x = (std::clamp)((static_cast<float>(position.x) - centerX) / halfWidth, -1.0f, 1.0f);
+	y = (std::clamp)((static_cast<float>(position.y) - centerY) / halfHeight, -1.0f, 1.0f);
+	return true;
+}
+
 void Input::SetMouseCursorClipEnabled(bool enabled) {
 	if (isMouseCursorClipEnabled_ == enabled) {
 		return;
 	}
 
 	isMouseCursorClipEnabled_ = enabled;
+	if (enabled && isCenteredAimCursorAreaEnabled_ && winApp_ &&
+		GetForegroundWindow() == winApp_->GetHwnd() && !IsIconic(winApp_->GetHwnd())) {
+		RECT clientRect{};
+		if (GetClientRect(winApp_->GetHwnd(), &clientRect)) {
+			POINT center{ (clientRect.left + clientRect.right) / 2, (clientRect.top + clientRect.bottom) / 2 };
+			if (ClientToScreen(winApp_->GetHwnd(), &center)) SetCursorPos(center.x, center.y);
+		}
+	}
 	ApplyMouseCursorClip();
+}
+
+void Input::SetCenteredAimCursorArea(bool enabled, float widthRatio, float heightRatio) {
+	const float clampedWidthRatio = (std::clamp)(widthRatio, 0.1f, 1.0f);
+	const float clampedHeightRatio = (std::clamp)(heightRatio, 0.1f, 1.0f);
+	const bool changed = isCenteredAimCursorAreaEnabled_ != enabled ||
+		centeredAimCursorWidthRatio_ != clampedWidthRatio || centeredAimCursorHeightRatio_ != clampedHeightRatio;
+	isCenteredAimCursorAreaEnabled_ = enabled;
+	centeredAimCursorWidthRatio_ = clampedWidthRatio;
+	centeredAimCursorHeightRatio_ = clampedHeightRatio;
+	if (changed && isMouseCursorClipEnabled_) ApplyMouseCursorClip();
 }
 
 void Input::SetMouseCursorClipRect(float minX, float minY, float maxX, float maxY) {
@@ -530,6 +583,14 @@ bool Input::GetClientMouseCursorClipRect(RECT& rect) const {
 
 	POINT leftTop{ clientRect.left, clientRect.top };
 	POINT rightBottom{ clientRect.right, clientRect.bottom };
+	if (isCenteredAimCursorAreaEnabled_) {
+		const LONG centerX = (leftTop.x + rightBottom.x) / 2;
+		const LONG centerY = (leftTop.y + rightBottom.y) / 2;
+		const LONG halfWidth = (std::max)(1L, static_cast<LONG>((rightBottom.x - leftTop.x) * centeredAimCursorWidthRatio_ * 0.5f));
+		const LONG halfHeight = (std::max)(1L, static_cast<LONG>((rightBottom.y - leftTop.y) * centeredAimCursorHeightRatio_ * 0.5f));
+		leftTop = { centerX - halfWidth, centerY - halfHeight };
+		rightBottom = { centerX + halfWidth, centerY + halfHeight };
+	}
 	if (!ClientToScreen(winApp_->GetHwnd(), &leftTop) ||
 		!ClientToScreen(winApp_->GetHwnd(), &rightBottom)) {
 		return false;

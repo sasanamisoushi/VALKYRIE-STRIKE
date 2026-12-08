@@ -223,6 +223,7 @@ class OBJECT_PT_ai_tools(bpy.types.Panel):
         
         ai_box.prop(context.scene, "myaddon_ai_enemy_base_type", text="敵のタイプ")
         ai_box.prop(context.scene, "myaddon_ai_enemy_base_path_id", text="飛行パスID")
+        ai_box.prop(context.scene, "myaddon_ai_enemy_create_paths", text="飛行パスも生成")
         ai_box.label(text="倒されたら出現（クリックで選択／解除）", icon='RESTRICT_SELECT_OFF')
         trigger_targets = operators.get_ai_enemy_trigger_target_names(context.scene)
         trigger_buttons = ai_box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)

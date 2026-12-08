@@ -54,6 +54,11 @@ def register():
         description="指定すると、新しくパスを生成せず既存のパスを指定します",
         default=""
     )
+    bpy.types.Scene.myaddon_ai_enemy_create_paths = bpy.props.BoolProperty(
+        name="飛行パスも生成",
+        description="オフなら敵の生成地点だけを配置します。飛行パスIDを指定した敵は既存のパスを使います",
+        default=False,
+    )
     bpy.types.Scene.myaddon_ai_enemy_trigger_target = bpy.props.StringProperty(
         name="倒されたら出現",
         description="倒されたら出現するために倒す必要がある敵の一覧です",
@@ -237,6 +242,7 @@ def unregister():
     del bpy.types.Scene.myaddon_ai_enemy_prompt
     del bpy.types.Scene.myaddon_ai_enemy_base_type
     del bpy.types.Scene.myaddon_ai_enemy_base_path_id
+    del bpy.types.Scene.myaddon_ai_enemy_create_paths
     del bpy.types.Scene.myaddon_ai_enemy_trigger_target
     del bpy.types.WindowManager.myaddon_ai_enemy_ollama_api_key
     del bpy.types.Scene.myaddon_ai_enemy_ollama_model

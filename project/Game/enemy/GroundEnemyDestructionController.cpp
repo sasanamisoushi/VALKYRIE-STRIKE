@@ -61,6 +61,8 @@ void GroundEnemy::TakeDamage(int damage, const Vector3& hitDirection) {
 	ApplyDamage(damage);
 	if (GetHP() <= 0) {
 		BeginDestruction(hitDirection_);
+	} else {
+		dodgeRequested_ = true;
 	}
 }
 

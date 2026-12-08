@@ -32,7 +32,7 @@ public:
 	bool ApplyMissilePreset(const std::string &filePath, int missileTypeIndex, const std::string &presetName);
 	void DrawMissileSettingsUI();
 	bool FirePlayerMissile(MissileType type, const Enemy*target = nullptr, float horizontalOffset = 0.0f,
-		bool consumeAmmo = true, const Vector3* targetPoint = nullptr);
+		bool consumeAmmo = true, const Vector3* targetPoint = nullptr, bool forceForwardLaunch = false);
 
 private:
 	MissilePresetSceneContext context_;

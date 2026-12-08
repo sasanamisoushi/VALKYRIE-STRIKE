@@ -7,6 +7,7 @@
 #include <externals/imgui/imgui.h>
 #endif
 
+#include <algorithm>
 #include <string>
 
 void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& context) {
@@ -29,6 +30,34 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 	};
 
 	ImGui::TextWrapped("プレイヤー操作、武器、必殺技、歌、ボス増援のゲームプレイ数値をまとめて調整します。変更は即時反映され、操作を確定すると自動保存されます。");
+	ImGui::SetNextItemWidth(210.0f);
+	if (ImGui::InputInt("プレイヤー最大HP", &balance.playerMaxHP, 1, 10)) {
+		balance.playerMaxHP = std::clamp(balance.playerMaxHP, 1, 1000);
+		changed = true;
+		saveAfterEdit = true;
+	}
+	ImGui::TextDisabled("直接入力 / +/-: 1ずつ / Ctrl + +/-: 10ずつ");
+	if (ImGui::TreeNode("ファイター操作方式")) {
+		ImGui::TextWrapped("カメラとマウスを別々に選択できます。4通りの組み合わせをゲーム中に試せます。");
+		const char* cameraModes[] = { "案A: 機体の後方を追従", "案B: 機首65% + 敵35%" };
+		const char* mouseModes[] = { "案A: 仮想ジョイスティック", "案B: TPS/FPS直接照準" };
+		if (ImGui::Combo("カメラ", &balance.fighterCameraMode, cameraModes, IM_ARRAYSIZE(cameraModes))) {
+			changed = true;
+			saveAfterEdit = true;
+		}
+		if (ImGui::Combo("マウス", &balance.fighterMouseMode, mouseModes, IM_ARRAYSIZE(mouseModes))) {
+			changed = true;
+			saveAfterEdit = true;
+		}
+		if (balance.fighterMouseMode == static_cast<int>(Player::FighterMouseMode::VirtualStick)) {
+			ImGui::TextWrapped("カーソルを中心から離すほど速く曲がり、端に置くと旋回を続けます。");
+			editFloat("中央のデッドゾーン", &balance.fighterVirtualStickDeadzone, 0.0f, 0.45f, "%.2f");
+			editFloat("最大旋回倍率", &balance.fighterVirtualStickTurnMultiplier, 0.5f, 4.0f, "%.2f x");
+		} else {
+			ImGui::TextWrapped("照準は画面中央に固定され、マウスを動かした分だけ機体が旋回します。");
+		}
+		ImGui::TreePop();
+	}
 	const char* modeNames[] = { "ファイター", "ガウォーク", "バトロイド" };
 	for (int mode = 0; mode < 3; ++mode) {
 		PlayerModeParams& params = balance.playerModes[mode];
@@ -53,6 +82,12 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 			ImGui::TreePop();
 		}
 	}
+	if (ImGui::TreeNode("ファイターのターゲットカーソル表示領域")) {
+		ImGui::TextWrapped("仮想ジョイスティック方式では、プレイ中のカーソル移動範囲と旋回の最大入力位置になります。直接照準方式には影響しません。");
+		editFloat("横幅（画面比率）", &balance.fighterCursorWidthRatio, 0.1f, 1.0f, "%.2f");
+		editFloat("縦幅（画面比率）", &balance.fighterCursorHeightRatio, 0.1f, 1.0f, "%.2f");
+		ImGui::TreePop();
+	}
 	if (ImGui::TreeNode("変形トランジション")) {
 		TransformPhysicsParams& transform = balance.transformPhysics;
 		ImGui::TextDisabled("F→G: 急制動と旋回補助 / G→F: 前方へ緊急離脱ブースト");
@@ -73,6 +108,8 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 	}
 
 	if (ImGui::TreeNode("通常弾")) {
+		editInt("プレイヤー通常弾 基礎ダメージ", &balance.playerNormalBulletDamage, 0, 100);
+		ImGui::TextDisabled("命中時に形態別の通常弾威力倍率を適用します。");
 		editFloat("速度##normal", &missileSettings.normalSpeed, 0.01f, 10.0f, "%.2f");
 		editFloat("追尾力##normal", &missileSettings.normalHomingStrength, 0.0f, 1.0f, "%.2f");
 		editFloat("表示サイズ##normal", &missileSettings.normalScale, 0.01f, 5.0f, "%.2f");
@@ -89,6 +126,7 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNode("誘導ミサイル")) {
+		editInt("プレイヤー誘導弾 ダメージ", &balance.playerHomingBulletDamage, 0, 100);
 		editFloat("速度##homing", &missileSettings.homingSpeed, 0.01f, 10.0f, "%.2f");
 		editFloat("追尾力##homing", &missileSettings.homingStrength, 0.0f, 1.0f, "%.2f");
 		editFloat("表示サイズ##homing", &missileSettings.homingScale, 0.01f, 5.0f, "%.2f");
@@ -96,6 +134,15 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 		editFloat("軌跡の太さ", &missileSettings.homingTrailWidth, 0.0f, 10.0f, "%.2f");
 		editInt("寿命フレーム##homing", &missileSettings.homingLifeTime, 1, 3600);
 		editFloat("発射位置オフセット", &missileSettings.muzzleOffset, 0.0f, 20.0f, "%.2f");
+		ImGui::TreePop();
+	}
+	if (ImGui::TreeNode("敵弾ダメージ")) {
+		editInt("通常弾・扇状弾", &balance.enemyNormalBulletDamage, 0, 100);
+		editInt("誘導弾", &balance.enemyHomingBulletDamage, 0, 100);
+		editInt("地上ビーム", &balance.enemyGroundBeamDamage, 0, 100);
+		editInt("重砲", &balance.enemyHeavyCannonDamage, 0, 100);
+		editInt("ボス地上ビーム", &balance.enemyBossGroundBeamDamage, 0, 100);
+		editInt("ボスビーム", &balance.enemyBossBeamDamage, 0, 100);
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNode("低空スピード線")) {
@@ -147,6 +194,9 @@ void PlayerTuningPanel::DrawGameplayBalanceTab(const PlayerBalancePanelContext& 
 		context.balanceManager->Set(balance, context.player, &missileSettings);
 		if (context.applyMissileSettings) {
 			context.applyMissileSettings(missileSettings);
+		}
+		if (context.applyAllSettings) {
+			context.applyAllSettings();
 		}
 	}
 	if (saveAfterEdit && context.saveSettings) {

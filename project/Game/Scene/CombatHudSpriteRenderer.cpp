@@ -211,7 +211,8 @@ CombatHudLayout CombatHudSpriteRenderer::DrawBaseHud(const CombatHudSpriteContex
 		hpGaugeBackgroundSprite_->Update();
 		hpGaugeBackgroundSprite_->Draw();
 		const float hpRatio = std::clamp(
-			static_cast<float>(context.player ? context.player->GetHP() : 0) / static_cast<float>(Player::kMaxHP),
+			static_cast<float>(context.player ? context.player->GetHP() : 0) /
+			static_cast<float>(context.player ? context.player->GetMaxHP() : Player::kMaxHP),
 			0.0f,
 			1.0f);
 		hpGaugeFillSprite_->SetPosition({ statusGaugeX, statusPanelY + 32.0f });

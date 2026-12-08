@@ -8,6 +8,8 @@
     "homing_launches": 1,
     "lock_on": 2,
     "normal_shots": 3,
+	"song_activations": 1,
+	"special_attack_activations": 1,
     "turn": 3
   }
 }

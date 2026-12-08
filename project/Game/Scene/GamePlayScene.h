@@ -167,6 +167,8 @@ private:
 	void UpdateDebugAnimationPose(bool advance);
 	void ClearCombatants();
 	void BeginTutorialCombat();
+	void SpawnTutorialSongTargets();
+	void SpawnTutorialSpecialAttackTargets();
 	void ResetWarpSessionProgress();
 	bool UpdateEnemyAndWavePhase(bool updateSelectedEnemies, ParticleManager* particleManager);
 	void ProcessDefeatedEnemies();

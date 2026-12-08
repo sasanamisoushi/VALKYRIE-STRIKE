@@ -10,6 +10,12 @@
 namespace {
 constexpr float kGroundSpeed = 0.08f;
 constexpr float kTrackSpeed = 0.16f;
+constexpr float kBoostSpeed = 0.27f;
+constexpr float kDodgeSpeed = 0.22f;
+constexpr int kBoostFrames = 55;
+constexpr int kBoostCooldown = 180;
+constexpr int kDodgeFrames = 16;
+constexpr int kDodgeCooldown = 150;
 constexpr float kQuadrupedEngageDistance = 28.0f;
 constexpr float kModelForwardYaw = 1.57079632679f;
 constexpr std::array<Vector3, 4> kLegPivots = {
@@ -80,6 +86,18 @@ void GroundEnemy::UpdateGroundMovement(
 	ObjectView<const Obstacle> obstacles) {
 	const Vector3 scale = GetScale();
 	Vector3 pos = GetPosition();
+	playerVelocity_ = hasPlayerSample_
+		? Vector3{ playerPos.x - lastPlayerPosition_.x, playerPos.y - lastPlayerPosition_.y,
+			playerPos.z - lastPlayerPosition_.z }
+		: Vector3{};
+	if (playerVelocity_.x * playerVelocity_.x + playerVelocity_.z * playerVelocity_.z > 4.0f) {
+		playerVelocity_ = {};
+	}
+	lastPlayerPosition_ = playerPos;
+	hasPlayerSample_ = true;
+	isDodging_ = false;
+	if (boostCooldown_ > 0) --boostCooldown_;
+	if (dodgeCooldown_ > 0) --dodgeCooldown_;
 
 	// 重力計算（落下）
 	velocityY_ -= gravity_;
@@ -177,6 +195,27 @@ void GroundEnemy::UpdateGroundMovement(
 	if (distHorizontalSq > 0.001f) {
 		float distH = std::sqrt(distHorizontalSq);
 		Vector3 targetDir = { toPlayerHorizontal.x / distH, 0.0f, toPlayerHorizontal.z / distH };
+		const Vector3 sideDir = { targetDir.z, 0.0f, -targetDir.x };
+		const float closingSpeed = -(playerVelocity_.x * targetDir.x + playerVelocity_.z * targetDir.z);
+		if (dodgeFrames_ == 0 && dodgeCooldown_ == 0 && attackSubState_ != GroundAttackState::Melee &&
+			(dodgeRequested_ || (distH < 12.0f && closingSpeed > 0.05f))) {
+			const float lateralSpeed = playerVelocity_.x * sideDir.x + playerVelocity_.z * sideDir.z;
+			dodgeDirection_ = lateralSpeed > 0.02f
+				? Vector3{ -sideDir.x, 0.0f, -sideDir.z } : sideDir;
+			dodgeFrames_ = kDodgeFrames;
+			dodgeCooldown_ = kDodgeCooldown;
+			boostFrames_ = 0;
+			if (attackSubState_ == GroundAttackState::Gatling) {
+				attackSubState_ = GroundAttackState::Idle;
+				attackTimer_ = 45;
+			}
+		}
+		dodgeRequested_ = false;
+		if (boostFrames_ == 0 && boostCooldown_ == 0 && dodgeFrames_ == 0 && distH > 20.0f) {
+			boostFrames_ = kBoostFrames;
+			boostCooldown_ = kBoostCooldown;
+		}
+		isDodging_ = dodgeFrames_ > 0;
 
 		locomotionMode_ = (attackSubState_ != GroundAttackState::Melee && distH > kQuadrupedEngageDistance)
 			? LocomotionMode::Track
@@ -197,23 +236,20 @@ void GroundEnemy::UpdateGroundMovement(
 			vel.x = 0.0f;
 			vel.z = 0.0f;
 		} else {
-			constexpr float kMinKeepDistance = 15.0f;
+			constexpr float kMinKeepDistance = 8.0f;
 			const float moveSpeed = kGroundSpeed + (kTrackSpeed - kGroundSpeed) * trackBlend_;
 			const float directionSign = distHorizontalSq < kMinKeepDistance * kMinKeepDistance ? -0.5f : 1.0f;
-			if (trackBlend_ > 0.01f) {
-				const Vector3 targetVelocity = { fwd.x * moveSpeed * directionSign, 0.0f, fwd.z * moveSpeed * directionSign };
-				const float traction = 0.08f + (1.0f - trackBlend_) * 0.20f;
-				vel.x += (targetVelocity.x - vel.x) * traction;
-				vel.z += (targetVelocity.z - vel.z) * traction;
-			} else if (distHorizontalSq < kMinKeepDistance * kMinKeepDistance) {
-				vel.x = -fwd.x * kGroundSpeed * 0.5f;
-				vel.z = -fwd.z * kGroundSpeed * 0.5f;
-			} else {
-				vel.x = fwd.x * kGroundSpeed;
-				vel.z = fwd.z * kGroundSpeed;
-			}
+			const float targetSpeed = boostFrames_ > 0 ? kBoostSpeed : moveSpeed;
+			const Vector3 targetVelocity = isDodging_
+				? Vector3{ dodgeDirection_.x * kDodgeSpeed, 0.0f, dodgeDirection_.z * kDodgeSpeed }
+				: Vector3{ fwd.x * targetSpeed * directionSign, 0.0f, fwd.z * targetSpeed * directionSign };
+			const float traction = isDodging_ ? 0.55f : (boostFrames_ > 0 ? 0.18f : 0.12f);
+			vel.x += (targetVelocity.x - vel.x) * traction;
+			vel.z += (targetVelocity.z - vel.z) * traction;
 		}
 	}
+	if (dodgeFrames_ > 0) --dodgeFrames_;
+	if (boostFrames_ > 0) --boostFrames_;
 
 	if (!isGrounded_) {
 		vel.x *= 0.98f;

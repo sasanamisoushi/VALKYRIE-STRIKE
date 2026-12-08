@@ -24,6 +24,8 @@
 #include "TutorialPhaseController.h"
 #include "TutorialProgressTracker.h"
 #include "TutorialRequirementsManager.h"
+#include "SongState.h"
+#include "SpecialAttackState.h"
 #include "3D/Object3dCommon.h"
 #include "Game/base/GameStartTransition.h"
 #include "IntroBoostState.h"
@@ -335,18 +337,68 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 		return false;
 	}
 
+	// 操作の到達点を先に空間へ置く。リングを通過し、対応する操作も実行した時だけ
+	// 次へ進むため、何もない場所でキーを連打する訓練にならない。
+	if (context.player) {
+		const Vector3 playerPosition = context.player->GetPosition();
+		const Vector3 forward = NormalizeOrVec3(context.player->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
+		const Vector3 right = NormalizeOrVec3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
+		const TutorialPhase phase = context.tutorialController->GetPhase();
+		const auto ensureCheckpoint = [&](TutorialCheckpoint checkpoint, const Vector3& offset) {
+			context.tutorialGoalMarker->EnsureTrainingCheckpoint(checkpoint, AddVec3(playerPosition, offset));
+		};
+
+		if (phase == TutorialPhase::Flight) {
+			if (!context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightAcceleration)) {
+				ensureCheckpoint(TutorialCheckpoint::FlightAcceleration, ScaleVec3(forward, 42.0f));
+			} else if (!context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightAltitude)) {
+				ensureCheckpoint(TutorialCheckpoint::FlightAltitude,
+					AddVec3(ScaleVec3(forward, 28.0f), { 0.0f, 14.0f, 0.0f }));
+			} else if (!context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightTurn)) {
+				ensureCheckpoint(TutorialCheckpoint::FlightTurn,
+					AddVec3(ScaleVec3(forward, 34.0f), ScaleVec3(right, 20.0f)));
+			}
+		} else if (phase == TutorialPhase::Gerwalk &&
+			context.player->GetCurrentMode() == PlayerMode::Gerwalk) {
+			if (!context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::GerwalkHover)) {
+				ensureCheckpoint(TutorialCheckpoint::GerwalkHover,
+					AddVec3(ScaleVec3(forward, 14.0f), { 0.0f, 12.0f, 0.0f }));
+			} else if (!context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::GerwalkStrafe)) {
+				ensureCheckpoint(TutorialCheckpoint::GerwalkStrafe, ScaleVec3(right, 20.0f));
+			}
+		}
+		context.tutorialGoalMarker->UpdateTrainingCheckpoint(*context.player);
+	}
+
 	TutorialPhaseInput tutorialInput;
 	tutorialInput.skipRequested = input->TriggerKey(DIK_F8);
 	tutorialInput.forwardTriggered = input->TriggerAction(PlayerAction::MoveForward);
-	// マウスだけでなく、コントローラーのピッチ操作でも飛行訓練を達成できるようにする。
+	// 実際にプレイヤーを動かす入力だけをチュートリアルの達成条件へ渡す。
+	// キーコンフィグ後も PlayerAction 経由なので、表示している割り当てと判定がずれない。
 	tutorialInput.altitudeInput = input->GetMouseDeltaY() != 0 ||
 		input->PushAction(PlayerAction::PitchUp) || input->PushAction(PlayerAction::PitchDown);
-	tutorialInput.turnTriggered = input->TriggerAction(PlayerAction::DodgeLeft) || input->TriggerAction(PlayerAction::DodgeRight);
+	// ファイターの A/D は回避であり、旋回ではない。旋回はマウス左右または TurnLeft/TurnRight を使う。
+	tutorialInput.turnTriggered = input->GetMouseDeltaX() != 0 ||
+		input->TriggerAction(PlayerAction::TurnLeft) || input->TriggerAction(PlayerAction::TurnRight);
+	tutorialInput.flightAccelerationCheckpointReached =
+		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightAcceleration);
+	tutorialInput.flightAltitudeCheckpointReached =
+		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightAltitude);
+	tutorialInput.flightTurnCheckpointReached =
+		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightTurn);
 	tutorialInput.isGerwalk = context.player && context.player->GetCurrentMode() == PlayerMode::Gerwalk;
 	tutorialInput.gerwalkHoverTriggered = input->TriggerAction(PlayerAction::MoveUp) || input->TriggerAction(PlayerAction::MoveDown);
-	tutorialInput.gerwalkStrafeTriggered = tutorialInput.turnTriggered;
+	// ガウォークでは A/D（または左スティック左右）が横移動になる。
+	tutorialInput.gerwalkStrafeTriggered = input->TriggerAction(PlayerAction::DodgeLeft) ||
+		input->TriggerAction(PlayerAction::DodgeRight);
+	tutorialInput.gerwalkHoverCheckpointReached =
+		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::GerwalkHover);
+	tutorialInput.gerwalkStrafeCheckpointReached =
+		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::GerwalkStrafe);
 	tutorialInput.isLocked = context.targetSelection && context.targetSelection->HasAliveLockedEnemy();
 	tutorialInput.isFighter = context.player && context.player->GetCurrentMode() == PlayerMode::Fighter;
+	tutorialInput.isSongActive = context.songState && context.songState->IsActive();
+	tutorialInput.isSpecialAttackActive = context.specialAttackState && context.specialAttackState->IsActive();
 	tutorialInput.combatTargetsDefeated = context.combatTargetsDefeated;
 	tutorialInput.goalReached = context.tutorialGoalMarker->IsActive() && context.player &&
 		MyMath::Length(SubtractVec3(context.player->GetPosition(), context.tutorialGoalMarker->GetPosition())) <= 3.5f;
@@ -360,6 +412,12 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 	}
 	if (result.beginCombat) {
 		if (context.beginCombatTargets) context.beginCombatTargets();
+	}
+	if (result.beginSongTargets) {
+		if (context.beginSongTargets) context.beginSongTargets();
+	}
+	if (result.beginSpecialAttackTargets) {
+		if (context.beginSpecialAttackTargets) context.beginSpecialAttackTargets();
 	}
 	if (result.activateGoal && context.obstacles) {
 		context.tutorialGoalMarker->Activate(context.player, context.obstacles);

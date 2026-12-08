@@ -1,9 +1,11 @@
 #pragma once
 
 #include "2D/Sprite.h"
+#include "MultiLockTarget.h"
 
 #include <array>
 #include <memory>
+#include <vector>
 
 class Camera;
 class Enemy;
@@ -34,6 +36,10 @@ public:
 	void DrawMultiLockMarkers(
 		const MultiLockChargeState& multiLockChargeState,
 		const MissileManager* missileManager,
+		const Camera* activeCamera,
+		bool isJammed);
+	void DrawSpecialMultiLockMarkers(
+		const std::vector<MultiLockTarget>& targets,
 		const Camera* activeCamera,
 		bool isJammed);
 
@@ -67,5 +73,6 @@ private:
 	std::unique_ptr<Sprite> lockOnReticleSprite_;
 	std::unique_ptr<Sprite> missileLockOnReticleSprite_;
 	std::array<std::unique_ptr<Sprite>, kMaxMultiLockMarkers> multiLockMarkerSprites_;
+	std::vector<std::unique_ptr<Sprite>> specialLockMarkerSprites_;
 	float markerOrbitAngle_ = 0.0f;
 };

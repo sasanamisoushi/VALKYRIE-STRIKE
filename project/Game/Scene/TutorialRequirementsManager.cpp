@@ -27,6 +27,8 @@ void TutorialRequirementsManager::ApplyLimits() {
 	requirements_.normalShots = std::clamp(requirements_.normalShots, 1, 20);
 	requirements_.fighterTransform = std::clamp(requirements_.fighterTransform, 1, 20);
 	requirements_.homingLaunches = std::clamp(requirements_.homingLaunches, 1, 20);
+	requirements_.songActivations = std::clamp(requirements_.songActivations, 1, 20);
+	requirements_.specialAttackActivations = std::clamp(requirements_.specialAttackActivations, 1, 20);
 }
 
 bool TutorialRequirementsManager::Load(const std::string& filePath) {
@@ -54,6 +56,8 @@ bool TutorialRequirementsManager::Load(const std::string& filePath) {
 		readInt("normal_shots", loaded.normalShots);
 		readInt("fighter_transform", loaded.fighterTransform);
 		readInt("homing_launches", loaded.homingLaunches);
+		readInt("song_activations", loaded.songActivations);
+		readInt("special_attack_activations", loaded.specialAttackActivations);
 		Set(loaded);
 		return true;
 	} catch (const std::exception&) {
@@ -77,6 +81,8 @@ bool TutorialRequirementsManager::Save(const std::string& filePath) const {
 		{ "normal_shots", requirements_.normalShots },
 		{ "fighter_transform", requirements_.fighterTransform },
 		{ "homing_launches", requirements_.homingLaunches },
+		{ "song_activations", requirements_.songActivations },
+		{ "special_attack_activations", requirements_.specialAttackActivations },
 	} } };
 	output << root.dump(2) << '\n';
 	return output.good();

@@ -7,6 +7,8 @@
 namespace {
 	constexpr float kBattroidGravity = 0.006f;
 	constexpr float kBattroidMaxFallSpeed = 0.16f;
+	// 真上・真下（±90度）での軸破綻と反転を防ぐため、ファイターのピッチ角を ±78度 に制限する。
+	constexpr float kMaxFighterPitch = 78.0f * (3.14159265f / 180.0f);
 
 	float LengthSq(const Vector3& value) {
 		return value.x * value.x + value.y * value.y + value.z * value.z;
@@ -40,18 +42,26 @@ namespace {
 		return Scale(value, maxLength / length);
 	}
 
-	Quaternion MakeNoRollLookQuaternion(const Vector3& forward) {
+	Quaternion MakeYawPitchQuaternion(float yaw, float pitch) {
+		const float clampedPitch = std::clamp(pitch, -kMaxFighterPitch, kMaxFighterPitch);
+		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, clampedPitch);
+		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+	}
+
+	Quaternion MakeNoRollLookQuaternion(const Vector3& forward, float fallbackYaw = 0.0f) {
 		Vector3 normalizedForward = NormalizeOrZero(forward);
 		if (LengthSq(normalizedForward) <= 0.0001f) {
-			normalizedForward = { 0.0f, 0.0f, 1.0f };
+			normalizedForward = { std::sin(fallbackYaw), 0.0f, std::cos(fallbackYaw) };
 		}
 
 		const float clampedY = std::clamp(normalizedForward.y, -1.0f, 1.0f);
-		const float pitch = -std::asin(clampedY);
-		const float yaw = std::atan2(normalizedForward.x, normalizedForward.z);
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+		const float pitch = std::clamp(-std::asin(clampedY), -kMaxFighterPitch, kMaxFighterPitch);
+		const float horizontalLenSq = normalizedForward.x * normalizedForward.x + normalizedForward.z * normalizedForward.z;
+		const float yaw = horizontalLenSq > 0.0001f
+			? std::atan2(normalizedForward.x, normalizedForward.z)
+			: fallbackYaw;
+		return MakeYawPitchQuaternion(yaw, pitch);
 	}
 
 	Quaternion MakeYawQuaternionFromForward(const Vector3& forward) {
@@ -103,12 +113,13 @@ void Player::Move(bool rotationLocked) {
 	const float rollSpeed = p.rollSpeed * transformTurnMultiplier;
 
 	const bool moveForward = input->PushAction(PlayerAction::MoveForward);
-	const bool moveBackward = input->PushAction(PlayerAction::MoveBackward);
 	const bool moveUp = input->PushAction(PlayerAction::MoveUp);
 	const bool moveDown = input->PushAction(PlayerAction::MoveDown);
 	const bool guardInput = input->PushAction(PlayerAction::Guard);
-	isGuarding_ = guardInput && p.canGuard && !IsSpecialAttackActive();
-	isBattroidWalking_ = currentMode_ == PlayerMode::Battroid && (moveForward || moveBackward);
+	// ガードは防御形態であるバトロイド専用。設定ファイル側で値が変わっても
+	// ガウォーク中にガード状態へ入らないよう、形態も明示的に確認する。
+	isGuarding_ = guardInput && currentMode_ == PlayerMode::Battroid && p.canGuard && !IsSpecialAttackActive();
+	isBattroidWalking_ = currentMode_ == PlayerMode::Battroid && moveForward;
 	if (!isBattroidWalking_) {
 		battroidWalkTime_ = 0.0f;
 	}
@@ -124,12 +135,15 @@ void Player::Move(bool rotationLocked) {
 
 	// 回避はファイター形態専用。TriggerKeyなので1入力につき1回だけ回転する。
 	if (currentMode_ == PlayerMode::Fighter && !isTransformAutoFlight && dodgeCooldownTimer_ <= 0 && dodgeTimer_ <= 0) {
-		if (input->TriggerAction(PlayerAction::DodgeLeft)) {
+		constexpr int kDodgeBoostCost = BoostState::kMaximumHeat / 2;
+		if (input->TriggerAction(PlayerAction::DodgeLeft) && boostState_.TryConsume(kDodgeBoostCost)) {
 			dodgeTimer_ = Player::kDodgeDurationFrames;
 			dodgeDirection_ = -1.0f;
-		} else if (input->TriggerAction(PlayerAction::DodgeRight)) {
+			dodgeMissileLaunchPending_ = true;
+		} else if (input->TriggerAction(PlayerAction::DodgeRight) && boostState_.TryConsume(kDodgeBoostCost)) {
 			dodgeTimer_ = Player::kDodgeDurationFrames;
 			dodgeDirection_ = 1.0f;
+			dodgeMissileLaunchPending_ = true;
 		}
 	}
 
@@ -181,83 +195,128 @@ void Player::Move(bool rotationLocked) {
 		}
 	}
 
-	// マウス入力による回転（視点・機体回転）
-	long mouseDX = input->GetMouseDeltaX();
-	long mouseDY = input->GetMouseDeltaY();
-	const float mouseSensitivity = GameSettings::GetInstance().GetMouseSensitivity();
-	if (!rotationLocked && mouseDX != 0) {
-		yaw += mouseDX * mouseSensitivity;
-	}
-	if (!rotationLocked && mouseDY != 0) {
-		if (usesDetachedCameraPitch) {
-			cameraPitchDelta += mouseDY * mouseSensitivity;
-		} else {
-			pitch += mouseDY * mouseSensitivity;
+	// 仮想スティックはカーソルの中心からの距離で旋回を継続する。
+	// 直接照準はマウスの移動量だけ旋回し、マウスを止めれば直進する。
+	if (!rotationLocked && currentMode_ == PlayerMode::Fighter &&
+		fighterMouseMode_ == FighterMouseMode::VirtualStick) {
+		float axisX = 0.0f;
+		float axisY = 0.0f;
+		if (input->GetCenteredAimCursorAxes(axisX, axisY)) {
+			const float magnitude = std::sqrt(axisX * axisX + axisY * axisY);
+			if (magnitude > fighterVirtualStickDeadzone_) {
+				const float strength = ((std::min)(magnitude, 1.0f) - fighterVirtualStickDeadzone_) /
+					(1.0f - fighterVirtualStickDeadzone_);
+				const float scale = strength * fighterVirtualStickTurnMultiplier_ / magnitude;
+				yaw += axisX * scale * yawSpeed;
+				pitch += axisY * scale * pitchSpeed;
+			}
+		}
+	} else {
+		const long mouseDX = input->GetMouseDeltaX();
+		const long mouseDY = input->GetMouseDeltaY();
+		const float mouseSensitivity = GameSettings::GetInstance().GetMouseSensitivity();
+		// Directモードでは1pxのノイズでバンク目標が左右に跳ねないようにする。
+		if (!rotationLocked && mouseDX != 0 &&
+			(currentMode_ != PlayerMode::Fighter || fighterMouseMode_ != FighterMouseMode::Direct ||
+				std::abs(mouseDX) > 1)) {
+			yaw += mouseDX * mouseSensitivity;
+		}
+		if (!rotationLocked && mouseDY != 0) {
+			if (usesDetachedCameraPitch) {
+				cameraPitchDelta += mouseDY * mouseSensitivity;
+			} else {
+				pitch += mouseDY * mouseSensitivity;
+			}
 		}
 	}
 	if (usesDetachedCameraPitch && std::abs(cameraPitchDelta) > 0.0001f) {
 		cameraPitch_ = std::clamp(cameraPitch_ + cameraPitchDelta, -1.2f, 1.2f);
 	}
 
-	// --- ピッチ制限（上下180度制限：FPS視点風のジンバルロック） ---
-	if (std::abs(pitch) > 0.0001f) {
-		Quaternion qTestPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion testQuat = MyMath::Multiply(quaternion_, qTestPitch);
-		Vector3 testForward = MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, testQuat);
-		// Y成分が±0.99f (約82度) を超えたらピッチ回転をキャンセルする
-		if (testForward.y > 0.99f || testForward.y < -0.99f) {
-			pitch = 0.0f;
-		}
-	}
-
 	Vector3 localMove = { 0.0f, 0.0f, 0.0f };
 
 	if (currentMode_ == PlayerMode::Fighter) {
-		// ファイター形態：常に前進。RTで加速、LTで減速
+		// ファイター形態：常に前進。W / RT で加速
 		localMove.z += 0.5f; // 基本前進推力
-		if (moveForward) localMove.z += 1.0f; // 加速 (RT)
-		if (moveBackward) localMove.z -= 0.3f; // 減速 (LT)
+		if (moveForward) localMove.z += 1.0f; // 加速 (W / RT)
 
 	} else if (currentMode_ == PlayerMode::Gerwalk) {
-		// ガウォーク形態：全方位へのカニ歩き、ホバリング
+		// ガウォーク形態：ホバリング移動
 		// 左スティックで前後左右へのストレイフ移動
 		if (std::abs(leftStick.x) > 0.0001f) localMove.x += leftStick.x;
 		if (std::abs(leftStick.y) > 0.0001f) localMove.z += leftStick.y;
-		if (moveForward) localMove.z += 1.0f; // RT: 前進
-		if (moveBackward) localMove.z -= 1.0f; // LT: 後退
+		if (moveForward) localMove.z += 1.0f; // W / RT: 前進
 		if (input->PushAction(PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
 		if (input->PushAction(PlayerAction::DodgeRight)) localMove.x += 1.0f;
 		if (moveUp) localMove.y += 1.0f;       // A: 上昇
 		if (moveDown) localMove.y -= 1.0f;     // L3: 下降
 
 	} else if (currentMode_ == PlayerMode::Battroid) {
-		// バトロイド形態：全方位移動
+		// バトロイド形態：移動
 		if (std::abs(leftStick.x) > 0.0001f) localMove.x += leftStick.x;
 		if (std::abs(leftStick.y) > 0.0001f) localMove.z += leftStick.y;
-		if (moveForward) localMove.z += 1.0f; // RT
-		if (moveBackward) localMove.z -= 1.0f; // LT
+		if (moveForward) localMove.z += 1.0f; // W / RT
 		if (input->PushAction(PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
 		if (input->PushAction(PlayerAction::DodgeRight)) localMove.x += 1.0f;
 		if (moveUp) localMove.y += 1.0f;       // A: 上昇
 		if (moveDown) localMove.y -= 1.0f;     // L3: 下降
 	}
 
-	Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-	Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-	Quaternion qRoll = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, roll);
-
 	if (usesDetachedCameraPitch) {
+		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
 		quaternion_ = MyMath::Multiply(quaternion_, qYaw);
 		quaternion_ = MakeYawQuaternionFromForward(MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_));
 	} else {
-		quaternion_ = MyMath::Multiply(quaternion_, qPitch);
-		quaternion_ = MyMath::Multiply(quaternion_, qYaw);
-		quaternion_ = MyMath::Multiply(quaternion_, qRoll);
-		quaternion_ = MyMath::Normalize(quaternion_);
+		// 横入力でまず機体を傾け、傾いた翼の揚力で機首を引くバンクターン。
+		// マウスの細かい照準には少量の直接ヨーを残す。
+		constexpr float kMaxBank = 1.05f; // 約60度
+		float steering = rotationLocked ? 0.0f : std::clamp(
+			yaw / (std::max)(yawSpeed, 0.001f) - roll / (std::max)(rollSpeed, 0.001f), -1.0f, 1.0f);
+		if (std::abs(steering) < 0.05f) steering = 0.0f;
+		if (rotationLocked) {
+			smoothedFighterTurnInput_ = 0.0f;
+			fighterBankAngle_ = 0.0f;
+		} else {
+			// マウスの差分は断続的なので、入力と機体姿勢を別々に平滑化する。
+			// 戻りを遅くして、1フレームだけ入力が途切れても翼が揺れないようにする。
+			const float inputBlend = steering != 0.0f ? 0.24f : 0.10f;
+			smoothedFighterTurnInput_ += (steering - smoothedFighterTurnInput_) * inputBlend;
+			if (steering == 0.0f && std::abs(smoothedFighterTurnInput_) < 0.001f) {
+				smoothedFighterTurnInput_ = 0.0f;
+			}
+			const float targetBank = -smoothedFighterTurnInput_ * kMaxBank;
+			const float bankBlend = targetBank * fighterBankAngle_ < 0.0f ||
+				std::abs(targetBank) > std::abs(fighterBankAngle_) ? 0.14f : 0.09f;
+			fighterBankAngle_ += (targetBank - fighterBankAngle_) * bankBlend;
+			if (targetBank == 0.0f && std::abs(fighterBankAngle_) < 0.001f) fighterBankAngle_ = 0.0f;
+		}
+
+		const Vector3 currentForward = NormalizeOrZero(GetForwardVector());
+		const float currentHorizontalLenSq = currentForward.x * currentForward.x + currentForward.z * currentForward.z;
+		float currentYaw = 0.0f;
+		if (currentHorizontalLenSq > 0.0001f) {
+			currentYaw = std::atan2(currentForward.x, currentForward.z);
+		} else if (LengthSq({ lastCameraDirection_.x, 0.0f, lastCameraDirection_.z }) > 0.0001f) {
+			currentYaw = std::atan2(lastCameraDirection_.x, lastCameraDirection_.z);
+		}
+		const float currentPitch = std::clamp(
+			-std::asin(std::clamp(currentForward.y, -1.0f, 1.0f)),
+			-kMaxFighterPitch, kMaxFighterPitch);
+
+		// ピッチ角を ±78度 に厳密クランプし、大きな入力でも真上・真下を飛び越えて反転しないようにする。
+		const float nextPitch = std::clamp(currentPitch + pitch, -kMaxFighterPitch, kMaxFighterPitch);
+		// バンク角に応じた水平旋回量。高ピッチ角でも極越えや角速度発散が起きないよう直接ヨーへ加算する。
+		const float bankTurnYaw = -std::sin(fighterBankAngle_) * (yawSpeed * 1.6f * std::abs(std::sin(fighterBankAngle_)));
+		const float nextYaw = currentYaw + bankTurnYaw + yaw * 0.25f;
+
+		const Quaternion direction = MakeYawPitchQuaternion(nextYaw, nextPitch);
+		const Quaternion bank = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, fighterBankAngle_);
+		quaternion_ = MyMath::Normalize(MyMath::Multiply(direction, bank));
 	}
 
 	// ======== 自動水平復元処理 ========
-	bool isInputRotation = (std::abs(pitch) > 0.0001f || std::abs(yaw) > 0.0001f || std::abs(roll) > 0.0001f);
+	bool isInputRotation = (std::abs(pitch) > 0.0001f || std::abs(yaw) > 0.0001f ||
+		std::abs(roll) > 0.0001f || std::abs(fighterBankAngle_) > 0.0001f);
 	if (currentMode_ == PlayerMode::Fighter && !isInputRotation && !rotationLocked) {
 		Vector3 fwd = GetForwardVector();
 		fwd.y = 0.0f; // Y成分を0にして水平にする
@@ -299,13 +358,10 @@ void Player::Move(bool rotationLocked) {
 
 		if (currentMode_ == PlayerMode::Fighter) {
 			bool mForward = IsBoosting();
-			bool mBackward = input->PushAction(PlayerAction::MoveBackward);
 
 			if (mForward) {
 				currentMaxSpeed *= 3.0f;
 				currentAccel *= 5.0f;
-			} else if (mBackward) {
-				currentMaxSpeed *= 0.4f;
 			} else {
 				currentMaxSpeed *= 0.8f;
 			}
@@ -417,8 +473,12 @@ void Player::UpdateLockOnRotation(const Vector3& targetPos) {
 
 	const Vector3 targetForward = NormalizeOrZero(toTarget);
 	if (currentMode_ == PlayerMode::Fighter) {
+		const Vector3 currentForward = GetForwardVector();
+		const float fallbackYaw = LengthSq({ currentForward.x, 0.0f, currentForward.z }) > 0.0001f
+			? std::atan2(currentForward.x, currentForward.z)
+			: 0.0f;
 		// カメラと同じ方向へ即時固定し、機体の正面側へカメラが回り込むのを防ぐ。
-		quaternion_ = MakeNoRollLookQuaternion(targetForward);
+		quaternion_ = MakeNoRollLookQuaternion(targetForward, fallbackYaw);
 	} else {
 		// 分離ピッチを使う形態では、機体は水平旋回、上下方向はカメラピッチに保持する。
 		quaternion_ = MakeYawQuaternionFromForward(targetForward);

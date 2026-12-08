@@ -15,6 +15,15 @@ class Camera;
 
 class EnemyBulletManager {
 public:
+    struct DamageSettings {
+        int normal = 1;
+        int homing = 1;
+        int groundBeam = 1;
+        int heavyCannon = 2;
+        int bossGroundBeam = 2;
+        int bossBeam = 3;
+    };
+    void SetDamageSettings(const DamageSettings& settings) { damageSettings_ = settings; }
     void Initialize();
     // プレイヤーへのポインタを受け取って当たり判定を行う
     void Update(Player *player, std::vector<Vector3> &hitPositions, ObjectView<const Obstacle> obstacles);
@@ -57,6 +66,7 @@ private:
         float collisionRadius = 0.2f;
         int damage = 1;
         bool isHoming = false;
+        bool missedByDodge = false;
         float speed = 0.25f;
         int elapsedFrames = 0;
         float phaseOffset = 0.0f;
@@ -75,4 +85,5 @@ private:
     std::vector<Bullet> bullets_;
     uint64_t attackSerial_ = 0;
     Vector3 lastAttackPosition_{};
+    DamageSettings damageSettings_{};
 };

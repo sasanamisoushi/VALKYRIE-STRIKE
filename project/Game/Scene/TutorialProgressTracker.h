@@ -24,6 +24,8 @@ public:
 		const TutorialRequirements& requirements);
 	bool RecordLock(bool isLocked, const TutorialRequirements& requirements);
 	bool RecordFighterTransform(bool isFighter, const TutorialRequirements& requirements);
+	bool RecordSongActivation(bool isSongActive, const TutorialRequirements& requirements);
+	bool RecordSpecialAttackActivation(bool isSpecialAttackActive, const TutorialRequirements& requirements);
 	void RecordNormalShot() { ++normalShotsFired_; }
 	void RecordHomingLaunch() { ++homingLaunches_; }
 
@@ -36,6 +38,8 @@ public:
 	int GetFighterTransformCount() const { return fighterTransformCount_; }
 	int GetNormalShotsFired() const { return normalShotsFired_; }
 	int GetHomingLaunches() const { return homingLaunches_; }
+	int GetSongActivations() const { return songActivations_; }
+	int GetSpecialAttackActivations() const { return specialAttackActivations_; }
 
 private:
 	static bool UpdateCount(int& count, bool triggered, int requiredCount);
@@ -49,7 +53,11 @@ private:
 	int fighterTransformCount_ = 0;
 	int normalShotsFired_ = 0;
 	int homingLaunches_ = 0;
+	int songActivations_ = 0;
+	int specialAttackActivations_ = 0;
 	bool altitudeInputActive_ = false;
 	bool lockWasActive_ = false;
 	bool fighterWasActive_ = false;
+	bool songWasActive_ = false;
+	bool specialAttackWasActive_ = false;
 };

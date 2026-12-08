@@ -108,6 +108,13 @@ void GamePlayScene::ApplyGameplayBalanceSettings() {
 	GameplayBalanceMissileSettings missileSettings = CollectGameplayBalanceMissileSettings();
 	gameplayBalanceSettings_.Apply(player_.get(), &missileSettings);
 	ApplyGameplayBalanceMissileSettings(missileSettings);
+	if (enemyBulletManager_) {
+		const auto& balance = gameplayBalanceSettings_.Get();
+		enemyBulletManager_->SetDamageSettings({
+			balance.enemyNormalBulletDamage, balance.enemyHomingBulletDamage,
+			balance.enemyGroundBeamDamage, balance.enemyHeavyCannonDamage,
+			balance.enemyBossGroundBeamDamage, balance.enemyBossBeamDamage });
+	}
 }
 
 bool GamePlayScene::LoadGameplayBalanceSettings() {
@@ -116,6 +123,7 @@ bool GamePlayScene::LoadGameplayBalanceSettings() {
 		return false;
 	}
 	ApplyGameplayBalanceMissileSettings(missileSettings);
+	ApplyGameplayBalanceSettings();
 	return true;
 }
 
@@ -260,6 +268,7 @@ void GamePlayScene::ClearEnemyReferences(Enemy* enemy) {
 	}
 	targetSelection_.ClearEnemy(enemy);
 	multiLockChargeState_.RemoveTargetsByEnemy(enemy);
+	playerWeaponController_.RemoveSpecialLockTarget(enemy);
 	if (missileManager_) {
 		missileManager_->ClearTarget(enemy);
 	}
@@ -268,6 +277,7 @@ void GamePlayScene::ClearEnemyReferences(Enemy* enemy) {
 void GamePlayScene::ClearAllEnemyReferences() {
 	targetSelection_.ClearAll();
 	multiLockChargeState_.ClearTargets();
+	playerWeaponController_.ClearSpecialLockTargets();
 	ResetCinematicLockOnCamera();
 	if (missileManager_) {
 		missileManager_->ClearAllTargets();
@@ -494,8 +504,9 @@ MissileTuning GamePlayScene::MakeMissileTuning(MissileType type) const {
 		tuning.collisionRadius = missileNormalCollisionRadius;
 		tuning.trailWidth = 0.0f;
 		tuning.lifeTime = missileNormalLifeTime;
+		tuning.damageMultiplier = static_cast<float>(gameplayBalanceSettings_.Get().playerNormalBulletDamage);
 		if (player_) {
-			tuning.damageMultiplier = player_->GetModeParams(player_->GetCurrentMode()).normalDamageMultiplier;
+			tuning.damageMultiplier *= player_->GetModeParams(player_->GetCurrentMode()).normalDamageMultiplier;
 		}
 		return tuning;
 	}
@@ -506,6 +517,7 @@ MissileTuning GamePlayScene::MakeMissileTuning(MissileType type) const {
 	tuning.collisionRadius = missileHomingCollisionRadius;
 	tuning.trailWidth = missileTrailWidth;
 	tuning.lifeTime = missileLifeTime;
+	tuning.damageMultiplier = static_cast<float>(gameplayBalanceSettings_.Get().playerHomingBulletDamage);
 	return tuning;
 }
 
@@ -655,6 +667,11 @@ void GamePlayScene::Update() {
 	const bool isMouseLookActive = gameplayModeController_.ShouldClipMouseCursor(
 		runMode, gameOverSequence_.IsActive(), returnToTitleTransition_.IsActive(),
 		shouldUpdateGame, canUsePlayerInput, ImGuiManager::IsVisible());
+	const GameplayBalanceSettings& cursorBalance = gameplayBalanceSettings_.Get();
+	Input::GetInstance()->SetCenteredAimCursorArea(
+		runMode == GameplayRunMode::Gameplay && player_ && player_->GetCurrentMode() == PlayerMode::Fighter &&
+		player_->GetFighterMouseMode() == Player::FighterMouseMode::VirtualStick,
+		cursorBalance.fighterCursorWidthRatio, cursorBalance.fighterCursorHeightRatio);
 	Input::GetInstance()->SetMouseCursorClipEnabled(isMouseLookActive);
 
 	// 上部ツールバーの「再生／編集に戻す」は、通常ゲーム画面と
@@ -692,7 +709,7 @@ void GamePlayScene::Update() {
 
 	playerWeaponController_.UpdateSpecialAndSong({
 		shouldUpdateGame, canUsePlayerInput && allowWeaponInput, gameOverSequence_.IsActive(),
-		&gameplayBalanceSettings_.Get(), player_.get(), &enemies_, &targetSelection_,
+		&gameplayBalanceSettings_.Get(), player_.get(), activeCamera, &enemies_, &targetSelection_,
 		ammoManager_.get(), missilePresetManager_.get(), particleManager,
 		&songFlightTrailRenderer_, &specialAttackState_, &songState_,
 		&audioController_,
@@ -891,7 +908,10 @@ void GamePlayScene::UpdateTutorial() {
 			isBlocked, defeatedEnemyCount_, gameplayElapsedFrames_,
 			player_.get(), &obstacles_, &targetSelection_, &tutorialController_, &tutorialProgress_,
 			&tutorialRequirements_.Get(), &tutorialGoalMarker_,
+			&songState_, &specialAttackState_,
 			enemies_.empty(), [this]() { BeginTutorialCombat(); },
+			[this]() { SpawnTutorialSongTargets(); },
+			[this]() { SpawnTutorialSpecialAttackTargets(); },
 		})) {
 		SceneManager::GetInstance()->ChangeScene("CLEAR");
 	}
@@ -914,6 +934,7 @@ void GamePlayScene::DrawOverlay() {
 		&combatAlertState_, &targetSelection_, &multiLockChargeState_,
 		&tutorialController_, &tutorialProgress_, &tutorialRequirements_.Get(), &tutorialGoalMarker_,
 		&pauseMenuState_, &gameOverSequence_, &attractDemoController_.GetState(),
+		&playerWeaponController_.GetSpecialMultiLockTargets(),
 	});
 }
 
@@ -1069,7 +1090,7 @@ void GamePlayScene::BeginTutorialCombat() {
 		return;
 	}
 
-	// 本編のスポーン情報をチュートリアルへ持ち込まない。ここで生成する3機だけが
+	// 本編のスポーン情報をチュートリアルへ持ち込まない。ここで生成する最初の3機だけが
 	// 攻撃フェーズの対象になり、プレイヤーを追尾・攻撃しない。
 	ClearCombatants();
 
@@ -1089,6 +1110,49 @@ void GamePlayScene::BeginTutorialCombat() {
 		enemies_.push_back(std::move(target));
 	}
 	tutorialController_.MarkCombatTargetsSpawned();
+}
+
+void GamePlayScene::SpawnTutorialSongTargets() {
+	if (!player_) {
+		return;
+	}
+
+	const Vector3 playerPosition = player_->GetPosition();
+	const Vector3 forward = NormalizeOrVector3(player_->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
+	const Vector3 right = NormalizeOrVector3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
+	const std::array<Vector3, 3> targetOffsets = {
+		AddVector3(AddVector3(ScaleVector3(forward, 28.0f), ScaleVector3(right, -10.0f)), { 0.0f, 2.0f, 0.0f }),
+		AddVector3(ScaleVector3(forward, 34.0f), { 0.0f, 6.0f, 0.0f }),
+		AddVector3(AddVector3(ScaleVector3(forward, 38.0f), ScaleVector3(right, 11.0f)), { 0.0f, -2.0f, 0.0f }),
+	};
+	for (const Vector3& offset : targetOffsets) {
+		auto target = std::make_unique<Enemy>();
+		target->Initialize(AddVector3(playerPosition, offset));
+		target->SetTrainingTarget(true);
+		enemies_.push_back(std::move(target));
+	}
+}
+
+void GamePlayScene::SpawnTutorialSpecialAttackTargets() {
+	if (!player_) {
+		return;
+	}
+
+	const Vector3 playerPosition = player_->GetPosition();
+	const Vector3 forward = NormalizeOrVector3(player_->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
+	const Vector3 right = NormalizeOrVector3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
+	const std::array<Vector3, 4> targetOffsets = {
+		AddVector3(AddVector3(ScaleVector3(forward, 30.0f), ScaleVector3(right, -14.0f)), { 0.0f, 3.0f, 0.0f }),
+		AddVector3(ScaleVector3(forward, 35.0f), { 0.0f, 7.0f, 0.0f }),
+		AddVector3(ScaleVector3(forward, 39.0f), { 0.0f, -3.0f, 0.0f }),
+		AddVector3(AddVector3(ScaleVector3(forward, 44.0f), ScaleVector3(right, 14.0f)), { 0.0f, 1.0f, 0.0f }),
+	};
+	for (const Vector3& offset : targetOffsets) {
+		auto target = std::make_unique<Enemy>();
+		target->Initialize(AddVector3(playerPosition, offset));
+		target->SetTrainingTarget(true);
+		enemies_.push_back(std::move(target));
+	}
 }
 
 void GamePlayScene::ClearCombatants() {

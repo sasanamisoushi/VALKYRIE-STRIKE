@@ -19,9 +19,10 @@ namespace {
 	constexpr float kBattroidFootSwingAngle = 0.14f;
 	constexpr float kBattroidFootStepDistance = 0.18f;
 	constexpr float kBattroidFootLiftDistance = 0.08f;
-	// 必殺技中にロック対象が変わった瞬間の視線・機体姿勢の飛びを抑える。
-	// 1フレームあたりの追従率なので、約0.3秒でほぼ新しい対象へ向く。
+	// 必殺技中の対象変更では、追従率と1フレームの最大旋回角を両方制限する。
 	constexpr float kSpecialAttackTargetTurnBlend = 0.16f;
+	constexpr float kSpecialAttackMaxYawStep = 0.10f;
+	constexpr float kSpecialAttackMaxPitchStep = 0.07f;
 
 	bool UsesNaturalPlayerModelScale(const std::string &modelName) {
 		return modelName != kDefaultPlayerBoxModelName;
@@ -106,11 +107,19 @@ namespace {
 		return std::clamp(-std::asin(std::clamp(normalizedForward.y, -1.0f, 1.0f)), -1.2f, 1.2f);
 	}
 
-	float BlendAngleShortestPath(float current, float target, float blend) {
+	float BlendAngleShortestPath(float current, float target, float blend, float maxStep) {
 		constexpr float kTwoPi = 6.28318530717958647692f;
 		const float shortestDifference = std::remainder(target - current, kTwoPi);
-		return current + shortestDifference * std::clamp(blend, 0.0f, 1.0f);
+		return current + std::clamp(shortestDifference * blend, -maxStep, maxStep);
 	}
+}
+
+void Player::SetFighterVirtualStickDeadzone(float value) {
+	fighterVirtualStickDeadzone_ = std::clamp(std::isfinite(value) ? value : 0.15f, 0.0f, 0.45f);
+}
+
+void Player::SetFighterVirtualStickTurnMultiplier(float value) {
+	fighterVirtualStickTurnMultiplier_ = std::clamp(std::isfinite(value) ? value : 2.0f, 0.5f, 4.0f);
 }
 
 void Player::Initialize(const std::string &modelName) {
@@ -149,15 +158,21 @@ void Player::Initialize(const std::string &modelName) {
 	position_ = { 0.0f, 0.0f, 0.0f };
 	velocity_ = { 0.0f, 0.0f, 0.0f };
 	quaternion_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+	smoothedFighterTurnInput_ = 0.0f;
+	fighterBankAngle_ = 0.0f;
 	cameraPitch_ = 0.0f;
 	lastCameraDirection_ = { 0.0f, 0.0f, 1.0f };
 	cameraFollowPosition_ = { 0.0f, 0.0f, 0.0f };
+	cameraFollowLookTarget_ = { 0.0f, 0.0f, 0.0f };
+	cameraFollowOffset_ = { 0.0f, 0.0f, 0.0f };
+	cameraFollowLookOffset_ = { 0.0f, 0.0f, 0.0f };
+	currentCameraDistance_ = 8.0f;
 	isCameraFollowInitialized_ = false;
 	wasCameraLockOnActive_ = false;
 	cameraLockReleaseProgress_ = 1.0f;
 	cameraLockReleaseDirection_ = { 0.0f, 0.0f, 1.0f };
 	cameraLockReleaseFocusOffset_ = { 0.0f, 0.0f, 0.0f };
-	hp_ = kMaxHP;
+	hp_ = maxHP_;
 	isDead_ = false;
 	jammingStatus_.Reset();
 	isSpecialAttackActive_ = false;
@@ -167,6 +182,7 @@ void Player::Initialize(const std::string &modelName) {
 	dodgeTimer_ = 0;
 	dodgeCooldownTimer_ = 0;
 	dodgeDirection_ = 0.0f;
+	dodgeMissileLaunchPending_ = false;
 	transformBrakeFramesRemaining_ = 0;
 	transformTurnBoostFramesRemaining_ = 0;
 	transformBoostFramesRemaining_ = 0;
@@ -233,7 +249,7 @@ void Player::Initialize(const std::string &modelName) {
     modeParams_[0].lockOnAngleDot = 0.5f;
     modeParams_[0].maxLockOnDistance = 200.0f;
 
-    // ガウォーク（広角ロック標準形態）
+	// ガウォーク（広角ロック標準形態）
 	// 低速・即停止重視。横移動と上下移動で照準を維持する役割を明確にする。
 	modeParams_[1].maxMoveSpeed = 0.14f;
 	modeParams_[1].moveAcceleration = 0.030f;
@@ -241,7 +257,7 @@ void Player::Initialize(const std::string &modelName) {
 	modeParams_[1].pitchSpeed = 0.020f;
 	modeParams_[1].yawSpeed = 0.024f;
 	modeParams_[1].rollSpeed = 0.010f;
-    modeParams_[1].canGuard = true;
+	modeParams_[1].canGuard = false;
     modeParams_[1].canMelee = false;
     modeParams_[1].maxMultiLock = 4;
     modeParams_[1].normalDamageMultiplier = 1.3f;
@@ -305,6 +321,8 @@ void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
 	transformBrakeFramesRemaining_ = 0;
 	transformTurnBoostFramesRemaining_ = 0;
 	if (newMode != PlayerMode::Fighter) {
+		smoothedFighterTurnInput_ = 0.0f;
+		fighterBankAngle_ = 0.0f;
 		// ガウォーク／バトロイドへ変形した時点でファイター専用回避を終了する。
 		dodgeTimer_ = 0;
 		dodgeDirection_ = 0.0f;
@@ -420,9 +438,10 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 				const float targetYaw = std::atan2(dir.x, dir.z);
 				const float targetPitch = CameraPitchFromForward(dir);
 				specialAttackCameraYaw_ = BlendAngleShortestPath(
-					specialAttackCameraYaw_, targetYaw, kSpecialAttackTargetTurnBlend);
-				specialAttackCameraPitch_ +=
-					(targetPitch - specialAttackCameraPitch_) * kSpecialAttackTargetTurnBlend;
+					specialAttackCameraYaw_, targetYaw, kSpecialAttackTargetTurnBlend, kSpecialAttackMaxYawStep);
+				specialAttackCameraPitch_ += std::clamp(
+					(targetPitch - specialAttackCameraPitch_) * kSpecialAttackTargetTurnBlend,
+					-kSpecialAttackMaxPitchStep, kSpecialAttackMaxPitchStep);
 				quaternion_ = MakeNoRollLookQuaternion(GetAttackDirection());
 			}
 		} else if (!IsSpecialAttackCutIn()) {
@@ -442,10 +461,13 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 			quaternion_ = MakeNoRollLookQuaternion(aimDir);
 		}
 	} else {
-		if (lockOnTarget && transformChargeFramesRemaining_ == 0 && transformBoostFramesRemaining_ == 0) {
+		const bool isFighterMode = currentMode_ == PlayerMode::Fighter;
+		if (lockOnTarget && !isFighterMode && transformChargeFramesRemaining_ == 0 && transformBoostFramesRemaining_ == 0) {
 			UpdateLockOnRotation(*lockOnTarget);
 		}
-		Move(lockOnTarget != nullptr);
+		// ファイターでは、ロックオン中でも機首と進行方向を固定しない。
+		// マウスで機体を旋回して飛び、カメラだけがロック対象を画面内へ収める。
+		Move(lockOnTarget != nullptr && !isFighterMode);
 		CheckCollision(obstacles);
 	}
 
@@ -461,7 +483,6 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 		Vector3 thrusterMovementIntent = { 0.0f, 0.0f, 0.0f };
 		if (currentMode_ == PlayerMode::Gerwalk) {
 			if (input->PushAction(PlayerAction::MoveForward)) thrusterMovementIntent.z += 1.0f;
-			if (input->PushAction(PlayerAction::MoveBackward)) thrusterMovementIntent.z -= 1.0f;
 			if (input->PushAction(PlayerAction::MoveUp)) thrusterMovementIntent.y += 1.0f;
 		}
 		boosterEffect_->Update(position_, object_ ? object_->GetQuaternionRotate() : quaternion_,

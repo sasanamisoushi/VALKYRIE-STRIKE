@@ -63,9 +63,13 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 	const char* supportText = "";
 	std::string progressText;
 	std::string inputHint;
-	const auto actionProgress = [](int count, int requiredCount) {
+	const bool isTransitionFeedbackActive = controller.IsTransitionFeedbackActive();
+	float progressRatio = -1.0f;
+	const auto actionProgress = [&progressRatio](const char* label, int count, int requiredCount) {
 		requiredCount = (std::max)(requiredCount, 1);
-		return std::to_string((std::min)(count, requiredCount) * 100 / requiredCount) + "%";
+		count = (std::clamp)(count, 0, requiredCount);
+		progressRatio = static_cast<float>(count) / static_cast<float>(requiredCount);
+		return std::string(label) + "  " + std::to_string(count) + " / " + std::to_string(requiredCount);
 	};
 	const bool useControllerGuide = Input::GetInstance()->IsControllerConnected();
 	const auto inputForAction = [useControllerGuide](PlayerAction action) {
@@ -95,30 +99,48 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 	case TutorialPhase::Flight:
 		step = 1;
 		title = "ファイター飛行訓練";
-		message = "加速・マウス上下・A/D旋回を、それぞれ規定回数行ってください。";
-		supportText = "FIGHTER: high-speed flight and evasive movement";
-		progressText = "前進 " + actionProgress(progress.GetForwardCount(), requirements.forward) + "  高度 " +
-			actionProgress(progress.GetAltitudeCount(), requirements.altitude) + "  旋回 " +
-			actionProgress(progress.GetTurnCount(), requirements.turn);
-		// 接続中の入力機器に合わせ、キーコンフィグ後も実際の割り当てを案内する。
-		inputHint = "前進: " + inputForAction(PlayerAction::MoveForward) +
-			"  /  高度: " + (useControllerGuide
-				? inputForAction(PlayerAction::PitchUp) + "・" + inputForAction(PlayerAction::PitchDown)
-				: std::string("マウス上下")) +
-			"  /  旋回: " + inputForAction(PlayerAction::DodgeLeft) + "・" + inputForAction(PlayerAction::DodgeRight);
+		// 一度に複数の操作を読ませず、未達の操作だけを次の課題として示す。
+		if (progress.GetForwardCount() < requirements.forward) {
+			message = "前方の緑リングをくぐるように、加速してください。";
+			supportText = "FIGHTER // accelerate forward";
+			progressText = actionProgress("加速", progress.GetForwardCount(), requirements.forward);
+			inputHint = "加速: " + inputForAction(PlayerAction::MoveForward);
+		} else if (progress.GetAltitudeCount() < requirements.altitude) {
+			message = "上空の緑リングへ向けて、高度を調整してください。";
+			supportText = "FIGHTER // adjust pitch";
+			progressText = actionProgress("高度調整", progress.GetAltitudeCount(), requirements.altitude);
+			inputHint = useControllerGuide
+				? "機首上下: " + inputForAction(PlayerAction::PitchUp) + "・" + inputForAction(PlayerAction::PitchDown)
+				: "機首上下: マウス上下 または " + inputForAction(PlayerAction::PitchUp) + "・" + inputForAction(PlayerAction::PitchDown);
+		} else {
+			message = "右側の緑リングへ向けて、旋回してください。";
+			supportText = "FIGHTER // turn left or right";
+			progressText = actionProgress("旋回", progress.GetTurnCount(), requirements.turn);
+			inputHint = useControllerGuide
+				? "旋回: " + inputForAction(PlayerAction::TurnLeft) + "・" + inputForAction(PlayerAction::TurnRight)
+				: "旋回: マウス左右 または " + inputForAction(PlayerAction::TurnLeft) + "・" + inputForAction(PlayerAction::TurnRight);
+		}
 		highlightX = 18.0f; highlightY = 18.0f; highlightWidth = 412.0f; highlightHeight = guideHeight + 12.0f;
 		break;
 	case TutorialPhase::Gerwalk:
 		step = 2;
 		title = "ガウォーク機動訓練";
-		message = "ガウォークを維持し、上下移動と横移動をそれぞれ規定回数行ってください。";
-		supportText = "GERWALK: hover, strafe, and keep your aim steady";
-		progressText = "変形 " + std::to_string(player && player->GetCurrentMode() == PlayerMode::Gerwalk) +
-			"/1  滞空 " + actionProgress(progress.GetGerwalkHoverCount(), requirements.gerwalkHover) + "  横移動 " +
-			actionProgress(progress.GetGerwalkStrafeCount(), requirements.gerwalkStrafe);
-		inputHint = "ガウォーク: " + inputForAction(PlayerAction::TransformGerwalk) +
-			"  /  滞空: " + inputForAction(PlayerAction::MoveUp) + "・" + inputForAction(PlayerAction::MoveDown) +
-			"  /  横移動: " + inputForAction(PlayerAction::DodgeLeft) + "・" + inputForAction(PlayerAction::DodgeRight);
+		if (!player || player->GetCurrentMode() != PlayerMode::Gerwalk) {
+			message = "ガウォーク形態へ変形してください。";
+			supportText = "GERWALK // transform for hover control";
+			progressText = actionProgress("形態", 0, 1);
+			inputHint = "ガウォークへ変形: " + inputForAction(PlayerAction::TransformGerwalk);
+		} else if (progress.GetGerwalkHoverCount() < requirements.gerwalkHover) {
+			message = "頭上の緑リングまで上昇し、ホバリングを練習してください。";
+			supportText = "GERWALK // rise and descend";
+			progressText = actionProgress("滞空移動", progress.GetGerwalkHoverCount(), requirements.gerwalkHover);
+			inputHint = "上昇・下降: " + inputForAction(PlayerAction::MoveUp) + "・" + inputForAction(PlayerAction::MoveDown);
+		} else {
+			message = "横の緑リングへ移動して、ストレイフを練習してください。";
+			supportText = "GERWALK // strafe left and right";
+			progressText = actionProgress("横移動", progress.GetGerwalkStrafeCount(), requirements.gerwalkStrafe);
+			inputHint = "横移動: " + inputForAction(PlayerAction::DodgeLeft) + "・" + inputForAction(PlayerAction::DodgeRight);
+		}
 		highlightX = 18.0f; highlightY = 18.0f; highlightWidth = 412.0f; highlightHeight = guideHeight + 12.0f;
 		break;
 	case TutorialPhase::LockOn:
@@ -126,36 +148,73 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		title = "攻撃フェーズ：ロックオン";
 		message = "照準内の訓練標的を、規定回数ロックしてください。";
 		supportText = "Press lock once to select a target. Press release to cancel it.";
-		progressText = "ロック  " + actionProgress(progress.GetLockCount(), requirements.lockOn);
-		inputHint = "ロック: " + inputForAction(PlayerAction::LockToggle) +
-			"  /  解除: " + inputForAction(PlayerAction::LockRelease);
+		progressText = actionProgress("ロック", progress.GetLockCount(), requirements.lockOn);
+		inputHint = "自動ロック: " + inputForAction(PlayerAction::LockToggle) +
+			"  /  対象変更: " + inputForAction(PlayerAction::LockRelease);
 		break;
 	case TutorialPhase::NormalFire:
 		step = 3;
-		title = "攻撃フェーズ：主砲";
-		message = "主砲を出現した訓練標的へ、規定回数発射してください。";
-		supportText = "Three stationary targets are deployed for weapons practice";
-		progressText = "主砲発射 " + actionProgress(progress.GetNormalShotsFired(), requirements.normalShots);
+		title = "攻撃フェーズ：ガウォーク主砲";
+		message = "ガウォークのまま、ロックした訓練標的へ主砲を撃ってください。";
+		supportText = "";
+		progressText = actionProgress("主砲発射", progress.GetNormalShotsFired(), requirements.normalShots);
 		inputHint = "主砲発射: " + inputForAction(PlayerAction::NormalFire);
 		highlightX = screenWidth - 445.0f; highlightY = screenHeight - 355.0f; highlightWidth = 430.0f; highlightHeight = 160.0f;
 		break;
 	case TutorialPhase::MultiLock:
 		step = 3;
 		title = "攻撃フェーズ：複数ロック";
-		message = "ファイターへ変形し、標的へ規定回数ミサイルを発射します。";
-		supportText = "FIGHTER: long-range multi-lock and homing missiles";
-		progressText = "ファイター " + actionProgress(progress.GetFighterTransformCount(), requirements.fighterTransform) + "  ミサイル " +
-			actionProgress(progress.GetHomingLaunches(), requirements.homingLaunches);
-		inputHint = "ファイター: " + inputForAction(PlayerAction::TransformFighter) +
-			"  /  ホーミング: " + inputForAction(PlayerAction::HomingFire) + " を長押し→離す";
+		if (progress.GetFighterTransformCount() < requirements.fighterTransform) {
+			message = "ファイター形態へ変形してください。";
+			supportText = "FIGHTER // enable multi-lock missiles";
+			progressText = actionProgress("ファイターへ変形", progress.GetFighterTransformCount(), requirements.fighterTransform);
+			inputHint = "ファイターへ変形: " + inputForAction(PlayerAction::TransformFighter);
+		} else {
+			message = "標的を複数ロックし、ホーミングミサイルを発射してください。";
+			supportText = "FIGHTER // hold to lock, release to fire";
+			progressText = actionProgress("ミサイル発射", progress.GetHomingLaunches(), requirements.homingLaunches);
+			inputHint = "ホーミング: " + inputForAction(PlayerAction::HomingFire) + " を長押し→離す";
+		}
 		highlightX = screenWidth - 445.0f; highlightY = screenHeight - 190.0f; highlightWidth = 430.0f; highlightHeight = 160.0f;
+		break;
+	case TutorialPhase::Song:
+		step = 3;
+		title = "攻撃支援：ソングシステム";
+		message = "歌で弾薬を補給し、戦闘能力を高めてください。";
+		supportText = "SONG // refill ammunition and empower flight";
+		progressText = actionProgress("ソング発動", progress.GetSongActivations(), requirements.songActivations);
+		inputHint = "ソング発動: " + inputForAction(PlayerAction::Song);
+		break;
+	case TutorialPhase::SongDuration:
+		step = 3;
+		title = "ソングシステム：効果中";
+		message = "訓練標的が出現しました。歌の効果中に自由に攻撃してください。";
+		supportText = "SONG ACTIVE // unlimited ammunition enabled";
+		progressText = "歌の効果終了後、必殺技訓練へ進みます";
+		inputHint = "主砲・ホーミングで訓練標的を攻撃";
+		break;
+	case TutorialPhase::SpecialAttack:
+		step = 3;
+		title = "攻撃支援：必殺技";
+		message = "訓練標的へ必殺技を発動してください。";
+		supportText = "SPECIAL // launch a focused multi-target barrage";
+		progressText = actionProgress("必殺技発動", progress.GetSpecialAttackActivations(), requirements.specialAttackActivations);
+		inputHint = "必殺技: " + inputForAction(PlayerAction::SpecialAttack);
+		break;
+	case TutorialPhase::SpecialAttackDuration:
+		step = 3;
+		title = "必殺技：攻撃中";
+		message = "新しい訓練標的へ必殺技を展開しています。";
+		supportText = "SPECIAL ACTIVE // target barrage in progress";
+		progressText = "攻撃終了後、ゴールリングが出現します";
+		inputHint = "必殺技の攻撃が完了するまで待機";
 		break;
 	case TutorialPhase::Combat:
 		step = 3;
 		title = "攻撃フェーズ：標的を殲滅";
 		message = "残った訓練標的をすべて撃破してください。";
 		supportText = "Destroy every training target to unlock the simulation exit";
-		progressText = "残存標的  " + std::to_string(remainingEnemyCount) + " / 3";
+		progressText = "残存訓練標的  " + std::to_string(remainingEnemyCount) + " 機";
 		inputHint = "主砲・ホーミングミサイルで標的を撃破";
 		break;
 	case TutorialPhase::Navigation:
@@ -182,6 +241,14 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 	case TutorialPhase::Disabled:
 		return;
 	}
+	if (isTransitionFeedbackActive) {
+		title = "TRAINING CLEAR";
+		message = "OK!  次の訓練を準備しています。";
+		supportText = "";
+		progressText = "達成";
+		progressRatio = 1.0f;
+		inputHint = "次の指示を確認してください";
+	}
 
 	const float pulse = 0.72f + 0.28f * std::sin(static_cast<float>(controller.GetPhaseFrames()) * 0.12f);
 	const ImU32 cyan = IM_COL32(76, 232, 255, static_cast<int>(255.0f * pulse));
@@ -193,11 +260,11 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 			toGameView(highlightX + highlightWidth, highlightY + highlightHeight), cyan, 6.0f, 2.0f * scale, 0);
 	}
 
-	const float panelWidth = (std::min)(620.0f, (std::max)(320.0f, screenWidth - 80.0f));
-	const float panelHeight = 172.0f;
+	// 前方の視界を優先し、上端へ寄せたコンパクトな帯にする。
+	const float panelWidth = (std::min)(620.0f, (std::max)(340.0f, screenWidth - 80.0f));
+	const float panelHeight = 184.0f;
 	const float panelX = (screenWidth - panelWidth) * 0.5f;
-	// 視線を下へ大きく逸らさず読める、画面中央より少し上の位置へ固定する。
-	const float panelY = (std::max)(112.0f, screenHeight * 0.22f - panelHeight * 0.5f);
+	const float panelY = 22.0f;
 	drawList->AddRectFilled(toGameView(panelX, panelY), toGameView(panelX + panelWidth, panelY + panelHeight),
 		IM_COL32(3, 14, 31, 232), 7.0f);
 	drawList->AddRect(toGameView(panelX, panelY), toGameView(panelX + panelWidth, panelY + panelHeight),
@@ -210,23 +277,46 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 	const std::string header = "操縦支援 // フェーズ " + std::to_string(step) + "/3";
 	drawList->AddText(nullptr, 15.0f * scale, toGameView(panelX + 16.0f, panelY + 7.0f),
 		IM_COL32(176, 236, 255, 255), header.c_str());
-	drawList->AddText(nullptr, 22.0f * scale, toGameView(panelX + 16.0f, panelY + 42.0f), cyan, title);
-	drawList->AddText(nullptr, 16.0f * scale, toGameView(panelX + 16.0f, panelY + 70.0f),
+	const ImU32 titleColor = isTransitionFeedbackActive ? IM_COL32(130, 255, 166, 255) : cyan;
+	drawList->AddText(nullptr, 21.0f * scale, toGameView(panelX + 16.0f, panelY + 40.0f), titleColor, title);
+	drawList->AddText(nullptr, 16.0f * scale, toGameView(panelX + 16.0f, panelY + 67.0f),
 		IM_COL32(221, 240, 248, 255), message);
-	drawList->AddText(nullptr, 12.0f * scale, toGameView(panelX + 16.0f, panelY + 93.0f),
-		IM_COL32(153, 207, 224, 255), supportText);
-	drawList->AddText(nullptr, 13.0f * scale, toGameView(panelX + 16.0f, panelY + 111.0f),
-		IM_COL32(124, 238, 255, 255), progressText.c_str());
-	drawList->AddRectFilled(toGameView(panelX + 16.0f, panelY + 133.0f), toGameView(panelX + panelWidth - 16.0f, panelY + 160.0f),
-		IM_COL32(12, 74, 104, 230), 3.0f);
-	drawList->AddText(nullptr, 14.0f * scale, toGameView(panelX + 27.0f, panelY + 138.0f),
-		IM_COL32(255, 226, 112, 255), inputHint.c_str());
+	drawList->AddText(nullptr, 16.0f * scale, toGameView(panelX + 16.0f, panelY + 91.0f),
+		IM_COL32(193, 245, 255, 255), progressText.c_str());
+	if (progressRatio >= 0.0f) {
+		const float barX = panelX + 16.0f;
+		const float barY = panelY + 112.0f;
+		const float barWidth = panelWidth - 32.0f;
+		drawList->AddRectFilled(toGameView(barX, barY), toGameView(barX + barWidth, barY + 9.0f),
+			IM_COL32(8, 39, 58, 255), 3.0f);
+		drawList->AddRectFilled(toGameView(barX, barY), toGameView(barX + barWidth * progressRatio, barY + 9.0f),
+			isTransitionFeedbackActive ? IM_COL32(85, 240, 134, 255) : IM_COL32(68, 226, 255, 255), 3.0f);
+		drawList->AddRect(toGameView(barX, barY), toGameView(barX + barWidth, barY + 9.0f),
+			IM_COL32(116, 242, 255, 230), 3.0f, 1.0f * scale, 0);
+	}
+
+	// 操作名とキーを同じ大きさで一行に埋めず、キーキャップとして独立させて即読できるようにする。
+	const float keycapX = panelX + 16.0f;
+	const float keycapY = panelY + 140.0f;
+	const float keycapWidth = panelWidth - 32.0f;
+	drawList->AddText(nullptr, 11.0f * scale, toGameView(keycapX, keycapY - 15.0f),
+		IM_COL32(255, 226, 112, 255), "次に押すキー / BUTTON");
+	drawList->AddRectFilled(toGameView(keycapX, keycapY), toGameView(keycapX + keycapWidth, keycapY + 32.0f),
+		IM_COL32(8, 53, 78, 255), 5.0f);
+	drawList->AddRect(toGameView(keycapX, keycapY), toGameView(keycapX + keycapWidth, keycapY + 32.0f),
+		IM_COL32(255, 226, 112, 255), 5.0f, 2.0f * scale, 0);
+	const ImVec2 inputSize = ImGui::CalcTextSize(inputHint.c_str());
+	const float inputTextWidth = inputSize.x * 19.0f / (std::max)(ImGui::GetFontSize(), 1.0f);
+	drawList->AddText(nullptr, 19.0f * scale,
+		toGameView(keycapX + (keycapWidth - inputTextWidth) * 0.5f, keycapY + 6.0f),
+		IM_COL32(255, 247, 202, 255), inputHint.c_str());
 	drawList->AddText(nullptr, 12.0f * scale, toGameView(panelX + panelWidth - 97.0f, panelY + 9.0f),
 		IM_COL32(130, 178, 195, 225), "F8: SKIP");
 
 	// 最終目標は、リングが画面外にあっても方向を失わないように常時ナビゲーション
 	// 矢印を出す。画面内ではリングの上、画面外では画面端に GOAL を固定する。
-	if (controller.GetPhase() == TutorialPhase::Navigation && goalMarker.IsActive() && player) {
+	if ((controller.GetPhase() == TutorialPhase::Navigation || goalMarker.IsTrainingCheckpointActive()) &&
+		goalMarker.IsActive() && player) {
 		const Vector3 toGoal = SubtractVector3(goalMarker.GetPosition(), player->GetPosition());
 		const Vector3 forward = NormalizeOrVector3(player->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
 		const Vector3 right = NormalizeOrVector3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
@@ -273,7 +363,9 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		drawList->AddCircleFilled(toGameView(indicatorX, indicatorY), 34.0f * scale, IM_COL32(3, 40, 68, 205), 28);
 		drawList->AddCircle(toGameView(indicatorX, indicatorY), 34.0f * scale, goalColor, 28, 2.5f * scale);
 		drawList->AddTriangleFilled(tip, left, rightPoint, goalColor);
-		const char* goalLabel = goalIsOnScreen ? "GOAL  ↓" : "GOAL";
+		const char* goalLabel = controller.GetPhase() == TutorialPhase::Navigation
+			? (goalIsOnScreen ? "GOAL  ↓" : "GOAL")
+			: (goalIsOnScreen ? "RING  ↓" : "RING");
 		const ImVec2 labelSize = ImGui::CalcTextSize(goalLabel);
 		drawList->AddText(nullptr, 15.0f * scale,
 			toGameView(indicatorX - labelSize.x * 0.5f, indicatorY - 58.0f),

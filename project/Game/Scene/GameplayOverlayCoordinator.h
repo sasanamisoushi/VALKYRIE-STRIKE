@@ -9,6 +9,7 @@
 #include "CombatHudSpriteRenderer.h"
 #include "GameOverOverlayRenderer.h"
 #include "MissionStartOverlayRenderer.h"
+#include "MultiLockTarget.h"
 #include "PauseMenuOverlayRenderer.h"
 #include "RadarRenderer.h"
 #include "ReticleOverlayRenderer.h"
@@ -18,6 +19,7 @@
 
 #include <list>
 #include <memory>
+#include <vector>
 
 class AmmoManager;
 class AttractDemoState;
@@ -73,6 +75,7 @@ struct GameplayOverlayDrawContext {
 	const PauseMenuState* pauseMenuState = nullptr;
 	const GameOverSequence* gameOverSequence = nullptr;
 	const AttractDemoState* attractDemoState = nullptr;
+	const std::vector<MultiLockTarget>* specialMultiLockTargets = nullptr;
 };
 
 // 戦闘 HUD、レティクル、レーダー、各種演出・ポーズオーバーレイの初期化と描画順を統括する。

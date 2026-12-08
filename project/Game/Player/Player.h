@@ -62,6 +62,8 @@ struct TransformPhysicsParams {
 class Player {
 public:
     static constexpr int kMaxHP = 5;
+	enum class FighterCameraMode { Behind = 0, TargetBlend = 1 };
+	enum class FighterMouseMode { VirtualStick = 0, Direct = 1 };
 
     // 初期化（読み込むモデルの名前を渡す）
     void Initialize(const std::string &modelName);
@@ -89,6 +91,14 @@ public:
 
     Vector3 GetPosition() const { return position_; }
     Vector3 GetVelocity() const { return velocity_; }
+	void SetFighterCameraMode(FighterCameraMode mode) { fighterCameraMode_ = mode; }
+	FighterCameraMode GetFighterCameraMode() const { return fighterCameraMode_; }
+	void SetFighterMouseMode(FighterMouseMode mode) { fighterMouseMode_ = mode; }
+	FighterMouseMode GetFighterMouseMode() const { return fighterMouseMode_; }
+	void SetFighterVirtualStickDeadzone(float value);
+	float GetFighterVirtualStickDeadzone() const { return fighterVirtualStickDeadzone_; }
+	void SetFighterVirtualStickTurnMultiplier(float value);
+	float GetFighterVirtualStickTurnMultiplier() const { return fighterVirtualStickTurnMultiplier_; }
     Quaternion GetQuaternion() const { return quaternion_; }
     const Object3d* GetObject3d() const { return object_.get(); }
     const BoosterEffect* GetBoosterEffect() const { return boosterEffect_.get(); }
@@ -222,6 +232,8 @@ public:
     void TakeDamage(int damage);
     bool IsDead() const { return isDead_; }
     int GetHP() const { return hp_; }
+    int GetMaxHP() const { return maxHP_; }
+    void SetMaxHP(int maxHP);
     void SetSpecialAttackActive(bool active);
     bool IsSpecialAttackActive() const { return isSpecialAttackActive_; }
     bool IsSpecialAttackCutIn() const { return isSpecialAttackActive_ && specialAttackFiringFrame_ < 0; }
@@ -233,6 +245,11 @@ public:
     void SetSongActive(bool active);
     bool IsSongActive() const { return isSongActive_; }
     bool IsDodging() const { return dodgeTimer_ > 0; }
+    bool ConsumeDodgeMissileLaunch() {
+        const bool pending = dodgeMissileLaunchPending_;
+        dodgeMissileLaunchPending_ = false;
+        return pending;
+    }
     bool IsHomingCutActive() const { return homingCutFramesRemaining_ > 0; }
     bool IsTransformBoostActive() const { return transformBoostFramesRemaining_ > 0; }
     float GetBoostHeatRatio() const { return boostState_.GetHeatRatio(); }
@@ -306,6 +323,10 @@ private:
     Vector3 targetDrawScale_ = { 1.0f, 1.0f, 1.0f };
 
     PlayerMode currentMode_ = PlayerMode::Fighter;
+	FighterCameraMode fighterCameraMode_ = FighterCameraMode::TargetBlend;
+	FighterMouseMode fighterMouseMode_ = FighterMouseMode::Direct;
+	float fighterVirtualStickDeadzone_ = 0.15f;
+	float fighterVirtualStickTurnMultiplier_ = 2.0f;
     std::array<PlayerModeParams, kModeCount> modeParams_{};
     TransformPhysicsParams transformPhysicsParams_{};
     int transformBrakeFramesRemaining_ = 0;
@@ -327,10 +348,16 @@ private:
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 velocity_ = { 0.0f, 0.0f, 0.0f };
     Quaternion quaternion_ = { 0.0f, 0.0f, 0.0f, 1.0f }; // 単位クォータニオン（無回転）
+    float smoothedFighterTurnInput_ = 0.0f;
+    float fighterBankAngle_ = 0.0f;
     float cameraPitch_ = 0.0f;
     Vector3 lastCameraDirection_ = { 0.0f, 0.0f, 1.0f };
-    // プレイヤーの急旋回時に視点が跳ねないよう、実際に適用するカメラ位置を補間する。
+    // 自機位置には即時追従し、相対オフセット・注視点・距離だけを補間する。
     Vector3 cameraFollowPosition_ = { 0.0f, 0.0f, 0.0f };
+    Vector3 cameraFollowLookTarget_ = { 0.0f, 0.0f, 0.0f };
+    Vector3 cameraFollowOffset_ = { 0.0f, 0.0f, 0.0f };
+    Vector3 cameraFollowLookOffset_ = { 0.0f, 0.0f, 0.0f };
+    float currentCameraDistance_ = 8.0f;
     bool isCameraFollowInitialized_ = false;
     // ロックオン解除時に、敵を注視していたカメラを自機追従へ自然に戻すための状態。
     bool wasCameraLockOnActive_ = false;
@@ -340,6 +367,7 @@ private:
 
     bool isDead_ = false;
     JammingStatus jammingStatus_;
+    int maxHP_ = kMaxHP;
     int hp_ = kMaxHP;
     bool isSpecialAttackActive_ = false;
     float specialAttackCameraYaw_ = 0.0f;
@@ -356,6 +384,7 @@ private:
     int dodgeTimer_ = 0;
     int dodgeCooldownTimer_ = 0;
     float dodgeDirection_ = 0.0f;
+    bool dodgeMissileLaunchPending_ = false;
     bool isGuarding_ = false;
     float guardScale_ = 0.0f;
     float guardPoseWeight_ = 0.0f;

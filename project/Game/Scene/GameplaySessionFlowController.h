@@ -28,6 +28,7 @@ class PauseMenuState;
 class Player;
 class ReturnToTitleTransition;
 class SongState;
+class SpecialAttackState;
 class TargetSelectionState;
 class TutorialGoalMarker;
 class TutorialPhaseController;
@@ -77,8 +78,12 @@ struct TutorialSessionContext {
 	TutorialProgressTracker* tutorialProgress = nullptr;
 	const TutorialRequirements* tutorialRequirements = nullptr;
 	TutorialGoalMarker* tutorialGoalMarker = nullptr;
+	const SongState* songState = nullptr;
+	const SpecialAttackState* specialAttackState = nullptr;
 	bool combatTargetsDefeated = false;
 	std::function<void()> beginCombatTargets;
+	std::function<void()> beginSongTargets;
+	std::function<void()> beginSpecialAttackTargets;
 };
 
 class IntroBoostState;

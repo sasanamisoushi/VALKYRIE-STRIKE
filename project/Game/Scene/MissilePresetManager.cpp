@@ -1,5 +1,6 @@
 #include "MissilePresetManager.h"
 #include "AmmoManager.h"
+#include "Game/bullet/MissileDirectionLimit.h"
 #include "Game/bullet/MissileManager.h"
 #include "GamePlaySceneHelpers.h"
 #include <externals/imgui/imgui.h>
@@ -295,7 +296,7 @@ void MissilePresetManager::DrawMissileSettingsUI() {
 }
 
 bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*target, float horizontalOffset, bool consumeAmmo,
-	const Vector3* targetPoint) {
+	const Vector3* targetPoint, bool forceForwardLaunch) {
 	if (!context_.player || !context_.missileManager || !context_.makeMissileTuning) {
 		return false;
 	}
@@ -303,10 +304,23 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*targe
 		return false;
 	}
 
-	const MissileTuning tuning = context_.makeMissileTuning(type);
+	MissileTuning tuning = context_.makeMissileTuning(type);
+	const bool fighterHomingLaunch = type == MissileType::MissileWithTrail &&
+		context_.player->GetCurrentMode() == PlayerMode::Fighter;
+	const bool forwardHomingLaunch = fighterHomingLaunch ||
+		(type == MissileType::MissileWithTrail && forceForwardLaunch);
+	const bool gerwalkNormalFire = type == MissileType::Normal &&
+		context_.player->GetCurrentMode() == PlayerMode::Gerwalk;
+	if (gerwalkNormalFire) tuning.minimumDirectionY = -0.5f; // 水平から下へ最大30度
+	tuning.launchForwardBeforeHoming = forwardHomingLaunch;
 	const Vector3 playerPos = context_.player->GetPosition();
 	// 必殺技中は、固定された機体の向きではなく操作中のカメラ照準方向へ発射する。
-	const Vector3 forward = NormalizeOrVector3(context_.player->GetAttackDirection(), { 0.0f, 0.0f, 1.0f });
+	Vector3 forward = NormalizeOrVector3(forwardHomingLaunch && !forceForwardLaunch
+		? context_.player->GetForwardVector() : context_.player->GetAttackDirection(), { 0.0f, 0.0f, 1.0f });
+	if (gerwalkNormalFire) {
+		forward = MissileDirectionLimit::ClampDownward(
+			forward, context_.player->GetForwardVector(), tuning.minimumDirectionY);
+	}
 	Vector3 right = NormalizeOrVector3(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
 	const float muzzleOffset = (std::max)(0.0f, context_.readSettings ? context_.readSettings().muzzleOffset : 0.0f);
 	const Vector3 muzzlePos = {
@@ -316,9 +330,8 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*targe
 	};
 
 	Vector3 fireDirection = forward;
-	// ロックオン対象がある弾は、形態を問わず最初から対象へ向けて発射する。
-	// 通常弾も飛行中に弱く追尾するため、ファイター形態で照準がわずかに遅れても外れない。
-	const bool shouldAim = target != nullptr || targetPoint != nullptr;
+	// ファイターの誘導弾は、対象が背後でも機首方向に射出してから追尾する。
+	const bool shouldAim = !forwardHomingLaunch && (target != nullptr || targetPoint != nullptr);
 
 	if (shouldAim) {
 		Vector3 targetPosition = targetPoint ? *targetPoint : target->GetAimPosition();
@@ -328,13 +341,24 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*targe
 		}
 		fireDirection = NormalizeOrVector3(SubtractVector3(targetPosition, muzzlePos), forward);
 	}
+	if (gerwalkNormalFire) {
+		fireDirection = MissileDirectionLimit::ClampDownward(fireDirection, forward, tuning.minimumDirectionY);
+	}
 
 	const Vector3 playerVelocity = context_.player->GetVelocity();
-	const Vector3 velocity = {
-		fireDirection.x * (std::max)(0.01f, tuning.speed) + playerVelocity.x,
-		fireDirection.y * (std::max)(0.01f, tuning.speed) + playerVelocity.y,
-		fireDirection.z * (std::max)(0.01f, tuning.speed) + playerVelocity.z,
-	};
+	const float forwardSpeed = (std::max)(0.01f, tuning.speed) +
+		(fighterHomingLaunch ? (std::max)(0.0f, MyMath::Dot(playerVelocity, forward)) : 0.0f);
+	Vector3 velocity = forwardHomingLaunch
+		? Vector3{ forward.x * forwardSpeed, forward.y * forwardSpeed, forward.z * forwardSpeed }
+		: Vector3{ fireDirection.x * forwardSpeed + playerVelocity.x,
+			fireDirection.y * forwardSpeed + playerVelocity.y,
+			fireDirection.z * forwardSpeed + playerVelocity.z };
+	if (gerwalkNormalFire) {
+		const float speed = std::sqrt(LengthSqVector3(velocity));
+		const Vector3 limitedDirection = MissileDirectionLimit::ClampDownward(
+			velocity, forward, tuning.minimumDirectionY);
+		velocity = { limitedDirection.x * speed, limitedDirection.y * speed, limitedDirection.z * speed };
+	}
 
 	context_.missileManager->Shoot(muzzlePos, velocity, type, tuning, target, targetPoint);
 	return true;

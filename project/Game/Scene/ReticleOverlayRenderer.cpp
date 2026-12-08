@@ -47,6 +47,7 @@ bool GetReticleOverlayBounds(float& minX, float& minY, float& maxX, float& maxY)
 
 void ReticleOverlayRenderer::Initialize() {
 	markerOrbitAngle_ = 0.0f;
+	specialLockMarkerSprites_.clear();
 	TextureManager::GetInstance()->LoadTexture(kLockOnReticleTexturePath);
 	TextureManager::GetInstance()->LoadTexture(kMissileLockOnReticleTexturePath);
 	TextureManager::GetInstance()->LoadTexture(kAimCursorTexturePath);
@@ -235,7 +236,7 @@ void ReticleOverlayRenderer::DrawMouseAimCursor(bool isJammed) const {
 	const float width = maxX - minX;
 	const float height = maxY - minY;
 	POINT mousePosition{};
-	if (!Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
+	if (!Input::GetInstance()->GetMouseAimClientPosition(mousePosition)) {
 		DrawCenterAimCursor(isJammed, 0.32f, 30.0f);
 		return;
 	}
@@ -323,6 +324,7 @@ void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	}
 
 	const bool isGerwalk = player && player->GetCurrentMode() == PlayerMode::Gerwalk;
+	const bool isFighter = player && player->GetCurrentMode() == PlayerMode::Fighter;
 	const Enemy* overlayTarget = lockedEnemy ? lockedEnemy : aimAssistEnemy;
 	Vector3 lockedTargetPosition{};
 	const Vector3* lockedTargetPoint = nullptr;
@@ -348,8 +350,8 @@ void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	} else if (isGerwalk) {
 		// 非ロック時は、マウス位置をそのまま狙いのターゲットカーソルとして使う。
 		DrawMouseAimCursor(isJammed);
-	} else {
-		// ファイターは機体正面の照準として中央固定レティクルを常に表示する。
+	} else if (!isFighter) {
+		// ファイターモードでは照準レティクルを表示しない。
 		DrawCenterAimCursor(isJammed);
 	}
 }
@@ -423,5 +425,26 @@ void ReticleOverlayRenderer::DrawMultiLockMarkers(
 					marker.hasPoint ? &marker.targetPoint : nullptr);
 			}
 		}
+	}
+}
+
+void ReticleOverlayRenderer::DrawSpecialMultiLockMarkers(
+	const std::vector<MultiLockTarget>& targets,
+	const Camera* activeCamera,
+	bool isJammed) {
+	if (!activeCamera || targets.empty()) return;
+	while (specialLockMarkerSprites_.size() < targets.size()) {
+		auto sprite = std::make_unique<Sprite>();
+		sprite->Initialize(SpriteCommon::GetInstance(), kMultiLockMarkerTexturePath);
+		sprite->SetAnchorPoint({ 0.5f, 0.5f });
+		specialLockMarkerSprites_.push_back(std::move(sprite));
+	}
+	const int targetCount = static_cast<int>(targets.size());
+	for (int index = 0; index < targetCount; ++index) {
+		const MultiLockTarget& target = targets[static_cast<size_t>(index)];
+		if (!target.enemy || target.enemy->IsDead()) continue;
+		DrawMissileLockOnMarker(target.enemy, activeCamera->GetViewProjectionMatrix(),
+			specialLockMarkerSprites_[static_cast<size_t>(index)].get(), isJammed,
+			index + 1, targetCount, target.hasTargetPoint ? &target.targetPoint : nullptr);
 	}
 }
