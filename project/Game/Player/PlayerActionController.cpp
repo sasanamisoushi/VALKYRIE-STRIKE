@@ -44,6 +44,14 @@ void Player::TakeDamage(int damage) {
     }
 }
 
+void Player::SetMaxHP(int maxHP) {
+    const int clampedMaxHP = std::clamp(maxHP, 1, 1000);
+    if (!isDead_) {
+        hp_ = std::clamp(hp_ + clampedMaxHP - maxHP_, 1, clampedMaxHP);
+    }
+    maxHP_ = clampedMaxHP;
+}
+
 void Player::SetSpecialAttackActive(bool active) {
     if (active && !isSpecialAttackActive_) {
 		specialAttackCutInProgress_ = 0.0f;
@@ -58,11 +66,11 @@ void Player::SetSpecialAttackActive(bool active) {
 		dodgeTimer_ = 0;
 		guardScale_ = 0.0f;
 		velocity_ = {0.0f, 0.0f, 0.0f};
-        const Vector3 currentCameraForward = LengthSq(lastCameraDirection_) > 0.0001f
-            ? NormalizeOrZero(lastCameraDirection_)
-            : NormalizeOrZero(GetForwardVector());
-        specialAttackCameraYaw_ = std::atan2(currentCameraForward.x, currentCameraForward.z);
-        specialAttackCameraPitch_ = CameraPitchFromForward(currentCameraForward);
+		// カメラはロック対象へ先に回り込むことがある。変形前の機首ピッチを
+		// ガウォークの分離ピッチから復元し、実際の進行方向から旋回を始める。
+		const Vector3 bodyForward = NormalizeOrZero(GetForwardVector());
+		specialAttackCameraYaw_ = std::atan2(bodyForward.x, bodyForward.z);
+		specialAttackCameraPitch_ = CameraPitchFromForward(bodyForward);
     }
     isSpecialAttackActive_ = active;
 	if (!active) specialAttackCameraPending_ = false;

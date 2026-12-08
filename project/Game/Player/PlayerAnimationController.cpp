@@ -165,9 +165,10 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 
 	// Bキーでのガード状態に、左腕のポーズ用ブレンド値を同期する。
 	// この時点で更新しておくことで、シールド・無敵判定・モデルの見た目が同じフレームで揃う。
-	// ガードはガウォーク形態だけで可能とする。
+	// ガードはバトロイド形態だけで可能とする。
 	if (advanceState) {
-		const bool canGuardInCurrentMode = GetModeParams(currentMode_).canGuard;
+		const bool canGuardInCurrentMode = currentMode_ == PlayerMode::Battroid &&
+			GetModeParams(currentMode_).canGuard;
 		isGuarding_ = allowInput && canGuardInCurrentMode && input->PushAction(PlayerAction::Guard) && !isSpecialAttackActive_;
 		const float guardPoseTarget = isGuarding_ ? 1.0f : 0.0f;
 		guardPoseWeight_ += (guardPoseTarget - guardPoseWeight_) * 0.22f;

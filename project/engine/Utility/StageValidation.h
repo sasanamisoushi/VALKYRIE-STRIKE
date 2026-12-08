@@ -777,7 +777,7 @@ inline const Report &ValidateSceneJson(const nlohmann::json &root, const std::st
 				} else {
 					std::string pathId = object["path_id"].get<std::string>();
 					if (!ContainsString(pathIds, pathId)) {
-						report.errors.push_back(name + ": 飛行パスIDが見つかりません: " + pathId);
+						report.warnings.push_back(name + ": 飛行パスIDが見つかりません。生成地点からパスなしで出現します: " + pathId);
 					}
 				}
 			}

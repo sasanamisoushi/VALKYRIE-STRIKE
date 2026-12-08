@@ -55,11 +55,14 @@ public:
 
 private:
 	bool ShouldKeepCurrentLock(Camera *activeCamera, bool &outTooClose);
+	void SwitchSpecialAttackTarget();
 	void SelectBossTurretForLock(Camera *activeCamera);
 	bool IsFighterReacquireBlocked(const Enemy *enemy) const;
 	void ReleaseCurrentLock(bool preventImmediateReacquire);
 
 	LockOnSceneContext context_;
+	// 自動ロックオンは標準で有効。Qキーで明示的に切り替える。
+	bool autoLockOnEnabled_ = true;
 	const Enemy*fighterRecentlyReleasedEnemy_ = nullptr;
 	int fighterReacquireCooldownFrames_ = 0;
 	bool isFighterLockDanger_ = false;

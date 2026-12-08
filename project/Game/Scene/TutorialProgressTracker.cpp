@@ -12,9 +12,13 @@ void TutorialProgressTracker::Reset() {
 	fighterTransformCount_ = 0;
 	normalShotsFired_ = 0;
 	homingLaunches_ = 0;
+	songActivations_ = 0;
+	specialAttackActivations_ = 0;
 	altitudeInputActive_ = false;
 	lockWasActive_ = false;
 	fighterWasActive_ = false;
+	songWasActive_ = false;
+	specialAttackWasActive_ = false;
 }
 
 bool TutorialProgressTracker::UpdateCount(int& count, bool triggered, int requiredCount) {
@@ -54,4 +58,17 @@ bool TutorialProgressTracker::RecordFighterTransform(bool isFighter, const Tutor
 	const bool justEngaged = isFighter && !fighterWasActive_;
 	fighterWasActive_ = isFighter;
 	return UpdateCount(fighterTransformCount_, justEngaged, requirements.fighterTransform);
+}
+
+bool TutorialProgressTracker::RecordSongActivation(bool isSongActive, const TutorialRequirements& requirements) {
+	const bool justActivated = isSongActive && !songWasActive_;
+	songWasActive_ = isSongActive;
+	return UpdateCount(songActivations_, justActivated, requirements.songActivations);
+}
+
+bool TutorialProgressTracker::RecordSpecialAttackActivation(bool isSpecialAttackActive,
+	const TutorialRequirements& requirements) {
+	const bool justActivated = isSpecialAttackActive && !specialAttackWasActive_;
+	specialAttackWasActive_ = isSpecialAttackActive;
+	return UpdateCount(specialAttackActivations_, justActivated, requirements.specialAttackActivations);
 }

@@ -1,8 +1,10 @@
 #pragma once
 #include "engine/Utility/ObjectView.h"
+#include "MultiLockTarget.h"
 
 #include <list>
 #include <memory>
+#include <vector>
 
 class AmmoManager;
 class Camera;
@@ -28,6 +30,7 @@ struct PlayerSpecialSongContext {
 	bool isGameOverActive = false;
 	const GameplayBalanceSettings* balanceSettings = nullptr;
 	Player* player = nullptr;
+	Camera* activeCamera = nullptr;
 	ObjectView<const Enemy> enemies = nullptr;
 	TargetSelectionState* targetSelection = nullptr;
 	AmmoManager* ammoManager = nullptr;
@@ -62,10 +65,16 @@ public:
 	void Reset();
 	void UpdateSpecialAndSong(const PlayerSpecialSongContext& context);
 	void UpdateWeaponInput(const PlayerWeaponInputContext& context);
+	const std::vector<MultiLockTarget>& GetSpecialMultiLockTargets() const { return specialMultiLockTargets_; }
+	void RemoveSpecialLockTarget(const Enemy* enemy);
+	void ClearSpecialLockTargets() { specialMultiLockTargets_.clear(); }
 
 private:
 	void AcquireNearestEnemyLockIfNeeded(const PlayerSpecialSongContext& context) const;
 	void FireHomingSalvoAtLockedTarget(const PlayerSpecialSongContext& context) const;
+	void RefreshSpecialMultiLockTargets(const PlayerSpecialSongContext& context);
 
 	int normalFireCooldownTimer_ = 0;
+	int specialSalvoWaitFrames_ = 0;
+	std::vector<MultiLockTarget> specialMultiLockTargets_;
 };

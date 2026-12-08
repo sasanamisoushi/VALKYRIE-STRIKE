@@ -18,6 +18,11 @@ void GameplayBalanceSettingsManager::CaptureDefaults(Player* player) {
 		settings_.playerModes[mode] = player->GetModeParams(static_cast<PlayerMode>(mode));
 	}
 	settings_.transformPhysics = player->GetTransformPhysicsParams();
+	settings_.playerMaxHP = player->GetMaxHP();
+	settings_.fighterCameraMode = static_cast<int>(player->GetFighterCameraMode());
+	settings_.fighterMouseMode = static_cast<int>(player->GetFighterMouseMode());
+	settings_.fighterVirtualStickDeadzone = player->GetFighterVirtualStickDeadzone();
+	settings_.fighterVirtualStickTurnMultiplier = player->GetFighterVirtualStickTurnMultiplier();
 }
 
 void GameplayBalanceSettingsManager::Set(
@@ -58,6 +63,13 @@ void GameplayBalanceSettingsManager::ClampMissileSettings(GameplayBalanceMissile
 void GameplayBalanceSettingsManager::Apply(
 	Player* player,
 	GameplayBalanceMissileSettings* missileSettings) {
+	settings_.playerMaxHP = std::clamp(settings_.playerMaxHP, 1, 1000);
+	settings_.fighterCameraMode = std::clamp(settings_.fighterCameraMode, 0, 1);
+	settings_.fighterMouseMode = std::clamp(settings_.fighterMouseMode, 0, 1);
+	if (!std::isfinite(settings_.fighterVirtualStickDeadzone)) settings_.fighterVirtualStickDeadzone = 0.15f;
+	if (!std::isfinite(settings_.fighterVirtualStickTurnMultiplier)) settings_.fighterVirtualStickTurnMultiplier = 2.0f;
+	settings_.fighterVirtualStickDeadzone = std::clamp(settings_.fighterVirtualStickDeadzone, 0.0f, 0.45f);
+	settings_.fighterVirtualStickTurnMultiplier = std::clamp(settings_.fighterVirtualStickTurnMultiplier, 0.5f, 4.0f);
 	settings_.specialAttackCost = std::clamp(settings_.specialAttackCost, 0.0f, 100.0f);
 	settings_.spGaugeRecoveryPerSecond = std::clamp(settings_.spGaugeRecoveryPerSecond, 0.0f, 60.0f);
 	settings_.specialAttackDurationFrames = std::clamp(settings_.specialAttackDurationFrames, 1, 3600);
@@ -68,6 +80,18 @@ void GameplayBalanceSettingsManager::Apply(
 	settings_.jammerFieldRadius = std::clamp(settings_.jammerFieldRadius, 5.0f, 300.0f);
 	JammerEnemy::SetFieldRadius(settings_.jammerFieldRadius);
 	settings_.jammerChargeRadius = std::clamp(settings_.jammerChargeRadius, 0.1f, settings_.jammerFieldRadius);
+	if (!std::isfinite(settings_.fighterCursorWidthRatio)) settings_.fighterCursorWidthRatio = 0.5f;
+	if (!std::isfinite(settings_.fighterCursorHeightRatio)) settings_.fighterCursorHeightRatio = 0.5f;
+	settings_.fighterCursorWidthRatio = std::clamp(settings_.fighterCursorWidthRatio, 0.1f, 1.0f);
+	settings_.fighterCursorHeightRatio = std::clamp(settings_.fighterCursorHeightRatio, 0.1f, 1.0f);
+	settings_.playerNormalBulletDamage = std::clamp(settings_.playerNormalBulletDamage, 0, 100);
+	settings_.playerHomingBulletDamage = std::clamp(settings_.playerHomingBulletDamage, 0, 100);
+	settings_.enemyNormalBulletDamage = std::clamp(settings_.enemyNormalBulletDamage, 0, 100);
+	settings_.enemyHomingBulletDamage = std::clamp(settings_.enemyHomingBulletDamage, 0, 100);
+	settings_.enemyGroundBeamDamage = std::clamp(settings_.enemyGroundBeamDamage, 0, 100);
+	settings_.enemyHeavyCannonDamage = std::clamp(settings_.enemyHeavyCannonDamage, 0, 100);
+	settings_.enemyBossGroundBeamDamage = std::clamp(settings_.enemyBossGroundBeamDamage, 0, 100);
+	settings_.enemyBossBeamDamage = std::clamp(settings_.enemyBossBeamDamage, 0, 100);
 	JammerEnemy::SetChargeRadius(settings_.jammerChargeRadius);
 	settings_.speedRushMaxAltitude = std::clamp(settings_.speedRushMaxAltitude, 1.0f, 200.0f);
 	settings_.speedRushMinSpeedRatio = std::clamp(settings_.speedRushMinSpeedRatio, 0.05f, 2.0f);
@@ -89,6 +113,11 @@ void GameplayBalanceSettingsManager::Apply(
 		ClampMissileSettings(*missileSettings);
 	}
 	if (player) {
+		player->SetMaxHP(settings_.playerMaxHP);
+		player->SetFighterCameraMode(static_cast<Player::FighterCameraMode>(settings_.fighterCameraMode));
+		player->SetFighterMouseMode(static_cast<Player::FighterMouseMode>(settings_.fighterMouseMode));
+		player->SetFighterVirtualStickDeadzone(settings_.fighterVirtualStickDeadzone);
+		player->SetFighterVirtualStickTurnMultiplier(settings_.fighterVirtualStickTurnMultiplier);
 		for (int mode = 0; mode < 3; ++mode) {
 			player->SetModeParams(static_cast<PlayerMode>(mode), settings_.playerModes[mode]);
 			settings_.playerModes[mode] = player->GetModeParams(static_cast<PlayerMode>(mode));
@@ -132,6 +161,21 @@ bool GameplayBalanceSettingsManager::Load(
 		readInt("boss_max_active_minions", loaded.bossMaxActiveMinions);
 		readFloat("jammer_field_radius", loaded.jammerFieldRadius);
 		readFloat("jammer_charge_radius", loaded.jammerChargeRadius);
+		readFloat("fighter_cursor_width_ratio", loaded.fighterCursorWidthRatio);
+		readFloat("fighter_cursor_height_ratio", loaded.fighterCursorHeightRatio);
+		readInt("fighter_camera_mode", loaded.fighterCameraMode);
+		readInt("fighter_mouse_mode", loaded.fighterMouseMode);
+		readFloat("fighter_virtual_stick_deadzone", loaded.fighterVirtualStickDeadzone);
+		readFloat("fighter_virtual_stick_turn_multiplier", loaded.fighterVirtualStickTurnMultiplier);
+		readInt("player_max_hp", loaded.playerMaxHP);
+		readInt("player_normal_bullet_damage", loaded.playerNormalBulletDamage);
+		readInt("player_homing_bullet_damage", loaded.playerHomingBulletDamage);
+		readInt("enemy_normal_bullet_damage", loaded.enemyNormalBulletDamage);
+		readInt("enemy_homing_bullet_damage", loaded.enemyHomingBulletDamage);
+		readInt("enemy_ground_beam_damage", loaded.enemyGroundBeamDamage);
+		readInt("enemy_heavy_cannon_damage", loaded.enemyHeavyCannonDamage);
+		readInt("enemy_boss_ground_beam_damage", loaded.enemyBossGroundBeamDamage);
+		readInt("enemy_boss_beam_damage", loaded.enemyBossBeamDamage);
 		if (source.contains("speed_rush_enabled") && source["speed_rush_enabled"].is_boolean()) {
 			loaded.speedRushEnabled = source["speed_rush_enabled"].get<bool>();
 		}
@@ -271,6 +315,21 @@ bool GameplayBalanceSettingsManager::Save(
 			{ "boss_max_active_minions", settings_.bossMaxActiveMinions },
 			{ "jammer_field_radius", settings_.jammerFieldRadius },
 			{ "jammer_charge_radius", settings_.jammerChargeRadius },
+			{ "fighter_cursor_width_ratio", settings_.fighterCursorWidthRatio },
+			{ "fighter_cursor_height_ratio", settings_.fighterCursorHeightRatio },
+			{ "fighter_camera_mode", settings_.fighterCameraMode },
+			{ "fighter_mouse_mode", settings_.fighterMouseMode },
+			{ "fighter_virtual_stick_deadzone", settings_.fighterVirtualStickDeadzone },
+			{ "fighter_virtual_stick_turn_multiplier", settings_.fighterVirtualStickTurnMultiplier },
+			{ "player_max_hp", settings_.playerMaxHP },
+			{ "player_normal_bullet_damage", settings_.playerNormalBulletDamage },
+			{ "player_homing_bullet_damage", settings_.playerHomingBulletDamage },
+			{ "enemy_normal_bullet_damage", settings_.enemyNormalBulletDamage },
+			{ "enemy_homing_bullet_damage", settings_.enemyHomingBulletDamage },
+			{ "enemy_ground_beam_damage", settings_.enemyGroundBeamDamage },
+			{ "enemy_heavy_cannon_damage", settings_.enemyHeavyCannonDamage },
+			{ "enemy_boss_ground_beam_damage", settings_.enemyBossGroundBeamDamage },
+			{ "enemy_boss_beam_damage", settings_.enemyBossBeamDamage },
 			{ "speed_rush_enabled", settings_.speedRushEnabled },
 			{ "speed_rush_max_altitude", settings_.speedRushMaxAltitude },
 			{ "speed_rush_min_speed_ratio", settings_.speedRushMinSpeedRatio },

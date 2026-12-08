@@ -8,6 +8,7 @@
 // ゲームプレイ全体のバランス設定値。
 struct GameplayBalanceSettings {
 	std::array<PlayerModeParams, 3> playerModes{};
+	int playerMaxHP = Player::kMaxHP;
 	TransformPhysicsParams transformPhysics{};
 	float specialAttackCost = 50.0f;
 	float spGaugeRecoveryPerSecond = 3.0f;
@@ -18,6 +19,20 @@ struct GameplayBalanceSettings {
 	int bossMaxActiveMinions = 6;
 	float jammerFieldRadius = 80.0f;
 	float jammerChargeRadius = 8.0f;
+	float fighterCursorWidthRatio = 0.5f;
+	float fighterCursorHeightRatio = 0.5f;
+	int fighterCameraMode = 1;
+	int fighterMouseMode = 1;
+	float fighterVirtualStickDeadzone = 0.15f;
+	float fighterVirtualStickTurnMultiplier = 2.0f;
+	int playerNormalBulletDamage = 1;
+	int playerHomingBulletDamage = 1;
+	int enemyNormalBulletDamage = 1;
+	int enemyHomingBulletDamage = 1;
+	int enemyGroundBeamDamage = 1;
+	int enemyHeavyCannonDamage = 2;
+	int enemyBossGroundBeamDamage = 2;
+	int enemyBossBeamDamage = 3;
 	// ファイターの低空高速飛行時に、カメラ近傍を後方へ流すスピード線。
 	bool speedRushEnabled = true;
 	float speedRushMaxAltitude = 24.0f;

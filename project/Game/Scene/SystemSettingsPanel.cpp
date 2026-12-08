@@ -228,6 +228,8 @@ void SystemSettingsPanel::DrawTutorialRequirementsTab(TutorialRequirementsManage
 	editRequirement("主砲発射数", &requirements.normalShots, "%d 発");
 	editRequirement("ファイター変形回数", &requirements.fighterTransform, "%d 回");
 	editRequirement("ホーミング発射数", &requirements.homingLaunches, "%d 発");
+	editRequirement("歌システム発動回数", &requirements.songActivations, "%d 回");
+	editRequirement("必殺技発動回数", &requirements.specialAttackActivations, "%d 回");
 	if (changed) {
 		requirementsManager.Set(requirements);
 	}

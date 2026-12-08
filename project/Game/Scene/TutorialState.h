@@ -13,6 +13,10 @@ enum class TutorialPhase {
 	LockOn,
 	NormalFire,
 	MultiLock,
+	Song,
+	SongDuration,
+	SpecialAttack,
+	SpecialAttackDuration,
 	Combat,
 	Navigation,
 	Complete,
@@ -23,11 +27,18 @@ struct TutorialPhaseInput {
 	bool forwardTriggered = false;
 	bool altitudeInput = false;
 	bool turnTriggered = false;
+	bool flightAccelerationCheckpointReached = false;
+	bool flightAltitudeCheckpointReached = false;
+	bool flightTurnCheckpointReached = false;
 	bool isGerwalk = false;
 	bool gerwalkHoverTriggered = false;
 	bool gerwalkStrafeTriggered = false;
+	bool gerwalkHoverCheckpointReached = false;
+	bool gerwalkStrafeCheckpointReached = false;
 	bool isLocked = false;
 	bool isFighter = false;
+	bool isSongActive = false;
+	bool isSpecialAttackActive = false;
 	bool combatTargetsDefeated = false;
 	bool goalReached = false;
 	bool completeConfirmed = false;
@@ -35,6 +46,8 @@ struct TutorialPhaseInput {
 
 struct TutorialPhaseResult {
 	bool beginCombat = false;
+	bool beginSongTargets = false;
+	bool beginSpecialAttackTargets = false;
 	bool activateGoal = false;
 	bool clearMission = false;
 	bool clearGoal = false;

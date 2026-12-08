@@ -23,6 +23,8 @@ struct MissileTuning {
     float trailWidth = 0.5f;
     int lifeTime = 240;
     float damageMultiplier = 1.0f;
+    bool launchForwardBeforeHoming = false;
+	float minimumDirectionY = -1.0f;
 };
 
 class Missile {
@@ -56,6 +58,7 @@ public:
     Vector3 GetVelocity() const { return velocity_; }
     MissileType GetType() const { return type_; }
     const Enemy* GetTarget() const { return target_; }
+    bool WasDodgedBy(const Enemy* enemy) const { return dodgedTarget_ == enemy; }
     float GetCollisionRadius() const { return collisionRadius_; }
     float GetDamageMultiplier() const { return tuning_.damageMultiplier; }
     bool HasTargetPoint() const { return hasTargetPoint_; }
@@ -63,6 +66,9 @@ public:
     void ClearTargetIfMatches(const Enemy* target) {
         if (target_ == target) {
             target_ = nullptr;
+        }
+        if (!target || dodgedTarget_ == target) {
+            dodgedTarget_ = nullptr;
         }
     }
 
@@ -77,9 +83,11 @@ private:
     // このミサイルが煙を出すためのパーティクルマネージャ
     ParticleManager* particleManager_ = nullptr;
     const Enemy* target_ = nullptr;
+    const Enemy* dodgedTarget_ = nullptr;
     // ボス砲台など、敵本体とは異なるロックオン位置。発射時の座標を保持する。
     bool hasTargetPoint_ = false;
     Vector3 targetPoint_{};
+    bool hasSeenTargetAhead_ = true;
 
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 velocity_ = { 0.0f, 0.0f, 0.0f }; // 1フレームに進む量

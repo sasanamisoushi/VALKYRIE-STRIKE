@@ -720,7 +720,7 @@ def validate_scene(scene):
         if category == "ENEMY":
             path_id = getattr(obj, "enemy_path_id", "None")
             if path_id != "None" and path_id not in path_ids:
-                errors.append(f"{obj.name}: 飛行パスID '{path_id}' が見つかりません。")
+                warnings.append(f"{obj.name}: 飛行パスID '{path_id}' が見つかりません。生成地点からパスなしで出現します。")
 
     return errors, warnings
 

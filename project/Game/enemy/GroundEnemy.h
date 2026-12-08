@@ -83,6 +83,16 @@ private:
     float groundY_ = 0.0f;
     int jumpTimer_ = 0;
     int jumpInterval_ = 180; // 約3秒に1回ハイジャンプ機会
+    Vector3 lastPlayerPosition_{};
+    Vector3 playerVelocity_{};
+    Vector3 dodgeDirection_{};
+    bool hasPlayerSample_ = false;
+    bool dodgeRequested_ = false;
+    bool isDodging_ = false;
+    int boostFrames_ = 0;
+    int boostCooldown_ = 0;
+    int dodgeFrames_ = 0;
+    int dodgeCooldown_ = 0;
 
     // 攻撃関連
     enum class GroundAttackState {

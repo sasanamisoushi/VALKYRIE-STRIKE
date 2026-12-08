@@ -61,6 +61,7 @@ void EnemyBulletManager::Initialize() {
         bullet.isDead = true; // 最初は非アクティブに設定
         bullet.position = { -9999.0f, -9999.0f, -9999.0f }; // 中心(0,0,0)に残らないよう画面外に退避
         bullet.elapsedFrames = 0;
+        bullet.missedByDodge = false;
         bullet.phaseOffset = 0.0f;
         bullet.waveSign = 1.0f;
         bullet.spiralSpeed = 0.12f;
@@ -84,7 +85,11 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
         }
 
         // 1. 移動処理
-        if (bullet.isHoming && player && !player->IsDead() && !player->IsHomingCutActive()) {
+        if (bullet.isHoming && player && player->IsDodging()) {
+            bullet.missedByDodge = true;
+            bullet.lifeTimer = (std::min)(bullet.lifeTimer, 30);
+        }
+        if (bullet.isHoming && !bullet.missedByDodge && player && !player->IsDead() && !player->IsHomingCutActive()) {
             bullet.elapsedFrames++;
             if (bullet.elapsedFrames >= 15) { // 15フレーム目から本格的に誘導開始
                 Vector3 toPlayer = { player->GetPosition().x - bullet.position.x, player->GetPosition().y - bullet.position.y, player->GetPosition().z - bullet.position.z };
@@ -101,7 +106,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
                     }
 
                     // 旋回強度。プレイヤーのミサイルを模倣
-                    float actualHomingStrength = 0.04f; // やや緩めにして直線的になるのを防ぐ
+					float actualHomingStrength = 0.14f; // ガウォークの横移動を継続的に追える旋回力
                     if (len < 30.0f) {
                         // 近づくにつれて誘導を強くする
                         float t = len / 30.0f;
@@ -177,6 +182,10 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
         }
 
         bullet.object->SetTranslate(bullet.position);
+		if (bullet.isHoming) {
+			// プレイヤーの誘導ミサイルと同じく、OBJの機首(+Z)を飛行方向へ向ける。
+			bullet.object->SetQuaternionRotate(MakeBeamRotation(bullet.velocity));
+		}
         bullet.object->Update();
 
         // 2. 寿命チェック
@@ -236,7 +245,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
             continue; // 障害物に当たったら以降の判定はスキップ
         }
 
-        if (canHitPlayer && !player->IsDead()) {
+        if (canHitPlayer && !player->IsDead() && !bullet.missedByDodge) {
             if (MyMath::IsCollision(bulletSphere, playerOBB)) {
                 bullet.isDead = true; // 弾を消す
 
@@ -258,6 +267,7 @@ void EnemyBulletManager::UpdateModels() {
         }
 
         bullet.object->SetTranslate(bullet.position);
+		if (bullet.isHoming) bullet.object->SetQuaternionRotate(MakeBeamRotation(bullet.velocity));
         bullet.object->Update();
     }
 }
@@ -360,27 +370,27 @@ void EnemyBulletManager::Draw(Camera *camera) {
 
 void EnemyBulletManager::Shoot(const Vector3 &position, const Vector3 &velocity) {
     ShootConfigured(position, velocity, { kEnemyBulletScale, kEnemyBulletScale, kEnemyBulletScale },
-                    kEnemyBulletRadius, 1, 120, "EnemyBulletSphere");
+                    kEnemyBulletRadius, damageSettings_.normal, 120, "EnemyBulletSphere");
 }
 
 void EnemyBulletManager::ShootHeavyCannon(const Vector3 &position, const Vector3 &velocity) {
-    ShootConfigured(position, velocity, { 1.2f, 1.2f, 2.8f }, 1.2f, 2, 240, "BossCannon");
+    ShootConfigured(position, velocity, { 1.2f, 1.2f, 2.8f }, 1.2f, damageSettings_.heavyCannon, 240, "BossCannon");
 }
 
 void EnemyBulletManager::ShootBeam(const Vector3 &position, const Vector3 &velocity) {
-    ShootConfigured(position, velocity, { 3.5f, 3.5f, 14.0f }, 3.5f, 3, 150, "BossBeam");
+    ShootConfigured(position, velocity, { 3.5f, 3.5f, 14.0f }, 3.5f, damageSettings_.bossBeam, 150, "BossBeam");
 }
 
 void EnemyBulletManager::ShootGroundBeam(const Vector3 &position, const Vector3 &velocity) {
     // ラゴゥのビームのように、砲塔が発射時に向いた角度のまま直進する。
     // 丸いシアンの芯の後端には、プレイヤーのスラスター形状の発光炎を重ねる。
-    ShootConfigured(position, velocity, { 0.30f, 0.30f, 5.6f }, 0.60f, 1, 105, "GroundBeamCore", true);
+    ShootConfigured(position, velocity, { 0.30f, 0.30f, 5.6f }, 0.60f, damageSettings_.groundBeam, 105, "GroundBeamCore", true);
 }
 
 void EnemyBulletManager::ShootBossGroundBeam(const Vector3 &position, const Vector3 &velocity) {
     // 地上敵の砲塔ビームと同じ発光コア／スラスター残光を使い、ボス主砲として
     // 太さ・長さ・当たり判定を拡大する。
-    ShootConfigured(position, velocity, { 0.95f, 0.95f, 16.0f }, 1.70f, 2, 150, "BossGroundBeam", true);
+    ShootConfigured(position, velocity, { 0.95f, 0.95f, 16.0f }, 1.70f, damageSettings_.bossGroundBeam, 150, "BossGroundBeam", true);
 }
 
 void EnemyBulletManager::ShootMissile(const Vector3 &position, const Vector3 &velocity) {
@@ -409,10 +419,11 @@ void EnemyBulletManager::ShootMissile(const Vector3 &position, const Vector3 &ve
             initialVel.z += right.z * spreadX * 0.12f + up.z * spreadY * 0.12f;
             
             bullet.velocity = initialVel;
-            bullet.lifeTimer = 240; // 4秒
+            bullet.lifeTimer = 180; // 3秒
             bullet.collisionRadius = 0.5f;
-            bullet.damage = 1;
+            bullet.damage = damageSettings_.homing;
             bullet.isHoming = true;
+            bullet.missedByDodge = false;
             bullet.isGroundBeam = false;
             bullet.beamVisualTime = 0.0f;
             
@@ -426,12 +437,10 @@ void EnemyBulletManager::ShootMissile(const Vector3 &position, const Vector3 &ve
             
             bullet.isDead = false;
 
-            // プレイヤーの誘導弾と同じ Sphere モデル・赤色・等方スケールに統一する。
-            bullet.object->SetModel("EnemyBulletSphere");
+			// プレイヤー誘導弾と同じOBJを使う。モデルの色は共有されるため変更しない。
+			bullet.object->SetModel("MIsilu.obj");
             bullet.object->SetScale({ 0.5f, 0.5f, 0.5f });
-            if (bullet.object->GetModel()) {
-                bullet.object->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f }); // プレイヤー誘導弾と同じ赤色
-            }
+			bullet.object->SetQuaternionRotate(MakeBeamRotation(initialVel));
             bullet.object->SetTranslate(position);
             bullet.object->Update();
 			lastAttackPosition_ = position;
@@ -452,6 +461,7 @@ void EnemyBulletManager::ShootConfigured(const Vector3 &position, const Vector3 
             bullet.collisionRadius = collisionRadius;
             bullet.damage = damage;
             bullet.isHoming = false;
+            bullet.missedByDodge = false;
             bullet.isGroundBeam = isGroundBeam;
             bullet.elapsedFrames = 0;
             bullet.beamVisualTime = 0.0f;

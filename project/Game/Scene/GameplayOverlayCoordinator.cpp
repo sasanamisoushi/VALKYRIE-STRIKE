@@ -11,6 +11,7 @@
 #include "LockOnManager.h"
 #include "PauseMenuState.h"
 #include "ReturnToTitleTransition.h"
+#include "SpecialAttackState.h"
 #include "TargetSelectionState.h"
 #include "TutorialPhaseController.h"
 #include "TutorialRequirementsManager.h"
@@ -165,12 +166,13 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 
 #ifdef CG2_ENABLE_GAME_UI
 	const bool showStageObjective = !context.isTitleBackgroundMode && !context.isAttractDemoMode &&
-		!isPaused && !isGameOverActive;
+		!isTutorialEnabled && !isPaused && !isGameOverActive;
 	stageObjectiveOverlayRenderer_.Draw(showStageObjective, context.player, context.enemies,
 		context.bossEncounterState && context.bossEncounterState->IsBossSpawned(), screenWidth, screenHeight);
 #endif
 
-	if (context.tutorialController && context.tutorialProgress && context.tutorialRequirements && context.tutorialGoalMarker) {
+	// ポーズ画面と操作案内を重ねると、どちらを読むべきか分かりづらくなる。
+	if (!isPaused && context.tutorialController && context.tutorialProgress && context.tutorialRequirements && context.tutorialGoalMarker) {
 		tutorialOverlayRenderer_.Draw(*context.tutorialController, *context.tutorialProgress,
 			*context.tutorialRequirements, *context.tutorialGoalMarker,
 			context.player, context.activeCamera, context.enemies.size(), screenWidth, screenHeight);
@@ -198,6 +200,10 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 	if (context.multiLockChargeState) {
 		reticleOverlayRenderer_.DrawMultiLockMarkers(
 			*context.multiLockChargeState, context.missileManager, context.activeCamera, isJammed);
+	}
+	if (context.specialAttackState && context.specialAttackState->IsActive() && context.specialMultiLockTargets) {
+		reticleOverlayRenderer_.DrawSpecialMultiLockMarkers(
+			*context.specialMultiLockTargets, context.activeCamera, isJammed);
 	}
 	if (context.bossEncounterState) {
 		bossIntroOverlayRenderer_.Draw(*context.bossEncounterState, screenWidth, screenHeight);

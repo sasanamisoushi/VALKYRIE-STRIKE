@@ -1330,9 +1330,9 @@ def _create_ai_enemy_objects_from_blueprints(scene, collection, blueprints, moti
         enemy_path_id_input = str(blueprint.get("enemy_path_id", "")).strip()
         path_obj = None
         
-        if enemy_path_id_input:
+        if enemy_path_id_input and enemy_path_id_input != "None":
             path_id = enemy_path_id_input
-        else:
+        elif getattr(scene, "myaddon_ai_enemy_create_paths", False):
             path_id = _unique_enemy_path_id(scene)
             path_obj = _create_ai_enemy_path(
                 collection,
@@ -1344,6 +1344,8 @@ def _create_ai_enemy_objects_from_blueprints(scene, collection, blueprints, moti
             )
             path_obj["myaddon_ai_motion_prompt"] = motion_prompt
             path_obj["myaddon_ai_provider"] = provider_label
+        else:
+            path_id = "None"
 
         trigger_name = ""
         trigger_index = blueprint.get("trigger_index", -1)

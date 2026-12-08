@@ -81,6 +81,7 @@ public:
 
     // 死んだかどうかのゲッター
     bool IsDead() const { return isDead_; }
+    bool IsDodging() const { return dodgeFrames_ > 0; }
     int GetHP() const { return hp_; }
     virtual int GetMaxHP() const { return kMaxHP; }
 
@@ -110,7 +111,7 @@ public:
     // ボス判定（種類は派生クラスのオーバーライドで固定し、外部からの書き換えを防ぐ）
     virtual bool IsBoss() const { return false; }
     bool IsBossMinion() const { return isBossMinion_; }
-    void SetIsBossMinion(bool isBossMinion) { isBossMinion_ = isBossMinion; }
+    void SetIsBossMinion(bool isBossMinion);
 
     // ロックオン部位（多部位を持つ敵のみオーバーライド）
     virtual Vector3 GetBodyLockOnPosition() const { return GetPosition(); }
@@ -161,6 +162,15 @@ private:
     // AI用の変数
     EnemyState state_ = EnemyState::Approach; // 今の状態（最初は「接近」）
     int attackTimer_ = 0;                     // 攻撃の間隔を測るタイマー
+    Vector3 lastPlayerPosition_ = { 0.0f, 0.0f, 0.0f };
+    Vector3 playerVelocity_ = { 0.0f, 0.0f, 0.0f };
+    bool hasPlayerSample_ = false;
+    int boostFrames_ = 0;
+    int boostCooldown_ = 0;
+    int dodgeFrames_ = 0;
+    int dodgeCooldown_ = 0;
+    bool dodgeRequested_ = false;
+    Vector3 dodgeDirection_ = { 1.0f, 0.0f, 0.0f };
 
     std::unique_ptr<Object3d> object_;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };

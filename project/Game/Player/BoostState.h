@@ -28,6 +28,13 @@ public:
     }
 
     float GetHeatRatio() const { return static_cast<float>(heat_) / kMaximumHeat; }
+    // 回避コストはゲージの残量から支払う。過熱中や残量不足では発動しない。
+    bool TryConsume(int heatCost) {
+        if (overheated_ || heatCost <= 0 || heat_ > kMaximumHeat - heatCost) return false;
+        heat_ += heatCost;
+        if (heat_ >= kMaximumHeat) { overheated_ = true; boosting_ = false; }
+        return true;
+    }
     bool IsOverheated() const { return overheated_; }
     bool IsBoosting() const { return boosting_; }
 

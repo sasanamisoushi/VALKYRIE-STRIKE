@@ -147,7 +147,11 @@ public:
 	long GetMouseWheel() const { return mouseState_.lZ; }
 	// OSカーソルのクライアント座標を取得する。画面外の値はゲーム領域へ丸める。
 	bool GetMouseClientPosition(POINT& position) const;
+	bool GetMouseAimClientPosition(POINT& position) const;
+	// 中央カーソル領域内の位置を -1～1 の旋回入力として取得する。
+	bool GetCenteredAimCursorAxes(float& x, float& y) const;
 	void SetMouseCursorClipEnabled(bool enabled);
+	void SetCenteredAimCursorArea(bool enabled, float widthRatio = 1.0f, float heightRatio = 1.0f);
 	bool IsMouseCursorClipEnabled() const { return isMouseCursorClipEnabled_; }
 	void SetMouseCursorClipRect(float minX, float minY, float maxX, float maxY);
 	void ClearMouseCursorClipRect();
@@ -193,6 +197,9 @@ private:
 	DIMOUSESTATE mouseState_ = {};
 	DIMOUSESTATE mouseStatePre_ = {};
 	bool isMouseCursorClipEnabled_ = false;
+	bool isCenteredAimCursorAreaEnabled_ = false;
+	float centeredAimCursorWidthRatio_ = 1.0f;
+	float centeredAimCursorHeightRatio_ = 1.0f;
 	bool isMouseCursorClipped_ = false;
 	bool hasMouseCursorClipRect_ = false;
 	RECT mouseCursorClipRect_ = {};

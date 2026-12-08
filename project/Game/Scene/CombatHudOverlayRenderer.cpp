@@ -302,7 +302,7 @@ void DrawStatusPanelOverlay(ImDrawList* hudText, const GameViewTransform& view, 
 	};
 	const int playerHp = ctx.player ? ctx.player->GetHP() : 0;
 	const float spGauge = ctx.specialAttackState ? ctx.specialAttackState->GetGauge() : 0.0f;
-	drawStatusReadout(std::to_string(playerHp) + " / " + std::to_string(Player::kMaxHP), ctx.statusPanelY + 33.0f, IM_COL32(255, 240, 242, 255));
+	drawStatusReadout(std::to_string(playerHp) + " / " + std::to_string(ctx.player ? ctx.player->GetMaxHP() : Player::kMaxHP), ctx.statusPanelY + 33.0f, IM_COL32(255, 240, 242, 255));
 	drawStatusReadout(std::to_string(static_cast<int>(std::round(spGauge))) + "%", ctx.statusPanelY + 81.0f, IM_COL32(220, 249, 255, 255));
 
 	hudText->AddText(view.ToGameView(ctx.statusPanelX + 27.0f, ctx.songGaugeY + 1.0f), songTextColor, "SONG");
@@ -431,7 +431,7 @@ void DrawSongOverdriveOverlay(ImDrawList* hudText, const GameViewTransform& view
 }
 
 void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const CombatHudOverlayContext& ctx) {
-	if (ctx.isPaused || ctx.isGameOverActive || !GameSettings::GetInstance().IsControlGuideVisible()) {
+	if (ctx.isTutorialEnabled || ctx.isPaused || ctx.isGameOverActive || !GameSettings::GetInstance().IsControlGuideVisible()) {
 		return;
 	}
 	constexpr float kGuideX = 24.0f;
@@ -439,7 +439,56 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 	constexpr float kGuideWidth = 400.0f;
 	const PlayerMode playerMode = ctx.player ? ctx.player->GetCurrentMode() : PlayerMode::Fighter;
 	const bool isGerwalkGuide = playerMode == PlayerMode::Gerwalk;
-	const float kGuideHeight = isGerwalkGuide ? 278.0f : 256.0f;
+	const bool isPad = Input::GetInstance()->IsControllerConnected();
+
+	struct GuideRow {
+		const char* label;
+		const char* key;
+	};
+	GuideRow rows[12]{};
+	size_t rowCount = 0;
+	const auto pushRow = [&](const char* label, const char* key) {
+		if (rowCount < 12) {
+			rows[rowCount++] = { label, key };
+		}
+	};
+
+	if (isPad) {
+		if (isGerwalkGuide) {
+			pushRow("前進", "RT");
+			pushRow("移動 / 視点", "Lスティック / Rスティック");
+			pushRow("上昇 / 下降", "A / L3");
+		} else {
+			pushRow("加速", "RT");
+			pushRow("ピッチ / ロール", "左スティック");
+			pushRow("視点・旋回", "右スティック");
+		}
+		pushRow("通常射撃", "RB");
+		pushRow("ホーミング", "LB長押し");
+		pushRow("自動ロック ON/OFF", "R3");
+		pushRow("歌 / 必殺技", "X / Back");
+		pushRow("変形", "Y / 十字キー");
+		pushRow("一時停止", "START");
+	} else {
+		if (isGerwalkGuide) {
+			pushRow("前進", "W");
+			pushRow("左右移動", "A / D");
+			pushRow("上昇 / 下降", "SPACE / SHIFT");
+			pushRow("視点移動", "マウス移動");
+		} else {
+			pushRow("加速", "W");
+			pushRow("旋回 / 機首上下", "マウス移動");
+			pushRow("回避（ロール）", "A / D");
+		}
+		pushRow("通常射撃", "左クリック");
+		pushRow("ホーミング", "右クリック長押し");
+		pushRow("自動ロック / 切替", "Q / E");
+		pushRow("歌 / 必殺技", "V / F");
+		pushRow("変形", "1 / 2");
+		pushRow("一時停止", "ESC");
+	}
+
+	const float kGuideHeight = 54.0f + static_cast<float>(rowCount) * 22.0f + 10.0f;
 	hudText->AddRectFilled(
 		view.ToGameView(kGuideX, kGuideY),
 		view.ToGameView(kGuideX + kGuideWidth, kGuideY + kGuideHeight),
@@ -462,9 +511,6 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 		1.0f);
 
 	const char* modeName = isGerwalkGuide ? "GERWALK" : "FIGHTER";
-	const char* lateralLabel = playerMode == PlayerMode::Gerwalk ? "左右移動" : "旋回 / 回避";
-	const char* lateralKey = playerMode == PlayerMode::Gerwalk ? "A / D  STRAFE"
-		: "A / D  TURN / DODGE";
 	const ImU32 guideTitleColor = IM_COL32(125, 236, 255, 255);
 	const ImU32 guideModeColor = IM_COL32(255, 218, 105, 255);
 	const ImU32 guideLabelColor = IM_COL32(158, 207, 226, 245);
@@ -474,51 +520,11 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 	const ImVec2 modeSize = ImGui::CalcTextSize(modeName);
 	hudText->AddText(nullptr, kGuideFontSize, view.ToGameView(kGuideX + kGuideWidth - 18.0f - modeSize.x, kGuideY + 12.0f), guideModeColor, modeName);
 
-	const auto drawGuideRow = [&](float y, const char* label, const char* key) {
-		hudText->AddText(nullptr, kGuideFontSize, view.ToGameView(kGuideX + 16.0f, y), guideLabelColor, label);
-		hudText->AddText(nullptr, kGuideFontSize, view.ToGameView(kGuideX + 170.0f, y), guideKeyColor, key);
-	};
 	float guideRowY = kGuideY + 54.0f;
-	const auto addGuideRow = [&](const char* label, const char* key) {
-		drawGuideRow(guideRowY, label, key);
+	for (size_t i = 0; i < rowCount; ++i) {
+		hudText->AddText(nullptr, kGuideFontSize, view.ToGameView(kGuideX + 16.0f, guideRowY), guideLabelColor, rows[i].label);
+		hudText->AddText(nullptr, kGuideFontSize, view.ToGameView(kGuideX + 178.0f, guideRowY), guideKeyColor, rows[i].key);
 		guideRowY += 22.0f;
-	};
-	const bool isPad = Input::GetInstance()->IsControllerConnected();
-	if (isPad) {
-		addGuideRow("加速 / 減速", "RT / LT");
-		if (playerMode == PlayerMode::Gerwalk) {
-			addGuideRow("上昇 / 下降", "A / L3");
-			addGuideRow("移動 / 視点", "Lスティック / Rスティック");
-		} else {
-			addGuideRow("ピッチ / ロール", "左スティック");
-			addGuideRow("視点・旋回", "右スティック");
-		}
-		addGuideRow("通常射撃", "RB");
-		addGuideRow("ホーミング", "LB長押し");
-		addGuideRow("ロック切替", "R3");
-		addGuideRow("歌 / 必殺技", "X / Back");
-		addGuideRow("変形", "Y / 十字キー");
-		if (isGerwalkGuide) {
-			addGuideRow("ガード", "B");
-		}
-		addGuideRow("一時停止", "START");
-	} else {
-		addGuideRow("前進 / 後退", "W / S");
-		if (playerMode == PlayerMode::Gerwalk) {
-			addGuideRow("上昇 / 下降", "SPACE / SHIFT");
-		} else {
-			addGuideRow("機首上げ / 下げ", "マウス ↑ / ↓");
-		}
-		addGuideRow(lateralLabel, lateralKey);
-		addGuideRow("機銃発射", "左クリック");
-		addGuideRow("ミサイル照準", "右クリック長押し");
-		addGuideRow("ロック / 解除", "TAB / X");
-		addGuideRow("必殺技", "F");
-		addGuideRow("変形", "1 / 2 / 3");
-		if (isGerwalkGuide) {
-			addGuideRow("ガード", "B");
-		}
-		addGuideRow("一時停止", "ESC");
 	}
 }
 } // namespace

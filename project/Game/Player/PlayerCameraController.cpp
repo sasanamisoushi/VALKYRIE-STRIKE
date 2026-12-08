@@ -9,6 +9,9 @@
 #include <cmath>
 
 namespace {
+	// LookAt の Up ベクトル破綻を防ぐため、カメラのピッチ角を ±80度 に制限する。
+	constexpr float kMaxCameraPitch = 80.0f * (3.14159265f / 180.0f);
+
 	float LengthSq(const Vector3& value) {
 		return value.x * value.x + value.y * value.y + value.z * value.z;
 	}
@@ -41,15 +44,18 @@ namespace {
 		return Scale(value, 1.0f / length);
 	}
 
-	Quaternion MakeNoRollLookQuaternion(const Vector3& forward) {
+	Quaternion MakeNoRollLookQuaternion(const Vector3& forward, float fallbackYaw = 0.0f) {
 		Vector3 normalizedForward = NormalizeOrZero(forward);
 		if (LengthSq(normalizedForward) <= 0.0001f) {
-			normalizedForward = { 0.0f, 0.0f, 1.0f };
+			normalizedForward = { std::sin(fallbackYaw), 0.0f, std::cos(fallbackYaw) };
 		}
 
 		const float clampedY = std::clamp(normalizedForward.y, -1.0f, 1.0f);
-		const float pitch = -std::asin(clampedY);
-		const float yaw = std::atan2(normalizedForward.x, normalizedForward.z);
+		const float pitch = std::clamp(-std::asin(clampedY), -kMaxCameraPitch, kMaxCameraPitch);
+		const float horizontalLenSq = normalizedForward.x * normalizedForward.x + normalizedForward.z * normalizedForward.z;
+		const float yaw = horizontalLenSq > 0.0001f
+			? std::atan2(normalizedForward.x, normalizedForward.z)
+			: fallbackYaw;
 		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
 		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
 		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
@@ -73,22 +79,40 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	if (!camera) return;
 	// 離脱タイムライン中は捕捉対象への自動旋回より離脱方向を優先する。
 	if (transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0) targetPos = nullptr;
+	const bool fighterBehindCamera = currentMode_ == PlayerMode::Fighter &&
+		fighterCameraMode_ == FighterCameraMode::Behind;
+	if (fighterBehindCamera) {
+		// ロックオンはUIと誘導弾に残し、カメラだけ機首の後方へ戻す。
+		targetPos = nullptr;
+		wasCameraLockOnActive_ = false;
+		cameraLockReleaseProgress_ = 1.0f;
+	}
 	Vector3 playerForward = NormalizeOrZero(GetForwardVector());
 	if (LengthSq(playerForward) <= 0.0001f) {
 		playerForward = { 0.0f, 0.0f, 1.0f };
 	}
+	Vector3 lastFlatDirection = NormalizeOrZero({ lastCameraDirection_.x, 0.0f, lastCameraDirection_.z });
+	if (LengthSq(lastFlatDirection) <= 0.0001f) {
+		lastFlatDirection = { 0.0f, 0.0f, 1.0f };
+	}
 	Vector3 flatForward = NormalizeOrZero({ playerForward.x, 0.0f, playerForward.z });
 	if (LengthSq(flatForward) <= 0.0001f) {
-		flatForward = { 0.0f, 0.0f, 1.0f };
+		flatForward = lastFlatDirection;
 	}
+	const float fallbackCameraYaw = std::atan2(flatForward.x, flatForward.z);
 
 	Vector3 cameraDirection;
-	Vector3 lookTarget = GetOBB().center;
+	// バンクで回るOBB中心を追うと機体が小刻みに揺れる。通常のファイターは飛行原点を使う。
+	const Vector3 playerOBBCenter = currentMode_ == PlayerMode::Fighter && !isSpecialAttackActive_
+		? position_ : GetOBB().center;
+	Vector3 lookTarget = currentMode_ == PlayerMode::Fighter && !isSpecialAttackActive_
+		? Add(Add(playerOBBCenter, Scale(flatForward, 8.0f)), { 0.0f, 0.2f, 0.0f })
+		: playerOBBCenter;
 	if (isSpecialAttackActive_ && specialAttackCameraPending_) {
 		specialAttackCameraStartOffset_ = {
-			camera->GetTranslate().x - lookTarget.x,
-			camera->GetTranslate().y - lookTarget.y,
-			camera->GetTranslate().z - lookTarget.z};
+			camera->GetTranslate().x - playerOBBCenter.x,
+			camera->GetTranslate().y - playerOBBCenter.y,
+			camera->GetTranslate().z - playerOBBCenter.z};
 		specialAttackCameraStartFov_ = camera->GetFovY();
 		specialAttackCameraPending_ = false;
 	}
@@ -96,7 +120,7 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	if (isSpecialAttackActive_) {
 		cameraDirection = GetAttackDirection();
 	} else if (targetPos) {
-		Vector3 toTarget = { targetPos->x - lookTarget.x, targetPos->y - lookTarget.y, targetPos->z - lookTarget.z };
+		Vector3 toTarget = { targetPos->x - playerOBBCenter.x, targetPos->y - playerOBBCenter.y, targetPos->z - playerOBBCenter.z };
 		Vector3 flatToTarget = { toTarget.x, 0.0f, toTarget.z };
 		float distToTargetSq = LengthSq(flatToTarget);
 
@@ -107,47 +131,58 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 			targetDir = flatForward;
 		}
 
-		cameraDirection = targetDir;
 		// ロック対象との高低差で視点が急角度にならないよう、カメラ台の傾きは抑える。
 		float pitchBlend = std::clamp(toTarget.y / 50.0f, -0.28f, 0.28f);
-		cameraDirection.y = pitchBlend;
-		cameraDirection = NormalizeOrZero(cameraDirection);
-
-		float t = 0.35f;
-		Vector3 blendTarget = {
-			lookTarget.x + toTarget.x * t,
-			lookTarget.y + toTarget.y * t,
-			lookTarget.z + toTarget.z * t
-		};
-
-		float maxLookAhead = 15.0f;
-		Vector3 toBlend = { blendTarget.x - lookTarget.x, blendTarget.y - lookTarget.y, blendTarget.z - lookTarget.z };
-		if (LengthSq(toBlend) > maxLookAhead * maxLookAhead) {
-			toBlend = NormalizeOrZero(toBlend);
-			lookTarget = {
-				lookTarget.x + toBlend.x * maxLookAhead,
-				lookTarget.y + toBlend.y * maxLookAhead,
-				lookTarget.z + toBlend.z * maxLookAhead
+		if (currentMode_ == PlayerMode::Fighter) {
+			// マクロスΔスクランブル風：機体の真後ろ65% + 敵の反対方向35%でブレンドし、
+			// 自機と敵を1画面に収めつつ進行方向を見失わないようにする。
+			const float clampedForwardY = std::clamp(playerForward.y, -0.28f, 0.28f);
+			const float horizontalScale = std::sqrt((std::max)(0.0f, 1.0f - clampedForwardY * clampedForwardY));
+			const Vector3 forwardDirection = {
+				flatForward.x * horizontalScale, clampedForwardY, flatForward.z * horizontalScale };
+			const Vector3 targetDirection = NormalizeOrZero({ targetDir.x, pitchBlend, targetDir.z });
+			cameraDirection = NormalizeOrZero(Lerp(forwardDirection, targetDirection, 0.35f));
+			if (LengthSq(cameraDirection) <= 0.0001f) cameraDirection = forwardDirection;
+			// 敵が遠くても注視点を無制限に引っ張らず、自機を画面内に残す。
+			const Vector3 toTargetLook = {
+				targetPos->x - playerOBBCenter.x,
+				targetPos->y - playerOBBCenter.y,
+				targetPos->z - playerOBBCenter.z
 			};
+			const Vector3 boundedTargetLook = Add(playerOBBCenter, {
+				std::clamp(toTargetLook.x, -10.0f, 10.0f),
+				std::clamp(toTargetLook.y, -3.5f, 3.5f),
+				std::clamp(toTargetLook.z, -10.0f, 10.0f)
+			});
+			lookTarget = Lerp(lookTarget, boundedTargetLook, 0.30f);
 		} else {
-			lookTarget = blendTarget;
+			cameraDirection = NormalizeOrZero({ targetDir.x, pitchBlend, targetDir.z });
+			float t = 0.35f;
+			Vector3 blendTarget = {
+				playerOBBCenter.x + toTarget.x * t,
+				playerOBBCenter.y + toTarget.y * t,
+				playerOBBCenter.z + toTarget.z * t
+			};
+			float maxLookAhead = 15.0f;
+			Vector3 toBlend = { blendTarget.x - playerOBBCenter.x, blendTarget.y - playerOBBCenter.y, blendTarget.z - playerOBBCenter.z };
+			if (LengthSq(toBlend) > maxLookAhead * maxLookAhead) {
+				toBlend = NormalizeOrZero(toBlend);
+				lookTarget = Add(playerOBBCenter, Scale(toBlend, maxLookAhead));
+			} else {
+				lookTarget = blendTarget;
+			}
 		}
 	} else {
-		Vector3 rawDirection = {
-			playerForward.x,
-			// 機体のピッチをそのまま視点に反映すると、急上昇・急降下で
-			// 地平線が大きく動いて酔いやすくなるため、追従角を制限する。
-			std::clamp(playerForward.y, -0.28f, 0.28f),
-			playerForward.z
+		// 機体のピッチをそのまま視点に反映すると、急上昇・急降下で
+		// 地平線が大きく動いて酔いやすくなるため、追従角を制限する。
+		// 高ピッチ角で水平成分が極小になっても向きが飛ばないよう、flatForward から構成する。
+		const float clampedForwardY = std::clamp(playerForward.y, -0.28f, 0.28f);
+		const float horizontalScale = std::sqrt((std::max)(0.0f, 1.0f - clampedForwardY * clampedForwardY));
+		cameraDirection = {
+			flatForward.x * horizontalScale,
+			clampedForwardY,
+			flatForward.z * horizontalScale
 		};
-		if (LengthSq({ rawDirection.x, 0.0f, rawDirection.z }) <= 0.0001f) {
-			rawDirection.x = flatForward.x * 0.35f;
-			rawDirection.z = flatForward.z * 0.35f;
-		}
-		cameraDirection = NormalizeOrZero(rawDirection);
-		if (LengthSq(cameraDirection) <= 0.0001f) {
-			cameraDirection = flatForward;
-		}
 	}
 
 	// 敵をロックしていた視線を解除と同時に自機の正面へ戻すと、注視点とカメラ位置が
@@ -181,7 +216,8 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		if (LengthSq(cameraDirection) <= 0.0001f) {
 			cameraDirection = flatForward;
 		}
-		lookTarget = Add(GetOBB().center, Scale(cameraLockReleaseFocusOffset_, 1.0f - t));
+		const Vector3 lockReleaseLookTarget = Add(playerOBBCenter, cameraLockReleaseFocusOffset_);
+		lookTarget = Lerp(lockReleaseLookTarget, lookTarget, t);
 	}
 
 	// 必殺技中を含め、カメラ位置に使う上下方向を常に穏やかに保つ。
@@ -192,19 +228,23 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		cameraDirection = flatForward;
 	}
 
-	float backDistance = 12.0f;
-	const float heightOffset = 2.5f;
-	float speed = Length(velocity_);
+	constexpr float kDegToRad = 3.14159265f / 180.0f;
+	const float heightOffset = currentMode_ == PlayerMode::Fighter && !isSpecialAttackActive_ ? 2.1f : 2.5f;
+	const bool isBoosting = currentMode_ == PlayerMode::Fighter && IsBoosting();
 
+	float targetDistance = 13.5f;
 	if (currentMode_ == PlayerMode::Fighter) {
-		backDistance = 12.0f + (speed * 1.5f);
+		// 周囲と機体を見渡しやすい距離を保ち、ブースト時は少し引く。
+		targetDistance = isBoosting ? 9.5f : 8.0f;
 	}
 	const float burstFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.gfBoostDuration * 60.0f));
 	const float burstWeight = transformBoostFramesRemaining_ > 0
 		? std::clamp(static_cast<float>(transformBoostFramesRemaining_) / burstFrames, 0.0f, 1.0f) : 0.0f;
 	// 飛び出し直後の離れ具合を保ちつつ、後半は早めに通常距離へ戻す。
 	const float burstCameraWeight = std::pow(burstWeight, 1.6f);
-	backDistance += transformPhysicsParams_.gfCameraExtraBack * burstCameraWeight;
+	targetDistance += (currentMode_ == PlayerMode::Fighter
+		? (std::min)(transformPhysicsParams_.gfCameraExtraBack, 0.6f)
+		: transformPhysicsParams_.gfCameraExtraBack) * burstCameraWeight;
 
 	// ファイター→ガウォークの急制動時、一瞬だけ機体へグッとのめり込むカメラ演出。
 	float brakeSurge = 0.0f;
@@ -220,23 +260,32 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		const float fireFadeOut = std::clamp(
 			static_cast<float>(specialAttackFiringDuration_ - specialAttackFiringFrame_) / 24.0f, 0.0f, 1.0f);
 		specialFireWideWeight = fireFadeOut;
-		backDistance += 2.6f * specialFireWideWeight;
+		targetDistance += 2.6f * specialFireWideWeight;
 	}
+	currentCameraDistance_ = isCameraFollowInitialized_
+		? currentCameraDistance_ + (targetDistance - currentCameraDistance_) *
+			(currentMode_ == PlayerMode::Fighter ? 0.18f : 0.10f)
+		: targetDistance;
+	const float backDistance = currentCameraDistance_;
 
-	// 狭すぎる画角は高速移動時に周辺視野が失われ、酔いにつながりやすい。
+	// ブーストに合わせて視野角（FOV）を動的に変化させ、スピード感と緩急を出す。
 	float targetFov = 0.60f;
 	if (currentMode_ == PlayerMode::Fighter) {
-		targetFov = 0.60f + (speed * 0.15f);
-		targetFov = std::clamp(targetFov, 0.60f, 0.78f);
+		// 通常飛行: 48° / ブースト: 62°
+		const float targetFovDegrees = isBoosting ? 62.0f : 48.0f;
+		targetFov = targetFovDegrees * kDegToRad;
 	}
 	float currentFov = camera->GetFovY();
-	targetFov += transformPhysicsParams_.gfCameraFovDegrees * (3.14159265f / 180.0f) * burstCameraWeight;
+	targetFov += transformPhysicsParams_.gfCameraFovDegrees * kDegToRad * burstCameraWeight;
 	targetFov -= 0.06f * brakeSurge;
 	targetFov += 0.06f * specialFireWideWeight;
 	camera->SetFovY(currentFov + (targetFov - currentFov) * 0.1f);
 
-	Vector3 cameraBackOffset = Scale(cameraDirection, -backDistance);
-	Vector3 playerOBBCenter = GetOBB().center;
+	// ファイターは機体のピッチと独立した水平の後方腕を使い、急上昇・急降下でも
+	// 自機の画面上の高さを安定させる。
+	const Vector3 cameraArmDirection = currentMode_ == PlayerMode::Fighter && !isSpecialAttackActive_
+		? NormalizeOrZero({ cameraDirection.x, 0.0f, cameraDirection.z }) : cameraDirection;
+	Vector3 cameraBackOffset = Scale(cameraArmDirection, -backDistance);
 	Vector3 desiredCameraPosition = {
 		playerOBBCenter.x + cameraBackOffset.x,
 		playerOBBCenter.y + heightOffset + cameraBackOffset.y,
@@ -282,11 +331,14 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		lookTarget = playerOBBCenter;
 	}
 
-	// 通常時は少し遅れて追従させ、急な進行方向の変更による画面の跳ねを抑える。
-	// ロックオン中は敵を見失わないよう、通常より速く目標位置へ寄せる。
+	// ファイターは自機を即時に追い、後方腕の方向だけを滑らかに変える。
+	// 他形態は従来の追従を使う。
+	constexpr float kFighterCameraFollowBlend = 0.24f;
 	constexpr float kNormalCameraFollowBlend = 0.16f;
 	constexpr float kLockOnCameraFollowBlend = 0.24f;
-	const float normalFollowBlend = isNormalLockOnCamera ? kLockOnCameraFollowBlend : kNormalCameraFollowBlend;
+	const float normalFollowBlend = currentMode_ == PlayerMode::Fighter
+		? kFighterCameraFollowBlend
+		: (isNormalLockOnCamera ? kLockOnCameraFollowBlend : kNormalCameraFollowBlend);
 	const float burstFollowBlend = 1.0f - std::exp(-transformPhysicsParams_.gfCameraFollowSpeed / 60.0f);
 	const float baseFollowBlend = brakeSurge > 0.0f
 		? normalFollowBlend + ((std::max)(normalFollowBlend, 0.28f) - normalFollowBlend) * brakeSurge
@@ -296,9 +348,54 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	const bool wasInitialized = isCameraFollowInitialized_;
 	if (!isCameraFollowInitialized_) {
 		cameraFollowPosition_ = desiredCameraPosition;
+		cameraFollowLookTarget_ = lookTarget;
+		cameraFollowOffset_ = Add(desiredCameraPosition, Scale(playerOBBCenter, -1.0f));
+		cameraFollowLookOffset_ = Add(lookTarget, Scale(playerOBBCenter, -1.0f));
 		isCameraFollowInitialized_ = true;
+	} else if (currentMode_ == PlayerMode::Fighter && !specialCameraActive) {
+		const Vector3 desiredOffset = Add(desiredCameraPosition, Scale(playerOBBCenter, -1.0f));
+		Vector3 blendedOffset = Lerp(cameraFollowOffset_, desiredOffset, 0.24f);
+		const Vector3 previousArm = NormalizeOrZero(cameraFollowOffset_);
+		const Vector3 desiredArm = NormalizeOrZero(desiredOffset);
+		if (MyMath::Dot(previousArm, desiredArm) < -0.95f) {
+			// ほぼ真逆の腕を線形補間すると方向が更新されず止まるため、横へ回り込む。
+			Vector3 side = NormalizeOrZero(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, previousArm));
+			if (LengthSq(side) <= 0.0001f) side = { 1.0f, 0.0f, 0.0f };
+			if (MyMath::Dot(side, desiredArm) < 0.0f) side = Scale(side, -1.0f);
+			blendedOffset = Add(Scale(previousArm, std::cos(0.18f)), Scale(side, std::sin(0.18f)));
+		}
+		// 旋回中に直線補間で腕が縮み、機体へ寄り過ぎるのを防ぐ。
+		if (LengthSq(blendedOffset) <= 0.0001f) blendedOffset = desiredOffset;
+		cameraFollowOffset_ = Scale(NormalizeOrZero(blendedOffset), Length(desiredOffset));
+		cameraFollowPosition_ = Add(playerOBBCenter, cameraFollowOffset_);
+		const Vector3 desiredLookOffset = Add(lookTarget, Scale(playerOBBCenter, -1.0f));
+		cameraFollowLookOffset_ = Lerp(cameraFollowLookOffset_, desiredLookOffset, 0.24f);
+		cameraFollowLookTarget_ = Add(playerOBBCenter, cameraFollowLookOffset_);
 	} else {
 		cameraFollowPosition_ = Lerp(cameraFollowPosition_, desiredCameraPosition, followBlend);
+		const float lookTargetBlend = specialCameraActive ? 1.0f
+			: (currentMode_ == PlayerMode::Fighter ? 0.15f : 0.24f);
+		cameraFollowLookTarget_ = Lerp(cameraFollowLookTarget_, lookTarget, lookTargetBlend);
+	}
+	// 急旋回やロック切替時の直線補間でカメラが機体へめり込み、ドアップや反転が起きるのを防ぐ。
+	if (!specialCameraActive && brakeSurge <= 0.0f && transformCameraFramesRemaining_ == 0) {
+		const float minCameraDistance = backDistance * 0.55f;
+		const Vector3 offsetFromPlayer = {
+			cameraFollowPosition_.x - playerOBBCenter.x,
+			cameraFollowPosition_.y - playerOBBCenter.y,
+			cameraFollowPosition_.z - playerOBBCenter.z
+		};
+		const float currentDistance = Length(offsetFromPlayer);
+		if (currentDistance < minCameraDistance) {
+			Vector3 safeDir = NormalizeOrZero(offsetFromPlayer);
+			if (LengthSq(safeDir) <= 0.0001f) {
+				safeDir = NormalizeOrZero({ -cameraDirection.x, 0.0f, -cameraDirection.z });
+				if (LengthSq(safeDir) <= 0.0001f) {
+					safeDir = Scale(flatForward, -1.0f);
+				}
+			}
+			cameraFollowPosition_ = Add(playerOBBCenter, Scale(safeDir, minCameraDistance));
+		}
 	}
 	if (obstacles) {
 		constexpr float kCameraClearance = 0.35f;
@@ -354,38 +451,21 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 			}
 		}
 	}
+	cameraFollowOffset_ = Add(cameraFollowPosition_, Scale(playerOBBCenter, -1.0f));
+	cameraFollowLookOffset_ = Add(cameraFollowLookTarget_, Scale(playerOBBCenter, -1.0f));
 	const Vector3 camPos = cameraFollowPosition_;
+	const Vector3 effectiveLookTarget = cameraFollowLookTarget_;
 	Vector3 lookForward = NormalizeOrZero({
-		lookTarget.x - camPos.x,
-		lookTarget.y - camPos.y,
-		lookTarget.z - camPos.z
+		effectiveLookTarget.x - camPos.x,
+		effectiveLookTarget.y - camPos.y,
+		effectiveLookTarget.z - camPos.z
 	});
 	if (LengthSq(lookForward) <= 0.0001f) {
 		lookForward = flatForward;
 	}
-	Quaternion cameraRotation = MakeNoRollLookQuaternion(lookForward);
-
-	if (currentMode_ == PlayerMode::Fighter) {
-
-		if (!allowInput) {
-			// タイトル背景などではA/Dをカメラのバンクへ渡さない。
-			currentCameraRoll = 0.0f;
-		} else {
-			auto input = Input::GetInstance();
-			float rollAngle = 0.0f;
-			// 回避キーの長押しでは視点を傾けない。回避ロールは機体の描画だけで表す。
-			if (input->PushAction(PlayerAction::TurnLeft)) {
-				rollAngle = 0.08f;
-			} else if (input->PushAction(PlayerAction::TurnRight)) {
-				rollAngle = -0.08f;
-			}
-			// バンクは方向転換の手掛かりとして残しつつ、視界の回転を最小限にする。
-			currentCameraRoll = currentCameraRoll + (rollAngle - currentCameraRoll) * 0.06f;
-		}
-
-		Quaternion rollQ = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, currentCameraRoll);
-		cameraRotation = MyMath::Multiply(cameraRotation, rollQ);
-	}
+	// 機体がどれだけバンクしても、カメラ自体はロールさせず常に水平（worldUp = (0, 1, 0)）を保つ。
+	currentCameraRoll = 0.0f;
+	Quaternion cameraRotation = MakeNoRollLookQuaternion(lookForward, fallbackCameraYaw);
 
 	if (transformCameraFramesRemaining_ > 0) {
 		cameraRotation = MyMath::Slerp(transformCameraStartRotation_, cameraRotation, cameraBlend);

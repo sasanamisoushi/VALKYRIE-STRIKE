@@ -1,4 +1,5 @@
 #include "Missile.h"
+#include "MissileDirectionLimit.h"
 #include "3D/Object3dCommon.h"
 #include "Game/enemy/Enemy.h"
 #include "3D/ModelManager.h"
@@ -78,6 +79,7 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 	tuning_ = tuning;
 	particleManager_ = pManager;
 	target_ = target;
+	dodgedTarget_ = nullptr;
 	hasTargetPoint_ = targetPoint != nullptr;
 	if (targetPoint) {
 		targetPoint_ = *targetPoint;
@@ -110,15 +112,20 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 	position_ = position;
 	velocity_ = velocity;
 	travelledDistance_ = 0.0f;
+	hasSeenTargetAhead_ = true;
 
 	if (type_ == MissileType::MissileWithTrail) {
 		Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
-		if (target_ && !target_->IsDead()) {
+		if (target_ && !target_->IsDead() && !tuning_.launchForwardBeforeHoming) {
             const Vector3 targetPosition = hasTargetPoint_ ? targetPoint_ : target_->GetAimPosition();
 			Vector3 toTarget = Subtract(targetPosition, position_);
 			forward = NormalizeOr(toTarget, forward);
 			const float speed = Length(velocity_);
 			velocity_ = Scale(forward, speed > 0.001f ? speed : (std::max)(0.01f, tuning_.speed));
+		}
+		if (target_ && !target_->IsDead() && tuning_.launchForwardBeforeHoming) {
+			const Vector3 targetPosition = hasTargetPoint_ ? targetPoint_ : target_->GetAimPosition();
+			hasSeenTargetAhead_ = MyMath::Dot(forward, NormalizeOr(Subtract(targetPosition, position_), forward)) > 0.2f;
 		}
 		Vector3 right = NormalizeOr(MyMath::Cross(forward, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
 		Vector3 up = NormalizeOr(MyMath::Cross(right, forward), { 0.0f, 1.0f, 0.0f });
@@ -142,6 +149,14 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 void Missile::Update(Camera *camera) {
 	if (isDead_) return;
 
+	// 回避中に狙われていた誘導弾は追尾を失い、その敵を再捕捉しない。
+	if (type_ == MissileType::MissileWithTrail && target_ && target_->IsDodging()) {
+		dodgedTarget_ = target_;
+		target_ = nullptr;
+		hasTargetPoint_ = false;
+		lifeTimer_ = (std::min)(lifeTimer_, kMissedTargetRemainingFrames);
+	}
+
 	if (type_ == MissileType::Normal && target_) {
 		if (target_->IsDead()) {
 			target_ = nullptr;
@@ -150,8 +165,12 @@ void Missile::Update(Camera *camera) {
 			if (!hasTargetPoint_ && !target_->IsBoss()) targetPos.y += target_->GetCollisionRadius() * 0.3f;
 			const Vector3 toTarget = Subtract(targetPos, position_);
 			const float distanceToTarget = Length(toTarget);
-			const Vector3 desiredDirection = NormalizeOr(toTarget, NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f }));
+			Vector3 desiredDirection = NormalizeOr(toTarget, NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f }));
 			const Vector3 currentDirection = NormalizeOr(velocity_, desiredDirection);
+			if (tuning_.minimumDirectionY > -1.0f) {
+				desiredDirection = MissileDirectionLimit::ClampDownward(
+					desiredDirection, currentDirection, tuning_.minimumDirectionY);
+			}
 
 			if (HasPassedTarget(currentDirection, desiredDirection, distanceToTarget)) {
 				target_ = nullptr;
@@ -164,7 +183,11 @@ void Missile::Update(Camera *camera) {
 				if (distanceToTarget < 25.0f) {
 					homingStrength = (std::max)(homingStrength, 0.55f);
 				}
-				const Vector3 homingDirection = BlendDirection(currentDirection, desiredDirection, homingStrength);
+				Vector3 homingDirection = BlendDirection(currentDirection, desiredDirection, homingStrength);
+				if (tuning_.minimumDirectionY > -1.0f) {
+					homingDirection = MissileDirectionLimit::ClampDownward(
+						homingDirection, currentDirection, tuning_.minimumDirectionY);
+				}
 				const float speed = (std::max)(0.01f, Length(velocity_));
 				velocity_ = Scale(homingDirection, speed);
 			}
@@ -190,7 +213,10 @@ void Missile::Update(Camera *camera) {
 			Vector3 desiredDirection = NormalizeOr(toTarget, { 0.0f, 0.0f, 1.0f });
 			Vector3 currentDirection = NormalizeOr(velocity_, desiredDirection);
 
-			if (HasPassedTarget(currentDirection, desiredDirection, distToTarget)) {
+			if (MyMath::Dot(currentDirection, desiredDirection) > 0.2f) {
+				hasSeenTargetAhead_ = true;
+			}
+			if (hasSeenTargetAhead_ && HasPassedTarget(currentDirection, desiredDirection, distToTarget)) {
 				target_ = nullptr;
 				hasTargetPoint_ = false;
 				lifeTimer_ = (std::min)(lifeTimer_, kMissedTargetRemainingFrames);
@@ -198,6 +224,10 @@ void Missile::Update(Camera *camera) {
 				float actualHomingStrength = tuning_.homingStrength;
 				if (distToTarget < 30.0f) {
 					actualHomingStrength = (std::max)(actualHomingStrength, 1.0f - (distToTarget / 30.0f));
+				}
+				if (tuning_.launchForwardBeforeHoming && !hasSeenTargetAhead_) {
+					// 背後の対象へは、前方射出後に旋回できるだけの誘導力を確保する。
+					actualHomingStrength = (std::max)(actualHomingStrength, 0.75f);
 				}
 
 				Vector3 homingDirection = BlendDirection(currentDirection, desiredDirection, std::clamp(actualHomingStrength, 0.0f, 1.0f));

@@ -173,7 +173,7 @@ void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
 
         if (!hitObstacle) {
             for (auto &enemy : enemies) {
-                if (enemy->CanReceiveDamage() && !missile->IsDead()) {
+                if (enemy->CanReceiveDamage() && !missile->IsDead() && !missile->WasDodgedBy(enemy)) {
                     // 前フレームから今フレームまでを分割して調べる。
                     // 実際に敵の当たり判定を横切った弾は命中する一方、敵が横へ回避して
                     // 経路にいなければ命中しないため、ロックオンによる必中にはならない。

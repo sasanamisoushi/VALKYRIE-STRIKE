@@ -13,6 +13,8 @@ struct TutorialRequirements {
 	int normalShots = 3;
 	int fighterTransform = 1;
 	int homingLaunches = 1;
+	int songActivations = 1;
+	int specialAttackActivations = 1;
 };
 
 // チュートリアル条件の値検証と JSON 永続化を管理する。

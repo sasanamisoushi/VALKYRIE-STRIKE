@@ -11,13 +11,16 @@
 namespace {
     constexpr float kAttackRadius = 12.0f;
     constexpr float kBreakAwayRadius = 1.2f;
-    constexpr float kRetreatStartRadius = 10.0f;
-    constexpr int kRetreatCycleFrames = 300;
-    constexpr int kRetreatStartFrame = 170;
-    constexpr int kRetreatDurationFrames = 90;
     constexpr int kAttackInterval = 90;
     constexpr float kEnemyCruiseSpeed = 0.05f;
-    constexpr float kEnemyBoostSpeed = 0.08f;
+    // ボスが召喚する護衛機は広いボス戦でもプレイヤーへ食らいつけるよう通常速度を高める。
+    constexpr float kBossMinionCruiseSpeed = 0.13f;
+    constexpr float kEnemyBoostSpeed = 0.16f;
+    constexpr float kEnemyDodgeSpeed = 0.18f;
+    constexpr int kBoostDurationFrames = 55;
+    constexpr int kBoostCooldownFrames = 180;
+    constexpr int kDodgeDurationFrames = 18;
+    constexpr int kDodgeCooldownFrames = 150;
     constexpr float kEnemyTurnBlend = 0.045f;
     constexpr float kEnemyAttackTurnBlend = 0.065f;
     constexpr float kEnemyRetreatTurnBlend = 0.085f;
@@ -25,8 +28,8 @@ namespace {
     constexpr float kEnemyBankResponse = 0.12f;
     constexpr float kEnemyMaxBankAngle = 0.75f;
     constexpr float kEnemyBulletSpeed = 0.18f;
+    constexpr float kEnemyHomingMissileSpeed = 0.48f;
     constexpr float kEnemyMuzzleOffset = 1.2f;
-    constexpr float kPi = 3.1415926535f;
 
     float LengthSq(const Vector3 &v) {
         return v.x * v.x + v.y * v.y + v.z * v.z;
@@ -150,13 +153,6 @@ namespace {
         return (position.x >= 0.0f) ? 1 : -1;
     }
 
-    int GetRetreatPhaseOffset(size_t spawnPointIndex, const Vector3 &position) {
-        if (spawnPointIndex != Enemy::kNoSpawnPoint) {
-            return static_cast<int>((spawnPointIndex * 73) % kRetreatCycleFrames);
-        }
-        return static_cast<int>(std::abs(position.x) * 37.0f) % kRetreatCycleFrames;
-    }
-
     void ShootAtTarget(EnemyBulletManager *bulletManager, const Vector3 &shooterPosition, const Vector3 &targetPosition, const Vector3 &fallbackDirection) {
         if (!bulletManager) {
             return;
@@ -170,6 +166,44 @@ namespace {
         const Vector3 shootDirection = NormalizeOr(Subtract(targetPosition, bulletPosition), directionToTarget);
         const Vector3 bulletVelocity = Scale(shootDirection, kEnemyBulletSpeed);
         bulletManager->Shoot(bulletPosition, bulletVelocity);
+    }
+
+    void ShootAttackPattern(EnemyBulletManager *bulletManager, const Vector3 &shooterPosition,
+        const Vector3 &targetPosition, const Vector3 &fallbackDirection, int patternIndex) {
+        if (!bulletManager) return;
+        if (patternIndex == 0) {
+            ShootAtTarget(bulletManager, shooterPosition, targetPosition, fallbackDirection);
+            return;
+        }
+
+        const Vector3 toTarget = Subtract(targetPosition, shooterPosition);
+        const Vector3 direction = NormalizeOr(toTarget, fallbackDirection);
+        const Vector3 muzzlePosition = Add(shooterPosition,
+            Scale(direction, (std::min)(kEnemyMuzzleOffset, Length(toTarget) * 0.5f)));
+        if (patternIndex == 1) {
+            // 進行方向に対して左右へ扇状に広がる三連射。
+            const Vector3 right = NormalizeOr(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, direction), { 1.0f, 0.0f, 0.0f });
+            for (int side = -1; side <= 1; ++side) {
+                const Vector3 shotDirection = NormalizeOr(Add(direction, Scale(right, side * 0.22f)), direction);
+                bulletManager->Shoot(muzzlePosition, Scale(shotDirection, kEnemyBulletSpeed));
+            }
+            return;
+        }
+        // ガウォークの通常移動速度より速い誘導弾。誘導切り・障害物衝突は弾側で扱う。
+        bulletManager->ShootMissile(muzzlePosition, Scale(direction, kEnemyHomingMissileSpeed));
+    }
+
+    int SelectAttackPattern(float distance, const Vector3 &directionToPlayer, const Vector3 &playerVelocity) {
+        const float playerSpeed = Length(playerVelocity);
+        const float lateralSpeed = Length(Subtract(playerVelocity,
+            Scale(directionToPlayer, Dot(playerVelocity, directionToPlayer))));
+        if (distance < 4.5f && playerSpeed < 0.08f) {
+            return 1; // 近くで動きの遅いプレイヤーには扇状弾
+        }
+        if ((distance > 7.0f && playerSpeed > 0.04f) || lateralSpeed > 0.07f) {
+            return 2; // 遠い・横移動が速い相手には誘導弾
+        }
+        return 0; // 中距離や直進中には通常弾
     }
 }
 
@@ -203,6 +237,14 @@ void Enemy::Initialize(const Vector3 &position) {
 	presentationVisible_ = true;
     state_ = EnemyState::Approach;
     attackTimer_ = kAttackInterval;
+    hasPlayerSample_ = false;
+    playerVelocity_ = { 0.0f, 0.0f, 0.0f };
+    boostFrames_ = 0;
+    boostCooldown_ = 0;
+    dodgeFrames_ = 0;
+    dodgeCooldown_ = 0;
+    dodgeRequested_ = false;
+    dodgeDirection_ = { 1.0f, 0.0f, 0.0f };
     flightPathPoints_.clear();
     hasFlightPath_ = false;
     flightPathLoop_ = false;
@@ -216,6 +258,14 @@ void Enemy::Initialize(const Vector3 &position) {
     object_->SetTranslate(position_);
     object_->SetRotate(rotation_);
     object_->Update();
+}
+
+void Enemy::SetIsBossMinion(bool isBossMinion) {
+    isBossMinion_ = isBossMinion;
+    if (isBossMinion_ && currentSpeed_ < kBossMinionCruiseSpeed) {
+        currentSpeed_ = kBossMinionCruiseSpeed;
+        velocity_ = Scale(forward_, currentSpeed_);
+    }
 }
 
 void Enemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
@@ -337,6 +387,8 @@ void Enemy::TakeDamage(int damage, const Vector3 &) {
     hp_ = (std::max)(0, hp_ - damage);
     if (hp_ == 0) {
         isDead_ = true;
+    } else {
+        dodgeRequested_ = true;
     }
 }
 
@@ -441,6 +493,13 @@ void Enemy::BuildPathVisualizers() {
 void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager) {
     flightTimer_++;
 
+    playerVelocity_ = hasPlayerSample_ ? Subtract(playerPos, lastPlayerPosition_) : Vector3{};
+    if (LengthSq(playerVelocity_) > 4.0f) playerVelocity_ = {};
+    lastPlayerPosition_ = playerPos;
+    hasPlayerSample_ = true;
+    if (boostCooldown_ > 0) --boostCooldown_;
+    if (dodgeCooldown_ > 0) --dodgeCooldown_;
+
     // 訓練標的はプレイヤーを追わず、攻撃も行わない。射撃とロックオンだけに
     // 集中できるため、本編の敵AIがチュートリアルを妨げない。
     if (isTrainingTarget_) {
@@ -471,18 +530,29 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
         sideDirection = Scale(NormalizeOr(sideDirection, { 1.0f, 0.0f, 0.0f }), static_cast<float>(flightSide));
     }
 
-    int retreatPhase = (flightTimer_ + GetRetreatPhaseOffset(spawnPointIndex_, position_)) % kRetreatCycleFrames;
-    bool isRetreating = isInAttackRange &&
-        distSqToPlayer <= kRetreatStartRadius * kRetreatStartRadius &&
-        retreatPhase >= kRetreatStartFrame &&
-        retreatPhase < kRetreatStartFrame + kRetreatDurationFrames;
+    const bool isRetreating = distToPlayer < kBreakAwayRadius;
+    const float altitudeCorrection = std::clamp((playerPos.y - position_.y) / 30.0f, -0.2f, 0.2f);
 
-    float wave = std::sin(static_cast<float>(flightTimer_) * 0.035f + static_cast<float>(flightSide) * kPi * 0.5f);
-    float desiredAltitude = playerPos.y + 7.0f + wave * 4.0f;
-    float altitudeCorrection = std::clamp((desiredAltitude - position_.y) / 45.0f, -0.35f, 0.35f);
+    if (dodgeFrames_ == 0 && dodgeCooldown_ == 0 &&
+        (dodgeRequested_ || (distToPlayer < 5.0f &&
+            Dot(playerVelocity_, directionToPlayer) < -0.04f))) {
+        const float playerSideSpeed = Dot(playerVelocity_, sideDirection);
+        dodgeDirection_ = playerSideSpeed > 0.02f ? Scale(sideDirection, -1.0f) : sideDirection;
+        dodgeFrames_ = kDodgeDurationFrames;
+        dodgeCooldown_ = kDodgeCooldownFrames;
+        boostFrames_ = 0;
+    }
+    dodgeRequested_ = false;
+    if (boostFrames_ == 0 && boostCooldown_ == 0 && dodgeFrames_ == 0 && distToPlayer > 7.0f) {
+        boostFrames_ = kBoostDurationFrames;
+        boostCooldown_ = kBoostCooldownFrames;
+    }
+    const bool isDodging = dodgeFrames_ > 0;
+    const bool isBoosting = boostFrames_ > 0;
 
+    const float cruiseSpeed = isBossMinion_ ? kBossMinionCruiseSpeed : kEnemyCruiseSpeed;
     Vector3 desiredDirection = directionToPlayer;
-    float desiredSpeed = kEnemyBoostSpeed;
+    float desiredSpeed = cruiseSpeed;
     float turnBlend = kEnemyTurnBlend;
 
     if (isRetreating) {
@@ -491,24 +561,21 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
             Scale(sideDirection, 0.55f));
         desiredDirection.y += altitudeCorrection * 0.8f;
 
-        desiredSpeed = kEnemyBoostSpeed;
+        desiredSpeed = cruiseSpeed;
         turnBlend = kEnemyRetreatTurnBlend;
     } else if (isInAttackRange) {
-        float tangentWeight = (distToPlayer < kBreakAwayRadius) ? 1.25f : 0.75f;
-        float noseWeight = (distToPlayer < kBreakAwayRadius) ? -0.15f : 0.65f;
-
         desiredDirection = Add(
-            Scale(directionToPlayer, noseWeight),
-            Scale(sideDirection, tangentWeight));
+            directionToPlayer,
+            Scale(sideDirection, 0.22f));
         desiredDirection.y += altitudeCorrection;
 
-        desiredSpeed = (distToPlayer < kBreakAwayRadius) ? kEnemyBoostSpeed : kEnemyCruiseSpeed;
         turnBlend = kEnemyAttackTurnBlend;
     } else {
         desiredDirection.y += altitudeCorrection * 0.5f;
     }
 
     desiredDirection = NormalizeOr(desiredDirection, directionToPlayer);
+    if (isBoosting && !isRetreating) desiredSpeed = kEnemyBoostSpeed;
 
     Vector3 oldForward = forward_;
     forward_ = NormalizeOr(Add(Scale(forward_, 1.0f - turnBlend), Scale(desiredDirection, turnBlend)), oldForward);
@@ -516,6 +583,11 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
     float targetSpeed = desiredSpeed;
     currentSpeed_ += (targetSpeed - currentSpeed_) * kEnemyAccelerationBlend;
     velocity_ = Scale(forward_, currentSpeed_);
+    if (isDodging) {
+        velocity_ = Add(velocity_, Scale(dodgeDirection_, kEnemyDodgeSpeed));
+        --dodgeFrames_;
+    }
+    if (boostFrames_ > 0) --boostFrames_;
 
     position_.x += velocity_.x;
     position_.y += velocity_.y;
@@ -527,8 +599,9 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
     rotation_ = ToEulerRotation(forward_, bankAngle_);
 
     attackTimer_++;
-    if (!isRetreating && isInAttackRange && attackTimer_ >= kAttackInterval && bulletManager) {
-        ShootAtTarget(bulletManager, position_, playerPos, directionToPlayer);
+    if (!isRetreating && !isDodging && isInAttackRange && attackTimer_ >= kAttackInterval && bulletManager) {
+        const int pattern = SelectAttackPattern(distToPlayer, directionToPlayer, playerVelocity_);
+        ShootAttackPattern(bulletManager, position_, playerPos, directionToPlayer, pattern);
         attackTimer_ = 0;
     }
 }
@@ -608,7 +681,8 @@ void Enemy::UpdateFlightPathAI(const Vector3 &playerPos, EnemyBulletManager *bul
 
     attackTimer_++;
     if (isInAttackRange && attackTimer_ >= kAttackInterval && bulletManager) {
-        ShootAtTarget(bulletManager, position_, playerPos, directionToPlayer);
+        const int pattern = SelectAttackPattern(std::sqrt(distSqToPlayer), directionToPlayer, playerVelocity_);
+        ShootAttackPattern(bulletManager, position_, playerPos, directionToPlayer, pattern);
         attackTimer_ = 0;
     }
 }
