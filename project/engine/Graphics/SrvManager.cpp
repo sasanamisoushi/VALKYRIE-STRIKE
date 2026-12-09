@@ -2,18 +2,17 @@
 #include <stdexcept>
 
 
-SrvManager *SrvManager::instance = nullptr;
+std::unique_ptr<SrvManager> SrvManager::instance = nullptr;
 
 SrvManager *SrvManager::GetInstance() {
 	if (instance == nullptr) {
-		instance = new SrvManager();
+		instance = std::make_unique<SrvManager>(ConstructionKey{});
 	}
-	return instance;
+	return instance.get();
 }
 
 void SrvManager::Finalize() {
-	delete instance;
-	instance = nullptr;
+	instance.reset();
 }
 
 const uint32_t SrvManager::kMaxSRVCount = 512;

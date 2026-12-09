@@ -1,18 +1,17 @@
 #include "ModelManager.h"
 
-ModelManager *ModelManager::instance = nullptr;
+std::unique_ptr<ModelManager> ModelManager::instance = nullptr;
 
 ModelManager *ModelManager::GetInstance() {
 	if (instance == nullptr) {
-		instance = new ModelManager;
+		instance = std::make_unique<ModelManager>(ConstructionKey{});
 	}
-	return instance;
+	return instance.get();
 }
 
 void ModelManager::Finalize() {
 	
-	delete instance;
-	instance = nullptr;
+	instance.reset();
 }
 
 void ModelManager::Initialize(DirectXCommon *dxCommon) {

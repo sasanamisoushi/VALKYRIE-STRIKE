@@ -1,5 +1,6 @@
 #pragma once
 #include "DirectXCommon.h"
+#include <memory>
 #include <vector>
 
 //SRV管理
@@ -42,13 +43,19 @@ public:
 
 	void SetComputeRootDescriptorTable(UINT RootParameterIndex, uint32_t srvIndex);
 
+	struct ConstructionKey {
+	private:
+		ConstructionKey() = default;
+		friend class SrvManager;
+	};
+	explicit SrvManager(ConstructionKey) {}
+	~SrvManager() = default;
+
 
 private:
 
-	static SrvManager *instance;
+	static std::unique_ptr<SrvManager> instance;
 
-	SrvManager() = default;
-	~SrvManager() = default;
 	SrvManager(const SrvManager &) = delete;
 	SrvManager &operator=(const SrvManager &) = delete;
 

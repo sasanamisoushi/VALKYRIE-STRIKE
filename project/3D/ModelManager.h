@@ -50,14 +50,16 @@ public:
 
 	ModelCommon *GetModelCommon() const { return modelCommon.get(); }
 
-private:
-	static ModelManager *instance;
-
-	//コンストラクタ
-	ModelManager() = default;
-
-	//デストラクタ
+	struct ConstructionKey {
+	private:
+		ConstructionKey() = default;
+		friend class ModelManager;
+	};
+	explicit ModelManager(ConstructionKey) {}
 	~ModelManager() = default;
+
+private:
+	static std::unique_ptr<ModelManager> instance;
 
 	//コピーコンストラクタ
 	ModelManager(const ModelManager &) = delete;

@@ -17,7 +17,7 @@ class SpriteCommon;
 class Sprite {
 public:
 	//初期化
-	void Initialize(SpriteCommon *spriteCommon, std::string textureFilePath);
+	void Initialize(SpriteCommon *spriteCommon, const std::string &textureFilePath);
 
 	//更新処理
 	void Update();
@@ -26,7 +26,7 @@ public:
 	void Draw();
 
 	//テクスチャ差し替え
-	void textureReplacement(std::string textureFilePath);
+	void textureReplacement(const std::string &textureFilePath);
 
 	~Sprite();
 

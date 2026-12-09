@@ -20,11 +20,10 @@ bool MapUploadBuffer(ID3D12Resource* resource, T*& mappedData) {
 
 
 
-void Sprite::Initialize(SpriteCommon *spriteCommon, std::string textureFilePath) {
+void Sprite::Initialize(SpriteCommon *spriteCommon, const std::string &textureFilePath) {
 	//引数で受け取ってメンバ変数に記録する
 	this->spriteCommon = spriteCommon;
 
-	//math = new MyMath();
 	math = std::make_unique<MyMath>();
 
 	//頂点データ作成
@@ -144,7 +143,7 @@ void Sprite::Draw() {
 
 }
 
-void Sprite::textureReplacement(std::string textureFilePath) {
+void Sprite::textureReplacement(const std::string &textureFilePath) {
 	// テクスチャをロードする
 	TextureManager::GetInstance()->LoadTexture(textureFilePath);
 	// 差し替えたいテクスチャのインデックスを取得する
@@ -155,7 +154,6 @@ void Sprite::textureReplacement(std::string textureFilePath) {
 
 Sprite::~Sprite() {
 
-	//delete math;
 }
 
 void Sprite::CreateVertexData() {

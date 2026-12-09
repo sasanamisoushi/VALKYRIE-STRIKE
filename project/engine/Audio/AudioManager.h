@@ -3,6 +3,7 @@
 #include <wrl.h>
 #include <string>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -62,11 +63,17 @@ public:
 	//音声データの解放
 	void UnloadWave(SoundData &soundData);
 
-private:
-	static AudioManager *instance;
-
-	AudioManager() = default;
+	struct ConstructionKey {
+	private:
+		ConstructionKey() = default;
+		friend class AudioManager;
+	};
+	explicit AudioManager(ConstructionKey) {}
 	~AudioManager() = default;
+
+private:
+	static std::unique_ptr<AudioManager> instance;
+
 	AudioManager(const AudioManager &)=delete;
 	AudioManager &operator=(const AudioManager &) = delete;
 

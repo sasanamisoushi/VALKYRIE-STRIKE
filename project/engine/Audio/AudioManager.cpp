@@ -12,13 +12,13 @@
 using namespace Microsoft::WRL;
 
 
-AudioManager *AudioManager::instance = nullptr;
+std::unique_ptr<AudioManager> AudioManager::instance = nullptr;
 
 AudioManager *AudioManager::GetInstance() {
     if (instance == nullptr) {
-        instance = new AudioManager();
+        instance = std::make_unique<AudioManager>(ConstructionKey{});
     }
-    return instance;
+    return instance.get();
 }
 
 void AudioManager::Finalize() {
@@ -27,8 +27,7 @@ void AudioManager::Finalize() {
 	MFShutdown();
 	CoUninitialize();
 
-    delete instance;
-    instance = nullptr;
+    instance.reset();
 }
 
 void AudioManager::Initialize() {

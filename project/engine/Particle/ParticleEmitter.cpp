@@ -18,7 +18,7 @@ void ParticleEmitter::SetColor(const Vector4& color) {
 }
 
 // コンストラクタの実装
-ParticleEmitter::ParticleEmitter(std::string name, Vector3 position, ParticleManager *particleManager)
+ParticleEmitter::ParticleEmitter(const std::string &name, Vector3 position, ParticleManager *particleManager)
     : name_(name), position_(position), pManager_(particleManager) // メンバ変数に書き込み
 {
 }

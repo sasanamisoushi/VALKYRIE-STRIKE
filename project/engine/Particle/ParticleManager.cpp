@@ -522,7 +522,7 @@ std::size_t ParticleManager::GetParticleCount(const std::string& name) const {
 	return it != particleGroups_.end() ? it->second.particle.size() : 0;
 }
 
-void ParticleManager::CreateParticleGroup(const std::string name, const std::string textureFilePath) {
+void ParticleManager::CreateParticleGroup(const std::string &name, const std::string &textureFilePath) {
 	//登録済みの名前なら何もしない
 	if (particleGroups_.contains(name)) {
 		return;
@@ -714,7 +714,7 @@ void ParticleManager::CreateParticleGroup(const std::string name, const std::str
 	);
 }
 
-void ParticleManager::Emit(const std::string name, const Vector3 &position, uint32_t count, const Vector4 &color,
+void ParticleManager::Emit(const std::string &name, const Vector3 &position, uint32_t count, const Vector4 &color,
 	float speed, float speedVariance,
 	float scale, float scaleVariance,
 	float lifeTimeMin, float lifeTimeMax,
@@ -725,7 +725,7 @@ void ParticleManager::Emit(const std::string name, const Vector3 &position, uint
 		speed, speedVariance, scale, scaleVariance, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
-void ParticleManager::EmitDirectionalBurst(const std::string name, const Vector3 &position, const Vector3 &direction,
+void ParticleManager::EmitDirectionalBurst(const std::string &name, const Vector3 &position, const Vector3 &direction,
 	uint32_t count, const Vector4 &color, float spreadRadians,
 	float speed, float speedVariance,
 	float scale, float scaleVariance,
@@ -737,7 +737,7 @@ void ParticleManager::EmitDirectionalBurst(const std::string name, const Vector3
 		speed, speedVariance, scale, scaleVariance, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
-void ParticleManager::EmitInwardBurst(const std::string name, const Vector3& position, uint32_t count,
+void ParticleManager::EmitInwardBurst(const std::string &name, const Vector3& position, uint32_t count,
 	const Vector4& color, float innerRadius, float outerRadius,
 	float speed, float speedVariance, float scale, float scaleVariance,
 	float lifeTimeMin, float lifeTimeMax) {
@@ -758,7 +758,7 @@ void ParticleManager::EmitSmoke(const std::string& name, const Vector3& position
 		initialScale, finalScale, riseSpeed, spreadSpeed, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
-void ParticleManager::EmitFireball(const std::string name, const Vector3 &position, uint32_t count,
+void ParticleManager::EmitFireball(const std::string &name, const Vector3 &position, uint32_t count,
 	const Vector4 &color, float initialScale, float finalScale, float lifeTime, float radius) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;

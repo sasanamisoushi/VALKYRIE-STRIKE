@@ -4,6 +4,7 @@
 #include "engine/base/StringUtility.h"
 #include <externals/DirectXTex/DirectXTex.h>
 #include <externals/DirectXTex/d3dx12.h>
+#include <memory>
 #include <unordered_map>
 #include "engine/Graphics/SrvManager.h"
 
@@ -35,11 +36,17 @@ public:
 	// コマンドリストに指定したテクスチャをセットする
 	void SetGraphicsRootDescriptorTable(ID3D12GraphicsCommandList *commandList, UINT rootParameterIndex, const std::string &filePath);
 
-private:
-	static TextureManager *instance;
-
-	TextureManager() = default;
+	struct ConstructionKey {
+	private:
+		ConstructionKey() = default;
+		friend class TextureManager;
+	};
+	explicit TextureManager(ConstructionKey) {}
 	~TextureManager() = default;
+
+private:
+	static std::unique_ptr<TextureManager> instance;
+
 	TextureManager(TextureManager &) = delete;
 	TextureManager &operator=(TextureManager &) = delete;
 

@@ -6,7 +6,7 @@
 class ParticleEmitter {
 public:
     // コンストラクタ：必要な情報を引数で受け取る
-    ParticleEmitter(std::string name, Vector3 position, ParticleManager *particleManager);
+    ParticleEmitter(const std::string &name, Vector3 position, ParticleManager *particleManager);
 
     // 毎フレーム呼び出す更新関数（ここで Emit を呼ぶ）
     void Update();
