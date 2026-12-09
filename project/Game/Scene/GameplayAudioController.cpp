@@ -62,7 +62,7 @@ void GameplayAudioController::ApplySettings(bool isTitleBackgroundMode, bool son
 	}
 
 	if (bgmVoice_) {
-		bgmVoice_->SetVolume(songIsActive ? 0.0f : 1.0f);
+		bgmVoice_->SetVolume(songIsActive ? 0.0f : 0.4f);
 	}
 	if (songVoice_) {
 		songVoice_->SetVolume(songIsActive ? 1.0f : 0.0f);
