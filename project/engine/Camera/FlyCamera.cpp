@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include <externals/imgui/imgui.h>
 
+namespace CG2::Engine {
+
 bool FlyCamera::sGameViewHovered_ = false;
 bool FlyCamera::sGameViewMouseCaptured_ = false;
 bool FlyCamera::sGameViewBoundsValid_ = false;
@@ -76,7 +78,7 @@ void FlyCamera::SubmitGameViewMouseInput(
 }
 
 void FlyCamera::Update() {
-    auto* input = Input::GetInstance();
+    auto* input = CG2::Engine::Input::GetInstance();
 
     // ==========================================
 
@@ -191,3 +193,5 @@ void FlyCamera::AddYawPitch(float yaw, float pitch) {
     quaternion_ = MyMath::Normalize(quaternion_);
     this->SetQuaternion(quaternion_);
 }
+
+} // namespace CG2::Engine

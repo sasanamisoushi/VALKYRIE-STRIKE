@@ -56,7 +56,7 @@ namespace {
 	}
 
 	Vector3 NormalizeOrVec3(const Vector3& value, const Vector3& fallback) {
-		const float len = MyMath::Length(value);
+		const float len = CG2::Engine::MyMath::Length(value);
 		if (len <= 0.0001f) {
 			return fallback;
 		}
@@ -97,7 +97,7 @@ void GameplaySessionFlowController::ActivateFromWarp(const WarpActivationContext
 	if (context.titleBackgroundEnemyState) context.titleBackgroundEnemyState->Reset();
 
 	if (context.camera) {
-		Object3dCommon::GetInstance()->SetDefaultCamera(context.camera);
+		CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(context.camera);
 	}
 
 	if (context.reloadSceneJson) {
@@ -169,8 +169,8 @@ void GameplaySessionFlowController::ResetEditorPreview(const EditorPreviewResetC
 		context.lockOnManager->CancelMultiLock();
 	}
 
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetEffectType(0);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(0);
 	}
 
 	if (context.player && context.playerModelName) {
@@ -244,7 +244,7 @@ bool GameplaySessionFlowController::UpdatePauseMenu(const PauseMenuUpdateContext
 		return false;
 	}
 
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	const bool togglePause = input->TriggerKey(DIK_ESCAPE) || input->TriggerControllerButton(XINPUT_GAMEPAD_START);
 	const bool cancelPause = context.pauseMenuState->IsPaused() && input->TriggerControllerButton(XINPUT_GAMEPAD_B);
 
@@ -261,8 +261,8 @@ bool GameplaySessionFlowController::UpdatePauseMenu(const PauseMenuUpdateContext
 
 	const bool navMove = input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_DOWN) ||
 		input->TriggerKey(DIK_W) || input->TriggerKey(DIK_S) ||
-		input->TriggerControllerInput(ControllerInput::DPadUp) || input->TriggerControllerInput(ControllerInput::DPadDown) ||
-		input->TriggerControllerInput(ControllerInput::LeftStickUp) || input->TriggerControllerInput(ControllerInput::LeftStickDown);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadUp) || input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadDown) ||
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickUp) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickDown);
 	if (navMove) {
 		context.pauseMenuState->ToggleSelection();
 	}
@@ -293,8 +293,8 @@ void GameplaySessionFlowController::StartReturnToTitleTransition(
 	audioController.MuteAllForShutdown();
 
 	// ポストエフェクトを即座に通信切断・シャットダウン初期状態（ノイズ・走査線）に切り替え
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetSystemShutdown(0.0f, 1.0f);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetSystemShutdown(0.0f, 1.0f);
 	}
 }
 
@@ -307,14 +307,14 @@ bool GameplaySessionFlowController::UpdateReturnToTitleTransition(ReturnToTitleT
 		glitchIntensity = std::clamp((1.0f - progress) / 0.15f, 0.0f, 1.0f);
 	}
 
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetSystemShutdown(progress, glitchIntensity);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetSystemShutdown(progress, glitchIntensity);
 	}
 
 	if (transitionFinished) {
 		// 完全暗転到達 -> ポストエフェクトを戻し、タイトル画面へ遷移
-		if (PostEffect::GetInstance()) {
-			PostEffect::GetInstance()->SetEffectType(0);
+		if (CG2::Engine::PostEffect::GetInstance()) {
+			CG2::Engine::PostEffect::GetInstance()->SetEffectType(0);
 		}
 		TitleScene::SetPendingFadeIn(true);
 		return true;
@@ -332,7 +332,7 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 		return false;
 	}
 
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	if (!input) {
 		return false;
 	}
@@ -372,14 +372,14 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 
 	TutorialPhaseInput tutorialInput;
 	tutorialInput.skipRequested = input->TriggerKey(DIK_F8);
-	tutorialInput.forwardTriggered = input->TriggerAction(PlayerAction::MoveForward);
+	tutorialInput.forwardTriggered = input->TriggerAction(CG2::Engine::PlayerAction::MoveForward);
 	// 実際にプレイヤーを動かす入力だけをチュートリアルの達成条件へ渡す。
-	// キーコンフィグ後も PlayerAction 経由なので、表示している割り当てと判定がずれない。
+	// キーコンフィグ後も CG2::Engine::PlayerAction 経由なので、表示している割り当てと判定がずれない。
 	tutorialInput.altitudeInput = input->GetMouseDeltaY() != 0 ||
-		input->PushAction(PlayerAction::PitchUp) || input->PushAction(PlayerAction::PitchDown);
+		input->PushAction(CG2::Engine::PlayerAction::PitchUp) || input->PushAction(CG2::Engine::PlayerAction::PitchDown);
 	// ファイターの A/D は回避であり、旋回ではない。旋回はマウス左右または TurnLeft/TurnRight を使う。
 	tutorialInput.turnTriggered = input->GetMouseDeltaX() != 0 ||
-		input->TriggerAction(PlayerAction::TurnLeft) || input->TriggerAction(PlayerAction::TurnRight);
+		input->TriggerAction(CG2::Engine::PlayerAction::TurnLeft) || input->TriggerAction(CG2::Engine::PlayerAction::TurnRight);
 	tutorialInput.flightAccelerationCheckpointReached =
 		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightAcceleration);
 	tutorialInput.flightAltitudeCheckpointReached =
@@ -387,10 +387,10 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 	tutorialInput.flightTurnCheckpointReached =
 		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::FlightTurn);
 	tutorialInput.isGerwalk = context.player && context.player->GetCurrentMode() == PlayerMode::Gerwalk;
-	tutorialInput.gerwalkHoverTriggered = input->TriggerAction(PlayerAction::MoveUp) || input->TriggerAction(PlayerAction::MoveDown);
+	tutorialInput.gerwalkHoverTriggered = input->TriggerAction(CG2::Engine::PlayerAction::MoveUp) || input->TriggerAction(CG2::Engine::PlayerAction::MoveDown);
 	// ガウォークでは A/D（または左スティック左右）が横移動になる。
-	tutorialInput.gerwalkStrafeTriggered = input->TriggerAction(PlayerAction::DodgeLeft) ||
-		input->TriggerAction(PlayerAction::DodgeRight);
+	tutorialInput.gerwalkStrafeTriggered = input->TriggerAction(CG2::Engine::PlayerAction::DodgeLeft) ||
+		input->TriggerAction(CG2::Engine::PlayerAction::DodgeRight);
 	tutorialInput.gerwalkHoverCheckpointReached =
 		context.tutorialGoalMarker->IsTrainingCheckpointComplete(TutorialCheckpoint::GerwalkHover);
 	tutorialInput.gerwalkStrafeCheckpointReached =
@@ -401,7 +401,7 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 	tutorialInput.isSpecialAttackActive = context.specialAttackState && context.specialAttackState->IsActive();
 	tutorialInput.combatTargetsDefeated = context.combatTargetsDefeated;
 	tutorialInput.goalReached = context.tutorialGoalMarker->IsActive() && context.player &&
-		MyMath::Length(SubtractVec3(context.player->GetPosition(), context.tutorialGoalMarker->GetPosition())) <= 3.5f;
+		CG2::Engine::MyMath::Length(SubtractVec3(context.player->GetPosition(), context.tutorialGoalMarker->GetPosition())) <= 3.5f;
 	tutorialInput.completeConfirmed = input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE) ||
 		input->TriggerControllerButton(XINPUT_GAMEPAD_A) || input->TriggerControllerButton(XINPUT_GAMEPAD_START);
 
@@ -423,7 +423,7 @@ bool GameplaySessionFlowController::UpdateTutorial(const TutorialSessionContext&
 		context.tutorialGoalMarker->Activate(context.player, context.obstacles);
 	}
 	if (result.clearMission && context.player) {
-		SceneManager::GetInstance()->SetMissionResult({
+		CG2::Engine::SceneManager::GetInstance()->SetMissionResult({
 			MissionResultOutcome::Clear,
 			context.defeatedEnemyCount,
 			context.player->GetHP(),

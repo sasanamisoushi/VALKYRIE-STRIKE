@@ -3,8 +3,8 @@
 #include <string>
 
 class BoundaryShieldSettingsManager;
-class Camera;
-class ExplosionManager;
+namespace CG2::Engine { class Camera; }
+namespace CG2::Engine { class ExplosionManager; }
 class Player;
 
 // 撃破パーティクルと境界シールドのエフェクト調整UIを担う。
@@ -14,8 +14,8 @@ public:
 	bool IsDestructionEffectPreviewActive() const { return destructionEffectPreviewFrames_ > 0; }
 
 	void DrawDestructionEffectTab(
-		ExplosionManager* explosionManager,
-		const Camera* camera,
+		CG2::Engine::ExplosionManager* explosionManager,
+		const CG2::Engine::Camera* camera,
 		const Player* player);
 	void DrawBoundaryShieldTab(
 		BoundaryShieldSettingsManager& boundaryShieldSettings,

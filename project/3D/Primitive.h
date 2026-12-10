@@ -1,6 +1,8 @@
 #pragma once
 #include "3D/Object3d.h"
 
+namespace CG2::Engine {
+
 // プリミティブの種類を分かりやすくEnumにしておく
 enum class PrimitiveType {
 	Plane,
@@ -22,4 +24,6 @@ public:
 private:
 	PrimitiveType type_;
 };
+
+} // namespace CG2::Engine
 

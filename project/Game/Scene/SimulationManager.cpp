@@ -183,8 +183,8 @@ void SimulationManager::DrawJammingControls() const {
 			ImGui::SameLine();
 			if (ImGui::Button("範囲外へ移動")) movePlayer(JammerEnemy::GetFieldRadius() + 20.0f);
 			if (ImGui::Button("プレイヤーの妨害を解除")) scene_->GetPlayer()->ClearJamming();
-			const Vector3 offset = MyMath::Subtract(scene_->GetPlayer()->GetPosition(), jammer->GetPosition());
-			ImGui::Text("敵との距離: %.1f / 妨害残り: %.1f秒", MyMath::Length(offset), scene_->GetPlayer()->GetJammingRemainingFrames() / 60.0f);
+			const Vector3 offset = CG2::Engine::MyMath::Subtract(scene_->GetPlayer()->GetPosition(), jammer->GetPosition());
+			ImGui::Text("敵との距離: %.1f / 妨害残り: %.1f秒", CG2::Engine::MyMath::Length(offset), scene_->GetPlayer()->GetJammingRemainingFrames() / 60.0f);
 			ImGui::TextDisabled("範囲外へ出た後も残り3秒で解除。停止中は発動サイクルと妨害時間も止まります。");
 		}
 	}
@@ -251,8 +251,8 @@ void SimulationManager::DrawBossBattleControls() {
 void SimulationManager::DrawSimulationScreenUI() {
 #ifdef ENABLE_IMGUI
 	const ImVec2 windowSize(
-		static_cast<float>(WinApp::GetClientWidth()),
-		static_cast<float>(WinApp::GetClientHeight()));
+		static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+		static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 	float panelWidth = (windowSize.x > 560.0f) ? 520.0f : windowSize.x - 40.0f;
 	if (panelWidth < 320.0f) {
 		panelWidth = 320.0f;
@@ -569,7 +569,7 @@ void SimulationManager::DrawSimulationScreenUI() {
 			ImGui::TextDisabled("撃破時に使うパーティクルの種類を選択します。");
 			ImGui::DragInt("発生数", &config.count, 1, 0, 1000);
 			ImGui::ColorEdit4("カラー", config.color);
-			if (config.destructionParticleType == static_cast<int>(ExplosionManager::DestructionParticleType::FlameToSmoke)) {
+			if (config.destructionParticleType == static_cast<int>(CG2::Engine::ExplosionManager::DestructionParticleType::FlameToSmoke)) {
 				ImGui::ColorEdit4("煙カラー", config.smokeColor);
 				ImGui::DragFloat("煙への変化開始", &config.flameToSmokeTransition, 0.01f, 0.0f, 0.95f);
 				ImGui::DragFloat("最終スケール倍率", &config.flameToSmokeScale, 0.05f, 1.0f, 8.0f);
@@ -630,7 +630,7 @@ void SimulationManager::DrawSimulationScreenUI() {
 	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 5) {
 		DrawAnimationEditorUI();
 	} else if (scene_->GetEditorUI()->GetCurrentSimulationTarget() == 6) {
-		Input *input = Input::GetInstance();
+		CG2::Engine::Input *input = CG2::Engine::Input::GetInstance();
 		ImGui::Text("プレイヤー操作設定");
 		ImGui::TextDisabled("変更を押した後、キーボードまたはマウスボタンを押して割り当てます。設定は resources/input_bindings.cfg に保存されます。");
 		ImGui::TextColored(
@@ -646,12 +646,12 @@ void SimulationManager::DrawSimulationScreenUI() {
 
 		static int waitingForKeyboardAction = -1;
 		static bool ignoreMouseCaptureUntilReleased = false;
-		for (size_t actionIndex = 0; actionIndex < Input::GetPlayerActionCount(); ++actionIndex) {
-			const PlayerAction action = static_cast<PlayerAction>(actionIndex);
-			const PlayerActionBinding &binding = input->GetActionBinding(action);
+		for (size_t actionIndex = 0; actionIndex < CG2::Engine::Input::GetPlayerActionCount(); ++actionIndex) {
+			const CG2::Engine::PlayerAction action = static_cast<CG2::Engine::PlayerAction>(actionIndex);
+			const CG2::Engine::PlayerActionBinding &binding = input->GetActionBinding(action);
 			ImGui::PushID(static_cast<int>(actionIndex));
 			ImGui::AlignTextToFramePadding();
-			ImGui::Text("%s", Input::GetPlayerActionName(action));
+			ImGui::Text("%s", CG2::Engine::Input::GetPlayerActionName(action));
 			ImGui::SameLine(175.0f);
 			if (waitingForKeyboardAction == static_cast<int>(actionIndex)) {
 				ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.20f, 1.0f), "キーまたはマウスを押してください (Esc: キャンセル)");
@@ -677,25 +677,25 @@ void SimulationManager::DrawSimulationScreenUI() {
 						if (!input->TriggerMouseButton(button)) {
 							continue;
 						}
-						input->SetMouseBinding(action, static_cast<MouseInput>(static_cast<int>(MouseInput::LeftButton) + button));
+						input->SetMouseBinding(action, static_cast<CG2::Engine::MouseInput>(static_cast<int>(CG2::Engine::MouseInput::LeftButton) + button));
 						input->SavePlayerActionBindings();
 						waitingForKeyboardAction = -1;
 						break;
 					}
 					if (waitingForKeyboardAction == static_cast<int>(actionIndex)) {
 						if (input->GetMouseWheel() > 0) {
-							input->SetMouseBinding(action, MouseInput::WheelUp);
+							input->SetMouseBinding(action, CG2::Engine::MouseInput::WheelUp);
 							input->SavePlayerActionBindings();
 							waitingForKeyboardAction = -1;
 						} else if (input->GetMouseWheel() < 0) {
-							input->SetMouseBinding(action, MouseInput::WheelDown);
+							input->SetMouseBinding(action, CG2::Engine::MouseInput::WheelDown);
 							input->SavePlayerActionBindings();
 							waitingForKeyboardAction = -1;
 						}
 					}
 				}
 			} else {
-				const std::string keyLabel = Input::GetKeyboardKeyName(binding.keyboardKey);
+				const std::string keyLabel = CG2::Engine::Input::GetKeyboardKeyName(binding.keyboardKey);
 				ImGui::Text("キー: %s", keyLabel.c_str());
 				ImGui::SameLine();
 				if (ImGui::Button("キー変更")) {
@@ -707,12 +707,12 @@ void SimulationManager::DrawSimulationScreenUI() {
 
 			ImGui::SameLine(360.0f);
 			ImGui::SetNextItemWidth(145.0f);
-			const char *controllerLabel = Input::GetControllerInputName(binding.controllerInput);
+			const char *controllerLabel = CG2::Engine::Input::GetControllerInputName(binding.controllerInput);
 			if (ImGui::BeginCombo("##controller", controllerLabel)) {
-				for (size_t controllerIndex = 0; controllerIndex < Input::GetControllerInputCount(); ++controllerIndex) {
-					const ControllerInput controllerInput = static_cast<ControllerInput>(controllerIndex);
+				for (size_t controllerIndex = 0; controllerIndex < CG2::Engine::Input::GetControllerInputCount(); ++controllerIndex) {
+					const CG2::Engine::ControllerInput controllerInput = static_cast<CG2::Engine::ControllerInput>(controllerIndex);
 					const bool selected = controllerInput == binding.controllerInput;
-					if (ImGui::Selectable(Input::GetControllerInputName(controllerInput), selected)) {
+					if (ImGui::Selectable(CG2::Engine::Input::GetControllerInputName(controllerInput), selected)) {
 						input->SetControllerBinding(action, controllerInput);
 						input->SavePlayerActionBindings();
 					}
@@ -724,12 +724,12 @@ void SimulationManager::DrawSimulationScreenUI() {
 			ImGui::TextDisabled("マウス:");
 			ImGui::SameLine(360.0f);
 			ImGui::SetNextItemWidth(145.0f);
-			const char *mouseLabel = Input::GetMouseInputName(binding.mouseInput);
+			const char *mouseLabel = CG2::Engine::Input::GetMouseInputName(binding.mouseInput);
 			if (ImGui::BeginCombo("##mouse", mouseLabel)) {
-				for (size_t mouseIndex = 0; mouseIndex < Input::GetMouseInputCount(); ++mouseIndex) {
-					const MouseInput mouseInput = static_cast<MouseInput>(mouseIndex);
+				for (size_t mouseIndex = 0; mouseIndex < CG2::Engine::Input::GetMouseInputCount(); ++mouseIndex) {
+					const CG2::Engine::MouseInput mouseInput = static_cast<CG2::Engine::MouseInput>(mouseIndex);
 					const bool selected = mouseInput == binding.mouseInput;
-					if (ImGui::Selectable(Input::GetMouseInputName(mouseInput), selected)) {
+					if (ImGui::Selectable(CG2::Engine::Input::GetMouseInputName(mouseInput), selected)) {
 						input->SetMouseBinding(action, mouseInput);
 						input->SavePlayerActionBindings();
 					}

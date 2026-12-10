@@ -20,18 +20,18 @@
 
 namespace {
 bool GetHudOverlayBounds(float& minX, float& minY, float& maxX, float& maxY) {
-	if (FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
+	if (CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
 		return true;
 	}
 	minX = 0.0f;
 	minY = 0.0f;
-	maxX = static_cast<float>(WinApp::GetClientWidth());
-	maxY = static_cast<float>(WinApp::GetClientHeight());
+	maxX = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	maxY = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	return maxX > minX && maxY > minY;
 }
 } // namespace
 
-void CombatHudSpriteRenderer::DrawLabel(Sprite* label, const Vector2& position, const Vector2& size) {
+void CombatHudSpriteRenderer::DrawLabel(CG2::Engine::Sprite* label, const Vector2& position, const Vector2& size) {
 	if (!label) return;
 	label->SetPosition(position);
 	label->SetSize(size);
@@ -42,21 +42,25 @@ void CombatHudSpriteRenderer::DrawLabel(Sprite* label, const Vector2& position, 
 template <size_t N>
 void CombatHudSpriteRenderer::DrawDigitText(
 	const std::string& text,
-	const std::array<std::unique_ptr<Sprite>, N>& sprites,
+	const std::array<std::unique_ptr<CG2::Engine::Sprite>, N>& sprites,
 	float rightX,
 	float y,
 	const Vector4& color) {
-	constexpr float digitWidth = 22.0f;
-	constexpr float digitHeight = 30.0f;
-	const float startX = rightX - digitWidth * static_cast<float>(text.size());
+	constexpr float kDigitWidth = 22.0f;
+	constexpr float kDigitHeight = 30.0f;
+	constexpr int kSlashGlyphIndex = 10;
+	constexpr int kDigitGlyphPixelWidth = 64;
+	constexpr float kDigitGlyphTextureWidth = 64.0f;
+	constexpr float kDigitGlyphTextureHeight = 80.0f;
+	const float startX = rightX - kDigitWidth * static_cast<float>(text.size());
 	for (size_t index = 0; index < text.size() && index < sprites.size(); ++index) {
-		Sprite* digitSprite = sprites[index].get();
+		CG2::Engine::Sprite* digitSprite = sprites[index].get();
 		if (!digitSprite) continue;
-		const int glyphIndex = (text[index] == '/') ? 10 : text[index] - '0';
-		digitSprite->SetTextureLeftTop({ static_cast<float>(glyphIndex * 64), 0.0f });
-		digitSprite->SetTextureSize({ 64.0f, 80.0f });
-		digitSprite->SetPosition({ startX + digitWidth * static_cast<float>(index), y });
-		digitSprite->SetSize({ digitWidth, digitHeight });
+		const int glyphIndex = (text[index] == '/') ? kSlashGlyphIndex : text[index] - '0';
+		digitSprite->SetTextureLeftTop({ static_cast<float>(glyphIndex * kDigitGlyphPixelWidth), 0.0f });
+		digitSprite->SetTextureSize({ kDigitGlyphTextureWidth, kDigitGlyphTextureHeight });
+		digitSprite->SetPosition({ startX + kDigitWidth * static_cast<float>(index), y });
+		digitSprite->SetSize({ kDigitWidth, kDigitHeight });
 		digitSprite->SetColor(color);
 		digitSprite->Update();
 		digitSprite->Draw();
@@ -64,7 +68,7 @@ void CombatHudSpriteRenderer::DrawDigitText(
 }
 
 void CombatHudSpriteRenderer::Initialize() {
-	SpriteCommon* spriteCommon = SpriteCommon::GetInstance();
+	CG2::Engine::SpriteCommon* spriteCommon = CG2::Engine::SpriteCommon::GetInstance();
 	const char* hudTexturePaths[] = {
 		"resources/hud_panel_frame.png",
 		"resources/hud_label_hp.png",
@@ -74,60 +78,60 @@ void CombatHudSpriteRenderer::Initialize() {
 		"resources/hud_ammo_icons.png"
 	};
 	for (const char* path : hudTexturePaths) {
-		TextureManager::GetInstance()->LoadTexture(path);
+		CG2::Engine::TextureManager::GetInstance()->LoadTexture(path);
 	}
 
-	spGaugeBackgroundSprite_ = std::make_unique<Sprite>();
+	spGaugeBackgroundSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	spGaugeBackgroundSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	spGaugeFillSprite_ = std::make_unique<Sprite>();
+	spGaugeFillSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	spGaugeFillSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	spGaugeCostMarkerSprite_ = std::make_unique<Sprite>();
+	spGaugeCostMarkerSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	spGaugeCostMarkerSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	songGaugeBackgroundSprite_ = std::make_unique<Sprite>();
+	songGaugeBackgroundSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	songGaugeBackgroundSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	songGaugeFillSprite_ = std::make_unique<Sprite>();
+	songGaugeFillSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	songGaugeFillSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	songGaugeStateSprite_ = std::make_unique<Sprite>();
+	songGaugeStateSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	songGaugeStateSprite_->Initialize(spriteCommon, "resources/white1x1.png");
 
-	hudPanelSprite_ = std::make_unique<Sprite>();
+	hudPanelSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudPanelSprite_->Initialize(spriteCommon, hudTexturePaths[0]);
-	hudNormalAmmoPanelSprite_ = std::make_unique<Sprite>();
+	hudNormalAmmoPanelSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudNormalAmmoPanelSprite_->Initialize(spriteCommon, hudTexturePaths[0]);
-	hudHomingAmmoPanelSprite_ = std::make_unique<Sprite>();
+	hudHomingAmmoPanelSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudHomingAmmoPanelSprite_->Initialize(spriteCommon, hudTexturePaths[0]);
-	hpGaugeBackgroundSprite_ = std::make_unique<Sprite>();
+	hpGaugeBackgroundSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hpGaugeBackgroundSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	hpGaugeFillSprite_ = std::make_unique<Sprite>();
+	hpGaugeFillSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hpGaugeFillSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	bossHpGaugeBackgroundSprite_ = std::make_unique<Sprite>();
+	bossHpGaugeBackgroundSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	bossHpGaugeBackgroundSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	bossHpGaugeFillSprite_ = std::make_unique<Sprite>();
+	bossHpGaugeFillSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	bossHpGaugeFillSprite_->Initialize(spriteCommon, "resources/white1x1.png");
 
-	hudHpLabelSprite_ = std::make_unique<Sprite>();
+	hudHpLabelSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudHpLabelSprite_->Initialize(spriteCommon, hudTexturePaths[1]);
-	hudSpLabelSprite_ = std::make_unique<Sprite>();
+	hudSpLabelSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudSpLabelSprite_->Initialize(spriteCommon, hudTexturePaths[3]);
-	hudNormalAmmoIconSprite_ = std::make_unique<Sprite>();
+	hudNormalAmmoIconSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudNormalAmmoIconSprite_->Initialize(spriteCommon, hudTexturePaths[5]);
-	hudHomingAmmoIconSprite_ = std::make_unique<Sprite>();
+	hudHomingAmmoIconSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudHomingAmmoIconSprite_->Initialize(spriteCommon, hudTexturePaths[5]);
-	hudNormalReloadGaugeSprite_ = std::make_unique<Sprite>();
+	hudNormalReloadGaugeSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudNormalReloadGaugeSprite_->Initialize(spriteCommon, "resources/white1x1.png");
-	hudHomingReloadGaugeSprite_ = std::make_unique<Sprite>();
+	hudHomingReloadGaugeSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	hudHomingReloadGaugeSprite_->Initialize(spriteCommon, "resources/white1x1.png");
 
 	for (auto& digitSprite : lockedTargetHpDigitSprites_) {
-		digitSprite = std::make_unique<Sprite>();
+		digitSprite = std::make_unique<CG2::Engine::Sprite>();
 		digitSprite->Initialize(spriteCommon, hudTexturePaths[4]);
 	}
 	for (auto& digitSprite : hudNormalAmmoDigitSprites_) {
-		digitSprite = std::make_unique<Sprite>();
+		digitSprite = std::make_unique<CG2::Engine::Sprite>();
 		digitSprite->Initialize(spriteCommon, hudTexturePaths[4]);
 	}
 	for (auto& digitSprite : hudHomingAmmoDigitSprites_) {
-		digitSprite = std::make_unique<Sprite>();
+		digitSprite = std::make_unique<CG2::Engine::Sprite>();
 		digitSprite->Initialize(spriteCommon, hudTexturePaths[4]);
 	}
 }
@@ -188,7 +192,7 @@ CombatHudLayout CombatHudSpriteRenderer::DrawBaseHud(const CombatHudSpriteContex
 		hudPanelSprite_->Draw();
 	}
 	if (hudNormalAmmoPanelSprite_ && hudHomingAmmoPanelSprite_) {
-		auto drawAmmoPanelBackground = [&](Sprite* panelSprite, float panelY) {
+		auto drawAmmoPanelBackground = [&](CG2::Engine::Sprite* panelSprite, float panelY) {
 			panelSprite->SetPosition({ ammoPanelX, panelY });
 			panelSprite->SetSize({ 420.0f, 150.0f });
 			panelSprite->SetColor(isSongActive
@@ -368,7 +372,7 @@ CombatHudLayout CombatHudSpriteRenderer::DrawBaseHud(const CombatHudSpriteContex
 void CombatHudSpriteRenderer::DrawLockedTargetOverheadHp(
 	const Enemy* lockedEnemy,
 	const LockOnManager* lockOnManager,
-	const Camera* activeCamera,
+	const CG2::Engine::Camera* activeCamera,
 	float screenWidth,
 	float screenHeight) const {
 	// ロックオン中の敵の頭上に、敵と一緒に動く HP バーを表示する。
@@ -398,7 +402,7 @@ void CombatHudSpriteRenderer::DrawLockedTargetOverheadHp(
 	} else {
 		hpBarWorldPosition.y += collisionRadius * 1.35f;
 	}
-	const Vector3 screenPosition = MyMath::WorldToScreen(
+	const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(
 		hpBarWorldPosition, activeCamera->GetViewProjectionMatrix(), overlayWidth, overlayHeight);
 
 	if (screenPosition.z < 0.0f || screenPosition.z > 1.0f ||

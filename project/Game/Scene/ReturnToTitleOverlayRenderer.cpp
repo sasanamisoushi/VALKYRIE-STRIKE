@@ -7,7 +7,7 @@
 #include <cmath>
 
 void ReturnToTitleOverlayRenderer::Draw(const ReturnToTitleTransition& transition,
-	Sprite* overlaySprite, Sprite* panelSprite, float screenWidth, float screenHeight) const {
+	CG2::Engine::Sprite* overlaySprite, CG2::Engine::Sprite* panelSprite, float screenWidth, float screenHeight) const {
 	if (!overlaySprite || !panelSprite) {
 		return;
 	}

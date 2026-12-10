@@ -20,8 +20,8 @@ struct DebugColliderContext {
 	bool drawSideShieldComparison = false;
 	int currentSimulationTarget = 0;
 	const Player* player = nullptr;
-	ObjectView<const Obstacle> obstacles = nullptr;
-	ObjectView<const Enemy> enemies = nullptr;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::ObjectView<const Enemy> enemies = nullptr;
 	const Enemy* lockedEnemy = nullptr;
 	const MissileManager* missileManager = nullptr;
 	const EnemyBulletManager* enemyBulletManager = nullptr;
@@ -37,5 +37,5 @@ public:
 	void Draw(bool enabled) const;
 
 private:
-	std::unique_ptr<Object3d> colliderLinesObject_;
+	std::unique_ptr<CG2::Engine::Object3d> colliderLinesObject_;
 };

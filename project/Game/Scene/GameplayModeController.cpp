@@ -93,7 +93,7 @@ void GameplayModeController::UpdateTitleLaunchPlayer(Player& player, TitleLaunch
 	titleLaunchState.AdvanceFrame();
 }
 
-void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, ObjectView<const Obstacle> obstacles) {
+void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	// StageBounds 内を「直線 + 壁際のUターン」で周回する。
 	// 壁の手前で大きくバンクして旋回するため、タイトルを放置しても
 	// フィールド外へ飛び出さず、直線飛行の見せ場も作れる。
@@ -163,7 +163,7 @@ void GameplayModeController::UpdateTitleBackgroundAutoFlight(Player& player, Obj
 }
 
 void GameplayModeController::PrimeTitleBackgroundPlayer(
-	Player& player, ObjectView<const Obstacle> obstacles) {
+	Player& player, CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	// scene.json の PLAYER 姿勢を一度描いてから自動飛行へ切り替えると、タイトルへ
 	// 戻る瞬間だけ機首が不自然に折れたように見える。最初の Draw より前に軌道へ置く。
 	titleBackgroundFrame_ = 0;

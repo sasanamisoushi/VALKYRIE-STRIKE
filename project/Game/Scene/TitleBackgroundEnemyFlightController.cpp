@@ -26,13 +26,13 @@ namespace {
 	}
 }
 
-void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, Camera& camera,
-	ObjectView<const Obstacle> obstacles, TitleBackgroundEnemyState& state,
+void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, CG2::Engine::Camera& camera,
+	CG2::Engine::ObjectView<const Obstacle> obstacles, TitleBackgroundEnemyState& state,
 	int titleBackgroundFrame) const {
 	const float time = static_cast<float>(titleBackgroundFrame) * (1.0f / 60.0f);
 	const Vector3 forward = NormalizeOr(player.GetForwardVector(), { 0.0f, 0.0f, 1.0f });
-	const Vector3 right = NormalizeOr(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
-	const Vector3 up = NormalizeOr(MyMath::Cross(forward, right), { 0.0f, 1.0f, 0.0f });
+	const Vector3 right = NormalizeOr(CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
+	const Vector3 up = NormalizeOr(CG2::Engine::MyMath::Cross(forward, right), { 0.0f, 1.0f, 0.0f });
 
 	Vector3 targetPosition = player.GetPosition();
 	const float forwardDistance = 25.0f + std::sin(time * 0.7f) * 4.0f;
@@ -43,9 +43,9 @@ void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, 
 
 	player.UpdateCamera(&camera, nullptr, false);
 	camera.Update();
-	const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
-	const Vector3 screenPosition = MyMath::WorldToScreen(
+	const float screenWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float screenHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
+	const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(
 		targetPosition, camera.GetViewProjectionMatrix(), screenWidth, screenHeight);
 	if (screenPosition.z > 0.0f && screenPosition.z < 1.0f) {
 		constexpr float kSafeTop = 0.35f;
@@ -54,8 +54,8 @@ void TitleBackgroundEnemyFlightController::Update(Player& player, Enemy& enemy, 
 		const float screenDelta = desiredScreenY - screenPosition.y;
 		if (std::abs(screenDelta) > 1.0f) {
 			const Vector3 cameraForward = NormalizeOr(Subtract(player.GetOBB().center, camera.GetTranslate()), forward);
-			const Vector3 cameraRight = NormalizeOr(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, cameraForward), right);
-			const Vector3 cameraUp = NormalizeOr(MyMath::Cross(cameraForward, cameraRight), { 0.0f, 1.0f, 0.0f });
+			const Vector3 cameraRight = NormalizeOr(CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, cameraForward), right);
+			const Vector3 cameraUp = NormalizeOr(CG2::Engine::MyMath::Cross(cameraForward, cameraRight), { 0.0f, 1.0f, 0.0f });
 			const float worldOffset = std::clamp(screenDelta / screenHeight * 18.0f, -4.0f, 4.0f);
 			targetPosition.x -= cameraUp.x * worldOffset;
 			targetPosition.y -= cameraUp.y * worldOffset;

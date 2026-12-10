@@ -26,7 +26,7 @@ void GameplayBalanceSettingsManager::CaptureDefaults(Player* player) {
 }
 
 void GameplayBalanceSettingsManager::Set(
-	GameplayBalanceSettings settings,
+	const GameplayBalanceSettings& settings,
 	Player* player,
 	GameplayBalanceMissileSettings* missileSettings) {
 	settings_ = settings;

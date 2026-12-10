@@ -19,7 +19,7 @@ Vector3 ScaleVector3(const Vector3& v, float scale) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& v, const Vector3& fallback) {
-	const float length = MyMath::Length(v);
+	const float length = CG2::Engine::MyMath::Length(v);
 	if (length <= 0.0001f) {
 		return fallback;
 	}
@@ -34,11 +34,11 @@ void SongFlightTrailRenderer::Initialize() {
 	// 歌の残像はノズルの炎と共有せず、胴体と両翼端の飛行履歴を別々に保持する。
 	for (size_t index = 0; index < kTrailCount; ++index) {
 		const std::string modelName = "SongFlightTrail" + std::to_string(index);
-		ModelManager::GetInstance()->CreateTrailModel(modelName);
-		trails_[index] = std::make_unique<Trail>();
+		CG2::Engine::ModelManager::GetInstance()->CreateTrailModel(modelName);
+		trails_[index] = std::make_unique<CG2::Engine::Trail>();
 		trails_[index]->Initialize(128);
-		objects_[index] = std::make_unique<Object3d>();
-		objects_[index]->Initialize(Object3dCommon::GetInstance());
+		objects_[index] = std::make_unique<CG2::Engine::Object3d>();
+		objects_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		objects_[index]->SetModel(modelName);
 	}
 }
@@ -78,7 +78,7 @@ void SongFlightTrailRenderer::Update(const Player& player) {
 	isInitialized_ = true;
 }
 
-void SongFlightTrailRenderer::Draw(Camera* renderCamera, const Player& player, int songFrame) {
+void SongFlightTrailRenderer::Draw(CG2::Engine::Camera* renderCamera, const Player& player, int songFrame) {
 	if (!renderCamera) {
 		return;
 	}
@@ -86,15 +86,15 @@ void SongFlightTrailRenderer::Draw(Camera* renderCamera, const Player& player, i
 	const Vector3 forward = NormalizeOrVector3(player.GetForwardVector(), { 0.0f, 0.0f, 1.0f });
 	// スラスターより控えめな薄い黄の残像にし、機体を隠さない。
 	const float baseThickness = std::clamp(player.GetCollisionRadius() * 0.032f, 0.028f, 0.085f);
-	Object3dCommon::GetInstance()->SetSpeedTrailDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetSpeedTrailDrawSettings();
 	for (size_t index = 0; index < kTrailCount; ++index) {
-		Trail* trail = trails_[index].get();
-		Object3d* trailObject = objects_[index].get();
+		CG2::Engine::Trail* trail = trails_[index].get();
+		CG2::Engine::Object3d* trailObject = objects_[index].get();
 		if (!trail || !trailObject || !trailObject->GetModel()) {
 			continue;
 		}
 		const float width = index == 0 ? baseThickness * 1.15f : baseThickness;
-		const std::vector<VertexData> vertices = trail->GenerateSpeedTrailVertices(
+		const std::vector<CG2::Engine::VertexData> vertices = trail->GenerateSpeedTrailVertices(
 			renderCamera, width, heads_[index],
 			{ -forward.x, -forward.y, -forward.z }, 0.50f, 0.72f,
 			{ 1.0f, 0.54f, 0.04f, 0.50f }, { 1.0f, 0.90f, 0.24f, 0.60f });
@@ -102,7 +102,7 @@ void SongFlightTrailRenderer::Draw(Camera* renderCamera, const Player& player, i
 			continue;
 		}
 		trailObject->GetModel()->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
-		trailObject->GetModel()->SetUvTransform(MyMath::MakeAffineMatrix(
+		trailObject->GetModel()->SetUvTransform(CG2::Engine::MyMath::MakeAffineMatrix(
 			Vector3{ 1.0f, 4.5f, 1.0f }, Vector3{ 0.0f, 0.0f, 0.0f },
 			Vector3{ 0.0f, -static_cast<float>(songFrame) * 0.018f, 0.0f }));
 		trailObject->GetModel()->UpdateTrailVertices(vertices, true);
@@ -112,5 +112,5 @@ void SongFlightTrailRenderer::Draw(Camera* renderCamera, const Player& player, i
 		trailObject->Update(renderCamera);
 		trailObject->Draw();
 	}
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 }

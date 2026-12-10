@@ -444,7 +444,7 @@
     <ClCompile Include="engine\Scene\SceneManager.cpp">
       <Filter>ソース ファイル\scene</Filter>
     </ClCompile>
-    <ClCompile Include="engine\Scene\SceneFactory.cpp">
+    <ClCompile Include="Game\base\SceneFactory.cpp">
       <Filter>ソース ファイル\scene</Filter>
     </ClCompile>
     <ClCompile Include="engine\base\Framework.cpp">
@@ -570,7 +570,7 @@
     <ClCompile Include="engine\Utility\JsonHelper.cpp">
       <Filter>ソース ファイル\Utility</Filter>
     </ClCompile>
-    <ClCompile Include="engine\Utility\StageLoader.cpp">
+    <ClCompile Include="Game\Scene\StageLoader.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Game\editor\EditorReceiver.cpp">
@@ -974,7 +974,7 @@
     <ClInclude Include="Game\base\AbstractSceneFactory.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="engine\Scene\SceneFactory.h">
+    <ClInclude Include="Game\base\SceneFactory.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="engine\base\Framework.h">
@@ -1064,7 +1064,7 @@
     <ClInclude Include="engine\Utility\JsonHelper.h">
       <Filter>ヘッダー ファイル\Utility</Filter>
     </ClInclude>
-    <ClInclude Include="engine\Utility\StageLoader.h">
+    <ClInclude Include="Game\Scene\StageLoader.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="engine\Utility\StageValidation.h">

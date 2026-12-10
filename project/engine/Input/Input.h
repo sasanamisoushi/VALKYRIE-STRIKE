@@ -17,6 +17,7 @@
 #pragma comment(lib,"dxguid.lib")
 #pragma comment(lib, "xinput9_1_0.lib")
 
+namespace CG2::Engine {
 // プレイヤー操作はキーボードとコントローラーで同じアクションへ集約する。
 // 画面上の設定変更も、ここで定義したバインドを直接更新する。
 enum class PlayerAction : uint8_t {
@@ -94,7 +95,7 @@ public:
 
 
 	//初期化
-	void Initialize(WinApp* winApp);
+	void Initialize(CG2::Engine::WinApp* winApp);
 
 	//更新
 	void Update();
@@ -188,7 +189,7 @@ private:
 	void LoadPlayerActionBindings();
 
 	//WindowsAPI
-	WinApp *winApp_ = nullptr;
+	CG2::Engine::WinApp *winApp_ = nullptr;
 
 	// ===========================
 	// マウス入力 メンバー
@@ -207,5 +208,6 @@ private:
 	void ApplyMouseCursorClip();
 	bool GetClientMouseCursorClipRect(RECT& rect) const;
 };
+}
 
 

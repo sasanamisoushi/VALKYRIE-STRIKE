@@ -7,12 +7,12 @@
 #include <vector>
 
 class AmmoManager;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
 class LockOnManager;
 class MissilePresetManager;
 class MultiLockChargeState;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class SongFlightTrailRenderer;
 class SongState;
@@ -30,12 +30,12 @@ struct PlayerSpecialSongContext {
 	bool isGameOverActive = false;
 	const GameplayBalanceSettings* balanceSettings = nullptr;
 	Player* player = nullptr;
-	Camera* activeCamera = nullptr;
-	ObjectView<const Enemy> enemies = nullptr;
+	CG2::Engine::Camera* activeCamera = nullptr;
+	CG2::Engine::ObjectView<const Enemy> enemies = nullptr;
 	TargetSelectionState* targetSelection = nullptr;
 	AmmoManager* ammoManager = nullptr;
 	MissilePresetManager* missilePresetManager = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	SongFlightTrailRenderer* songFlightTrailRenderer = nullptr;
 	SpecialAttackState* specialAttackState = nullptr;
 	SongState* songState = nullptr;
@@ -47,7 +47,7 @@ struct PlayerWeaponInputContext {
 	bool allowWeaponInput = false;
 	bool isGameOverActive = false;
 	Player* player = nullptr;
-	Camera* activeCamera = nullptr;
+	CG2::Engine::Camera* activeCamera = nullptr;
 	const Enemy* lockedEnemy = nullptr;
 	const Enemy* aimAssistEnemy = nullptr;
 	LockOnManager* lockOnManager = nullptr;

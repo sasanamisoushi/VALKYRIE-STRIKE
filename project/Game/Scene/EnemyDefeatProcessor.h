@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/Utility/ObjectView.h"
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <list>
 #include <memory>
@@ -17,7 +17,7 @@ class EnemyDefeatProcessor {
 public:
 	void ProcessStandardDefeat(const Enemy& defeatedEnemy, std::vector<EnemySpawnData>& spawnData,
 		const EnemyEventManager& eventManager, EnemySpawnManager& spawnManager,
-		ObjectView<const Enemy> activeEnemies, SongState& songState) const;
+		CG2::Engine::ObjectView<const Enemy> activeEnemies, SongState& songState) const;
 
 private:
 	static constexpr float kSongGaugeReward = 20.0f;

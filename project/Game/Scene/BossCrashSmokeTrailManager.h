@@ -16,6 +16,6 @@ public:
 	void SetOrigin(size_t index, const Vector3& position);
 
 private:
-	std::array<std::unique_ptr<Trail>, kTrailCount> trails_;
-	std::array<std::unique_ptr<Object3d>, kTrailCount> objects_;
+	std::array<std::unique_ptr<CG2::Engine::Trail>, kTrailCount> trails_;
+	std::array<std::unique_ptr<CG2::Engine::Object3d>, kTrailCount> objects_;
 };

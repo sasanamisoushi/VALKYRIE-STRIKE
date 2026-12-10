@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <string>
 #include <vector>
@@ -11,7 +11,7 @@
 #include "Game/enemy/Boss.h"
 
 class GamePlayScene;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 struct SimulationBossEditorContext;
 
 // ゲームプレイUIおよびシミュレーションツールのUI描画を管理するクラス
@@ -24,7 +24,7 @@ public:
 		CameraDebugPanelContext camera;
 		PlayerBalancePanelContext balance;
 		SimulationManager* simulation = nullptr;
-		ExplosionManager* explosions = nullptr;
+		CG2::Engine::ExplosionManager* explosions = nullptr;
 		AmmoManager* ammo = nullptr;
 		BoundaryShieldSettingsManager* boundarySettings = nullptr;
 		TutorialRequirementsManager* tutorialRequirements = nullptr;
@@ -34,13 +34,13 @@ public:
 	~GamePlayUIManager() = default;
 
 	void Initialize();
-	void UpdateUI(EditorPanels panels);
+	void UpdateUI(const EditorPanels& panels);
 	// 編集停止中でも撃破エフェクトの更新を許可するためのフラグ。
 	bool IsDestructionEffectPreviewActive() const { return effectTuningPanel_.IsDestructionEffectPreviewActive(); }
 
-	bool SaveBossSettings(const std::string& path, SimulationBossEditorContext context);
-	bool LoadBossSettings(const std::string& path, bool verbose, SimulationBossEditorContext context);
-	void DrawBossControls(SimulationBossEditorContext context);
+	bool SaveBossSettings(const std::string& path, const SimulationBossEditorContext& context);
+	bool LoadBossSettings(const std::string& path, bool verbose, const SimulationBossEditorContext& context);
+	void DrawBossControls(const SimulationBossEditorContext& context);
 	const std::string& GetBossTuningMessage() const { return bossTuningMessage_; }
 	void DrawAmmoSettingsUI(AmmoManager* ammo);
 

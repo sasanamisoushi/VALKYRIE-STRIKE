@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 
+namespace CG2::Engine {
 // パーティクル各種バースト（通常・円錐・収束・煙・火球・炎→煙・カスタム）の生成を担当する。
 class ParticleBurstEmitter {
 public:
@@ -29,3 +30,4 @@ public:
 		float lifeTimeMin, float lifeTimeMax, float posVariance, float transitionStart) const;
 	void EmitCustom(ParticleManager::ParticleGroup& group, const ParticleManager::CustomParticleParams& params) const;
 };
+}

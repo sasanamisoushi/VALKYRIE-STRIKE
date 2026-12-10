@@ -14,7 +14,7 @@
 #include "engine/Camera/Camera.h"
 #include "engine/Camera/FlyCamera.h"
 #include "engine/Particle/ExplosionManager.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <Windows.h>
 #include <algorithm>

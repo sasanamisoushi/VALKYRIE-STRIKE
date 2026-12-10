@@ -30,7 +30,7 @@ public:
 	void DeleteSelectedBonesKeyframes();
 
 private:
-	Animation customAnimation_;
+	CG2::Engine::Animation customAnimation_;
 	char actionName_[128] = "Guard";
 	std::vector<std::string> availableActionAnimations_;
 
@@ -39,7 +39,7 @@ private:
 	bool isAnimationPlaying_ = false;
 	bool isLooping_ = true;
 
-	std::vector<Animation> undoHistory_;
-	std::vector<Animation> redoHistory_;
+	std::vector<CG2::Engine::Animation> undoHistory_;
+	std::vector<CG2::Engine::Animation> redoHistory_;
 	bool isDragging_ = false;
 };

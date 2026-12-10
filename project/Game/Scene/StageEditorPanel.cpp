@@ -5,7 +5,7 @@
 #include "SimulationManager.h"
 #include "engine/Camera/Camera.h"
 #include "engine/Camera/FlyCamera.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include "engine/Utility/StageValidation.h"
 #include "engine/math/MyMath.h"
 
@@ -191,7 +191,7 @@ namespace {
 		}
 	}
 
-	void DrawStageValidationWindow(const StageValidation::Report& report) {
+	void DrawStageValidationWindow(const CG2::Engine::StageValidation::Report& report) {
 		ImGui::Begin("Level Validation");
 		ImGui::Text("Source: %s", report.source.c_str());
 
@@ -200,7 +200,7 @@ namespace {
 
 		ImGui::Separator();
 		ImGui::Text("Check Items");
-		for (const StageValidation::CheckItemResult& item : report.checkItems) {
+		for (const CG2::Engine::StageValidation::CheckItemResult& item : report.checkItems) {
 			ImGui::TextColored(ValidationLevelColor(item.level), "%s", ValidationLevelText(item.level));
 			ImGui::SameLine(90.0f);
 			if (item.detail.empty()) {
@@ -286,11 +286,11 @@ namespace {
 		return fallback;
 	}
 
-	void DrawStageValidationOverlay(const StageValidation::Report& report, const Matrix4x4& viewProjectionMatrix) {
+	void DrawStageValidationOverlay(const CG2::Engine::StageValidation::Report& report, const Matrix4x4& viewProjectionMatrix) {
 		if (!report.HasMarkers()) return;
 
 		float minX = 0.0f, minY = 0.0f, maxX = 0.0f, maxY = 0.0f;
-		if (!FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY)) return;
+		if (!CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY)) return;
 
 		const float width = maxX - minX;
 		const float height = maxY - minY;
@@ -298,13 +298,13 @@ namespace {
 		ImDrawList* drawList = ImGui::GetForegroundDrawList(ImGui::GetMainViewport());
 		std::vector<ValidationLabelRect> usedRects;
 
-		for (const StageValidation::ValidationMarker& marker : report.markers) {
+		for (const CG2::Engine::StageValidation::ValidationMarker& marker : report.markers) {
 			const Vector3 worldPosition = {
 				static_cast<float>(marker.x),
 				static_cast<float>(marker.y) + 1.2f,
 				static_cast<float>(marker.z),
 			};
-			const Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+			const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 			if (screenPosition.z < 0.0f || screenPosition.z > 1.0f) continue;
 			if (screenPosition.x < 0.0f || screenPosition.x > width ||
 				screenPosition.y < 0.0f || screenPosition.y > height) continue;
@@ -328,8 +328,9 @@ namespace {
 }
 #endif
 
-void StageEditorPanel::DrawEnemyAndObstaclePanel(StagePlacementPanelContext context) const {
+void StageEditorPanel::DrawEnemyAndObstaclePanel(const StagePlacementPanelContext& initialContext) const {
 #if defined(ENABLE_IMGUI)
+	StagePlacementPanelContext context = initialContext;
 	if (!context.simulationManager) return;
 
 	ImGui::Text("Blender互換の敵配置");
@@ -451,7 +452,7 @@ void StageEditorPanel::DrawEnemyAndObstaclePanel(StagePlacementPanelContext cont
 	}
 	if (context.applyDraft) context.applyDraft(context.draft);
 #else
-	(void)context;
+	(void)initialContext;
 #endif
 }
 
@@ -542,9 +543,9 @@ void StageEditorPanel::DrawPackageGeneratorPanel() {
 #endif
 }
 
-void StageEditorPanel::DrawStageValidationOverlays(Camera* activeCamera) const {
+void StageEditorPanel::DrawStageValidationOverlays(CG2::Engine::Camera* activeCamera) const {
 #if defined(ENABLE_IMGUI) && defined(CG2_ENABLE_STAGE_VALIDATION)
-	const StageValidation::Report& stageValidationReport = StageValidation::GetLastReport();
+	const CG2::Engine::StageValidation::Report& stageValidationReport = CG2::Engine::StageValidation::GetLastReport();
 	if (stageValidationReport.HasMessages() || stageValidationReport.HasCheckItems()) {
 		if (showStageValidationWindow_) {
 			DrawStageValidationWindow(stageValidationReport);

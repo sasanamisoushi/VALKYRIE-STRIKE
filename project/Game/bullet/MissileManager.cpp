@@ -32,14 +32,14 @@ std::vector<const Missile*> MissileManager::GetMissiles() const {
 	return view;
 }
 
-void MissileManager::Initialize(ParticleManager* particleManager) {
+void MissileManager::Initialize(CG2::Engine::ParticleManager* particleManager) {
 	particleManager_ = particleManager;
 	missiles_.clear();
 	damageCarry_.clear();
 }
 
-void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
-    ObjectView<const Obstacle> obstacles,
+void MissileManager::Update(CG2::Engine::Camera *camera, CG2::Engine::ObjectView<Enemy> enemies,
+    CG2::Engine::ObjectView<const Obstacle> obstacles,
     std::vector<Vector3> &hitPositions, std::vector<Vector3>& homingHitPositions,
 	std::vector<ShieldImpact>& shieldImpacts,
     std::vector<DefeatedEnemy> &destroyedEnemies) {
@@ -69,7 +69,7 @@ void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
                 continue;
             }
 
-            OBB obsOBB = obstacle->GetOBB(); if (!MyMath::IsCollision(bulletSphere, obsOBB)) { continue; } if (obstacle->IsUseMeshCollider()) {
+            OBB obsOBB = obstacle->GetOBB(); if (!CG2::Engine::MyMath::IsCollision(bulletSphere, obsOBB)) { continue; } if (obstacle->IsUseMeshCollider()) {
                 const std::vector<Triangle>& triangles = obstacle->GetWorldTriangles();
                 Vector3 pushVector;
                 for (const size_t triangleIndex : obstacle->GetNearbyWorldTriangleIndices(bulletSphere)) {
@@ -144,7 +144,7 @@ void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
                         continue;
                     }
 
-                    if (MyMath::IsCollision(bulletSphere, tri, pushVector)) {
+                    if (CG2::Engine::MyMath::IsCollision(bulletSphere, tri, pushVector)) {
                         missile->OnCollision();
                         hitObstacle = true;
                         break;
@@ -155,7 +155,7 @@ void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
                 }
             } else {
                 OBB obsOBB = obstacle->GetOBB();
-                if (MyMath::IsCollision(bulletSphere, obsOBB)) {
+                if (CG2::Engine::MyMath::IsCollision(bulletSphere, obsOBB)) {
                     missile->OnCollision();
                     hitObstacle = true;
                     break;
@@ -269,19 +269,19 @@ void MissileManager::Update(Camera *camera, ObjectView<Enemy> enemies,
     }
 }
 
-void MissileManager::UpdateModels(Camera *camera) {
+void MissileManager::UpdateModels(CG2::Engine::Camera *camera) {
     for (const auto &missile : missiles_) {
         missile->UpdateModel(camera);
     }
 }
 
-void MissileManager::Draw(Camera* camera) {
+void MissileManager::Draw(CG2::Engine::Camera* camera) {
 	for (const auto &missile : missiles_) {
 		missile->Draw(camera);
 	}
 }
 
-void MissileManager::DrawEffects(Camera* camera) {
+void MissileManager::DrawEffects(CG2::Engine::Camera* camera) {
 	for (const auto& missile : missiles_) {
 		missile->DrawEffects(camera);
 	}

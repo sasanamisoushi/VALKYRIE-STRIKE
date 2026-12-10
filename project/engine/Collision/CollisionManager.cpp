@@ -1,6 +1,8 @@
 #include "CollisionManager.h"
 #include <cmath>
 
+namespace CG2::Engine {
+
 void CollisionManager::Clear() {
     colliders_.clear();
 }
@@ -66,3 +68,5 @@ void CollisionManager::CheckAllCollisions() {
         }
     }
 }
+
+} // namespace CG2::Engine

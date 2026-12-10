@@ -4,6 +4,7 @@
 
 
 
+namespace CG2::Engine {
 std::unique_ptr<TextureManager> TextureManager::instance = nullptr;
 
 //ImGuiで0番を仕様するため、1番から使用
@@ -20,9 +21,9 @@ void TextureManager::Finalize() {
 	instance.reset();
 }
 
-void TextureManager::Initialize(DirectXCommon *common,SrvManager *srvManager) {
+void TextureManager::Initialize(CG2::Engine::DirectXCommon *common, CG2::Engine::SrvManager *srvManager) {
 	//SRVの数と同数
-	textureDatas.reserve(DirectXCommon::kMaxSRVCount);
+	textureDatas.reserve(CG2::Engine::DirectXCommon::kMaxSRVCount);
 	dxCommon = common;
 
 	this->srvManager = srvManager;
@@ -146,47 +147,48 @@ void TextureManager::LoadTexture(const std::string &filePath) {
 	textureDatas[filePath] = std::move(textureData);
 }
 
-uint32_t TextureManager::GetTextureIndexByFilePath(const std::string &filePath) {
-	//読み込み済みテクスチャデータを検索
-	//auto it = std::find_if(
-	//	textureDatas.begin(), 
-	//	textureDatas.end(), 
-	//	[&](TextureData &textureData) {return textureData.filePath == filePath; }
-	//);
-	//if (it != textureDatas.end()) {
-	//	//読み込み済みなら要素番号を返す
-	//	uint32_t textureIndex = static_cast<uint32_t>(std::distance(textureDatas.begin(), it));
-	//	return textureIndex;
-	//}
+const TextureManager::TextureData *TextureManager::FindTextureData(const std::string &filePath) const {
+	const auto it = textureDatas.find(filePath);
+	if (it != textureDatas.end()) {
+		return &it->second;
+	}
 
-	assert(textureDatas.contains(filePath));
-	return textureDatas.at(filePath).srvIndex;
+	char buf[512];
+	sprintf_s(buf, "[TextureManager] Requested unloaded texture: %s\n", filePath.c_str());
+	OutputDebugStringA(buf);
+	assert(false && "Texture is not loaded.");
+
+	const auto fallbackIt = textureDatas.find("resources/white1x1.png");
+	if (fallbackIt != textureDatas.end()) {
+		return &fallbackIt->second;
+	}
+	return nullptr;
+}
+
+uint32_t TextureManager::GetTextureIndexByFilePath(const std::string &filePath) {
+	const TextureData *textureData = FindTextureData(filePath);
+	return textureData ? textureData->srvIndex : UINT32_MAX;
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::GetSrvHandleGPU(const std::string &filePath) {
-
-	//範囲指定違反チェック
-	assert(textureDatas.contains(filePath));
-
-	// テクスチャデータの参照を取得
-	TextureData &textureData = textureDatas[filePath];
-	return textureData.srvHandleGPU;
+	const TextureData *textureData = FindTextureData(filePath);
+	return textureData ? textureData->srvHandleGPU : D3D12_GPU_DESCRIPTOR_HANDLE{};
 }
 
 const DirectX::TexMetadata &TextureManager::GetMetaData(const std::string &filePath) {
-	
-	//範囲外指定違反チェック
-	assert(textureDatas.contains(filePath));
-
-	//テクスチャデータの参照を取得
-	TextureData &textureData = textureDatas[filePath];
-	return textureData.metadata;
+	static const DirectX::TexMetadata kEmptyMetadata{};
+	const TextureData *textureData = FindTextureData(filePath);
+	return textureData ? textureData->metadata : kEmptyMetadata;
 }
 
 void TextureManager::SetGraphicsRootDescriptorTable(ID3D12GraphicsCommandList *commandList, UINT rootParameterIndex, const std::string &filePath) {
-	// 指定されたファイルパスのテクスチャが読み込まれているかチェック
-	assert(textureDatas.contains(filePath) && "Texture is not loaded.");
-
-	// GPUハンドルを取得して、コマンドリストの指定インデックスにセットする
-	commandList->SetGraphicsRootDescriptorTable(rootParameterIndex, textureDatas.at(filePath).srvHandleGPU);
+	if (!commandList) {
+		return;
+	}
+	const TextureData *textureData = FindTextureData(filePath);
+	if (!textureData) {
+		return;
+	}
+	commandList->SetGraphicsRootDescriptorTable(rootParameterIndex, textureData->srvHandleGPU);
+}
 }

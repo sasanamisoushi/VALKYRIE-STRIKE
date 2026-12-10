@@ -44,8 +44,8 @@ public:
         bool isAccelerating, const Vector3& localMovementIntent = { 0.0f, 0.0f, 0.0f },
         bool showAllGerwalkThrusters = false);
     void UpdateEditorPreview(const Vector3& position, const Quaternion& rotation, int playerMode);
-    void DrawNozzles(Camera* camera = nullptr);
-    void Draw(Camera* camera);
+    void DrawNozzles(CG2::Engine::Camera* camera = nullptr);
+    void Draw(CG2::Engine::Camera* camera);
     const PlacementSettings& GetPlacementSettings(int playerMode) const;
     void SetPlacementSettings(int playerMode, const PlacementSettings& settings);
     const BaseThrusterSettings& GetBaseThrusterSettings(int playerMode, size_t index) const;
@@ -79,16 +79,16 @@ private:
     };
 
     struct Burner {
-        std::unique_ptr<Trail> trail;
-        std::unique_ptr<Object3d> trailObject;
+        std::unique_ptr<CG2::Engine::Trail> trail;
+        std::unique_ptr<CG2::Engine::Object3d> trailObject;
         // 固定炎の末端から続く、短時間だけ残る平面発光帯。
-        std::unique_ptr<Trail> speedTrail;
-        std::unique_ptr<Object3d> speedTrailObject;
+        std::unique_ptr<CG2::Engine::Trail> speedTrail;
+        std::unique_ptr<CG2::Engine::Object3d> speedTrailObject;
         // ノズル根元の境目を消す、カメラ正対の加算フレア。
-        std::unique_ptr<Object3d> speedTrailFlareObject;
+        std::unique_ptr<CG2::Engine::Object3d> speedTrailFlareObject;
         // 左右別の実モデルを機体へ固定し、その後端から噴射する。
-        std::unique_ptr<Object3d> nozzleObject;
-        std::unique_ptr<Object3d> positionMarkerObject;
+        std::unique_ptr<CG2::Engine::Object3d> nozzleObject;
+        std::unique_ptr<CG2::Engine::Object3d> positionMarkerObject;
         Vector3 offset;
         Vector3 nozzleOriginOffset;
         Vector3 exhaustDirection;

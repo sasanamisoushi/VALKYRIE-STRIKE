@@ -11,6 +11,6 @@ class Player;
 class StageObjectiveOverlayRenderer {
 public:
 	void Draw(bool enabled, const Player* player,
-		ObjectView<const Enemy> enemies, bool isBossObjective,
+		CG2::Engine::ObjectView<const Enemy> enemies, bool isBossObjective,
 		float screenWidth, float screenHeight) const;
 };

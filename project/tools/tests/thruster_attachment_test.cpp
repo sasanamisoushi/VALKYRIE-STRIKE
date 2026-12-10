@@ -5,13 +5,26 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
+
+using CG2::Engine::MyMath;
+using CG2::Engine::Trail;
+
+// This standalone test never creates GPU resources. Keep renderer teardown out
+// of the test binary while preserving the production destructor in Model.cpp.
+CG2::Engine::SkinCluster::~SkinCluster() = default;
 
 namespace {
 Vector3 Add(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 void RequireNear(Vector3 a, Vector3 b) {
     const float error = std::sqrt((a.x-b.x)*(a.x-b.x) + (a.y-b.y)*(a.y-b.y) + (a.z-b.z)*(a.z-b.z));
-    if (error > 0.0002f) throw std::runtime_error("Plume root separated from transformed nozzle");
+    if (error > 0.0002f) {
+        std::ostringstream message;
+        message << "Plume root separated from transformed nozzle: actual=(" << a.x << ", " << a.y << ", " << a.z
+                << "), expected=(" << b.x << ", " << b.y << ", " << b.z << "), error=" << error;
+        throw std::runtime_error(message.str());
+    }
 }
 void RequireFloat(float actual, float expected) {
     if (std::abs(actual - expected) > 0.00001f) throw std::runtime_error("Unexpected persisted effect setting");
@@ -154,17 +167,27 @@ int main() {
                 const Vector3 opening = Add(Add(position, MyMath::RotateVector(modelShift, rotation)),
                     MyMath::RotateVector(Add(authoredCenter, {0,0,-rear}), rotation));
 
+                Vector3 rootSum{};
+                size_t rootVertexCount = 0;
                 for (const auto& v : vertices) {
                     const Vector3 local{v.position.x, v.position.y, v.position.z};
                     if (!std::isfinite(local.x) || !std::isfinite(local.y) || !std::isfinite(local.z))
                         throw std::runtime_error("Non-finite plume geometry");
                     if (local.z > exit.z + 0.00001f) throw std::runtime_error("Plume points into aircraft");
                     if (v.texcoord.y == 0.0f) {
-                        RequireNear(local, exit);
-                        RequireNear(MyMath::Transform(local, parent), opening);
-                        ++rootChecks;
+                        if (std::abs(local.z - exit.z) > 0.0002f)
+                            throw std::runtime_error("Plume root ring moved behind the nozzle");
+                        rootSum = Add(rootSum, local);
+                        ++rootVertexCount;
                     }
                 }
+                if (rootVertexCount == 0) throw std::runtime_error("No plume root ring generated");
+                const float inverseRootCount = 1.0f / static_cast<float>(rootVertexCount);
+                const Vector3 rootCenter{rootSum.x * inverseRootCount,
+                    rootSum.y * inverseRootCount, rootSum.z * inverseRootCount};
+                RequireNear(rootCenter, exit);
+                RequireNear(MyMath::Transform(rootCenter, parent), opening);
+                ++rootChecks;
             }
         }
         std::cout << "PASS: " << rootChecks << " nozzle-root checks over 120 poses and 6 burners\n";

@@ -20,10 +20,10 @@ void BossClearOverlayRenderer::Draw(
 	const BossClearEffectState& effectState,
 	float flashDurationSec,
 	float missionClearDurationSec,
-	Sprite* topBarSprite,
-	Sprite* bottomBarSprite,
-	Sprite* whiteoutSprite,
-	Sprite* missionClearSprite,
+	CG2::Engine::Sprite* topBarSprite,
+	CG2::Engine::Sprite* bottomBarSprite,
+	CG2::Engine::Sprite* whiteoutSprite,
+	CG2::Engine::Sprite* missionClearSprite,
 	float screenWidth,
 	float screenHeight) const {
 	if (phaseState.Is(BossClearPhase::None)) {

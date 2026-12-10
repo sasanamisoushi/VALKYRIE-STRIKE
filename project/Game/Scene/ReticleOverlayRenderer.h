@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
 class LockOnManager;
 class MissileManager;
@@ -21,26 +21,26 @@ public:
 
 	void Initialize();
 
-	void DrawTitleBackgroundLockOn(const Enemy* lockedEnemy, const Camera* activeCamera) const;
+	void DrawTitleBackgroundLockOn(const Enemy* lockedEnemy, const CG2::Engine::Camera* activeCamera) const;
 	// 停止中のデバッグプレビュー専用。ロックオンや武器の対象状態は変更しない。
-	void DrawDebugPreviewTargetCircle(const Enemy* target, const Camera* activeCamera) const;
+	void DrawDebugPreviewTargetCircle(const Enemy* target, const CG2::Engine::Camera* activeCamera) const;
 
 	void DrawLockAndAimCursor(
 		const Player* player,
 		const Enemy* lockedEnemy,
 		const Enemy* aimAssistEnemy,
 		LockOnManager* lockOnManager,
-		Camera* activeCamera,
+		CG2::Engine::Camera* activeCamera,
 		bool isJammed) const;
 
 	void DrawMultiLockMarkers(
 		const MultiLockChargeState& multiLockChargeState,
 		const MissileManager* missileManager,
-		const Camera* activeCamera,
+		const CG2::Engine::Camera* activeCamera,
 		bool isJammed);
 	void DrawSpecialMultiLockMarkers(
 		const std::vector<MultiLockTarget>& targets,
-		const Camera* activeCamera,
+		const CG2::Engine::Camera* activeCamera,
 		bool isJammed);
 
 private:
@@ -55,7 +55,7 @@ private:
 	void DrawMissileLockOnMarker(
 		const Enemy* target,
 		const Matrix4x4& viewProjectionMatrix,
-		Sprite* markerSprite,
+		CG2::Engine::Sprite* markerSprite,
 		bool isJammed,
 		int lockIndex,
 		int totalLockCount,
@@ -69,10 +69,10 @@ private:
 		bool isJammed,
 		const Vector3* targetPoint = nullptr) const;
 
-	std::unique_ptr<Sprite> aimCursorSprite_;
-	std::unique_ptr<Sprite> lockOnReticleSprite_;
-	std::unique_ptr<Sprite> missileLockOnReticleSprite_;
-	std::array<std::unique_ptr<Sprite>, kMaxMultiLockMarkers> multiLockMarkerSprites_;
-	std::vector<std::unique_ptr<Sprite>> specialLockMarkerSprites_;
+	std::unique_ptr<CG2::Engine::Sprite> aimCursorSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> lockOnReticleSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> missileLockOnReticleSprite_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, kMaxMultiLockMarkers> multiLockMarkerSprites_;
+	std::vector<std::unique_ptr<CG2::Engine::Sprite>> specialLockMarkerSprites_;
 	float markerOrbitAngle_ = 0.0f;
 };

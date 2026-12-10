@@ -7,6 +7,8 @@
 #include <wrl.h>
 #include <externals/imgui/imgui.h>
 
+namespace CG2::Engine {
+
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -30,7 +32,7 @@ void Object3d::Initialize(Object3dCommon *object3dCommon) {
 	//引数で受け取ってメンバ変数に記録する
 	this->object3dCommon = object3dCommon;
 
-	TextureManager::GetInstance()->LoadTexture("resources/SkyBox.dds");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/SkyBox.dds");
 
 	//モデルの読み込み
 	this->SetModel("plane.obj");
@@ -54,7 +56,7 @@ void Object3d::Initialize(Object3dCommon *object3dCommon) {
 	this->camera = object3dCommon->GetDefaultCamera();
 }
 
-void Object3d::Update(Camera* renderCamera) {
+void Object3d::Update(CG2::Engine::Camera* renderCamera) {
 	if (!object3dCommon || !transformationMatrixData) {
 		return;
 	}
@@ -98,7 +100,7 @@ void Object3d::Update(Camera* renderCamera) {
 	}
 
 	//projectionMatrix
-	Matrix4x4 projectionMatrix = math->MakePerspectiveFovMatrix(0.45f, float(WinApp::GetClientWidth()) / float(WinApp::GetClientHeight()), 0.1f, 100.0f);
+	Matrix4x4 projectionMatrix = math->MakePerspectiveFovMatrix(0.45f, float(CG2::Engine::WinApp::GetClientWidth()) / float(CG2::Engine::WinApp::GetClientHeight()), 0.1f, 100.0f);
 
 	//worldViewProjectionMatrix
 	Matrix4x4 worldViewProjectionMatrix;
@@ -133,7 +135,7 @@ void Object3d::Draw() {
 	}
 
 	// 静止オブジェクトでもカメラ移動と距離フォグ設定が即座に反映されるよう描画直前に同期する。
-	Camera* activeCamera = object3dCommon->GetDefaultCamera();
+	CG2::Engine::Camera* activeCamera = object3dCommon->GetDefaultCamera();
 	if (!activeCamera) {
 		activeCamera = camera;
 	}
@@ -170,7 +172,7 @@ void Object3d::Draw() {
 		4, cameraResource->GetGPUVirtualAddress());
 
 	// 環境マップをインデックス5(t1)にセットする
-	TextureManager::GetInstance()->SetGraphicsRootDescriptorTable(object3dCommon->GetDxCommon()->GetCommandList(), 5, "resources/SkyBox.dds");
+	CG2::Engine::TextureManager::GetInstance()->SetGraphicsRootDescriptorTable(object3dCommon->GetDxCommon()->GetCommandList(), 5, "resources/SkyBox.dds");
 
 	object3dCommon->GetDxCommon()->GetCommandList()->SetGraphicsRootConstantBufferView(6, envMapParamResource_->GetGPUVirtualAddress());
 
@@ -272,3 +274,5 @@ void Object3d::UpdateSkinCluster(const Skeleton& skeleton) {
 	}
 	model->UpdateSkinCluster(skinCluster, skeleton);
 }
+
+} // namespace CG2::Engine

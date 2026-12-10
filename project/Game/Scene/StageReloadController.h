@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -26,7 +26,8 @@ public:
 	static constexpr const char* kSceneJsonPath = "resources/scene.json";
 	static constexpr const char* kEnemyEventsJsonPath = "resources/enemy_events.json";
 
-	void Reload(
+	// 読み込みに失敗した場合は現在のステージを保持して false を返す。
+	bool Reload(
 		bool isAutoFlightMode,
 		Player* player,
 		std::list<std::unique_ptr<Enemy>>& enemies,

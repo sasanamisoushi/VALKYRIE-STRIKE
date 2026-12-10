@@ -7,6 +7,8 @@
 #include <d3d12.h>
 #include <memory>
 
+namespace CG2::Engine {
+
 class Skybox {
 public:
     // スカイボックス用の頂点構造体（座標のみ）
@@ -21,7 +23,7 @@ public:
     };
 
     void Initialize(const std::string &textureFilePath);
-    void Update(Camera *camera);
+    void Update(CG2::Engine::Camera *camera);
     void Draw();
 
 private:
@@ -44,3 +46,5 @@ private:
     // 行列計算用
     std::unique_ptr<MyMath> math_;
 };
+
+} // namespace CG2::Engine

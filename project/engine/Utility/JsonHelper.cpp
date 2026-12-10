@@ -4,6 +4,7 @@
 #include <cassert>
 #include <Windows.h> // OutputDebugStringA を使うため
 
+namespace CG2::Engine {
 // cppファイルの中だけで json の実体を持つ構造体を定義する
 struct JsonData {
 	nlohmann::json root;
@@ -79,4 +80,5 @@ Vector4 JsonHelper::GetVector4(const std::string &key, const Vector4 &defaultVal
 		return Vector4{ node[0].get<float>(), node[1].get<float>(), node[2].get<float>(), node[3].get<float>() };
 	}
 	return defaultValue;
+}
 }

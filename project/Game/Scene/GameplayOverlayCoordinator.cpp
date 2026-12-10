@@ -30,43 +30,43 @@ namespace {
 void GameplayOverlayCoordinator::Initialize() {
 	reticleOverlayRenderer_.Initialize();
 
-	TextureManager::GetInstance()->LoadTexture("resources/white1x1.png");
-	TextureManager::GetInstance()->LoadTexture("resources/mission_start_overlay.png");
-	TextureManager::GetInstance()->LoadTexture("resources/mission_clear_overlay.png");
-	TextureManager::GetInstance()->LoadTexture("resources/pause_menu_labels.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/white1x1.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/mission_start_overlay.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/mission_clear_overlay.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/pause_menu_labels.png");
 
-	warpFadeInSprite_ = std::make_unique<Sprite>();
-	warpFadeInSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	warpFadeInSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	warpFadeInSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	warpFadeInSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 
-	gameOverWhiteoutSprite_ = std::make_unique<Sprite>();
-	gameOverWhiteoutSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	gameOverWhiteoutSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	gameOverWhiteoutSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	gameOverWhiteoutSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 
-	bossCinematicTopBarSprite_ = std::make_unique<Sprite>();
-	bossCinematicTopBarSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	bossCinematicTopBarSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	bossCinematicTopBarSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	bossCinematicTopBarSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 
-	bossCinematicBottomBarSprite_ = std::make_unique<Sprite>();
-	bossCinematicBottomBarSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	bossCinematicBottomBarSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	bossCinematicBottomBarSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	bossCinematicBottomBarSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 
-	missionStartOverlaySprite_ = std::make_unique<Sprite>();
-	missionStartOverlaySprite_->Initialize(SpriteCommon::GetInstance(), "resources/mission_start_overlay.png");
+	missionStartOverlaySprite_ = std::make_unique<CG2::Engine::Sprite>();
+	missionStartOverlaySprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/mission_start_overlay.png");
 	missionStartOverlaySprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
-	missionClearOverlaySprite_ = std::make_unique<Sprite>();
-	missionClearOverlaySprite_->Initialize(SpriteCommon::GetInstance(), "resources/mission_clear_overlay.png");
+	missionClearOverlaySprite_ = std::make_unique<CG2::Engine::Sprite>();
+	missionClearOverlaySprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/mission_clear_overlay.png");
 	missionClearOverlaySprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
-	pauseOverlaySprite_ = std::make_unique<Sprite>();
-	pauseOverlaySprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	pauseOverlaySprite_ = std::make_unique<CG2::Engine::Sprite>();
+	pauseOverlaySprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 
-	pausePanelSprite_ = std::make_unique<Sprite>();
-	pausePanelSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	pausePanelSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	pausePanelSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 
-	pauseMenuLabelsSprite_ = std::make_unique<Sprite>();
-	pauseMenuLabelsSprite_->Initialize(SpriteCommon::GetInstance(), "resources/pause_menu_labels.png");
+	pauseMenuLabelsSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	pauseMenuLabelsSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/pause_menu_labels.png");
 
 	combatHudSpriteRenderer_.Initialize();
 	radarRenderer_.Initialize();
@@ -77,8 +77,8 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 		return;
 	}
 
-	const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float screenWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float screenHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 
 	// 出撃カット中は開始演出だけを重ね、戦闘 HUD・レーダー・照準を一切出さない。
 	if ((context.warpExitPresentation && context.warpExitPresentation->IsActive()) ||

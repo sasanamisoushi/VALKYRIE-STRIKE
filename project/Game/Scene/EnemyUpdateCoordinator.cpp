@@ -66,7 +66,7 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
 			enemySphere.radius = enemy->GetCollisionRadius();
-			if (MyMath::IsCollision(enemySphere, meleeHitbox)) {
+			if (CG2::Engine::MyMath::IsCollision(enemySphere, meleeHitbox)) {
 				enemy->TakeDamage(context.player->GetMeleeDamage());
 			}
 		}
@@ -80,7 +80,7 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 			}
 			OBB meleeOBB = enemy->GetMeleeBoxOBB();
 			OBB playerOBB = context.player->GetOBB();
-			if (MyMath::IsCollision(meleeOBB, playerOBB)) {
+			if (CG2::Engine::MyMath::IsCollision(meleeOBB, playerOBB)) {
 				context.player->TakeDamage(1);
 			}
 		}
@@ -89,8 +89,8 @@ void EnemyUpdateCoordinator::UpdateEnemies(const EnemyBehaviorUpdateContext& con
 		// 磁場が実際に展開されている範囲でのみ被曝する。効果時間はプレイヤーに保持する。
 		const float jammingRadius = enemy->GetJammingRadius();
 		if (!context.isAutoFlightMode && context.player && !context.player->IsDead() && jammingRadius > 0.0f) {
-			const Vector3 offset = MyMath::Subtract(context.player->GetPosition(), enemy->GetPosition());
-			if (MyMath::Dot(offset, offset) <= jammingRadius * jammingRadius) context.player->ApplyJamming();
+			const Vector3 offset = CG2::Engine::MyMath::Subtract(context.player->GetPosition(), enemy->GetPosition());
+			if (CG2::Engine::MyMath::Dot(offset, offset) <= jammingRadius * jammingRadius) context.player->ApplyJamming();
 		}
 		if (GroundEnemy* groundEnemy = dynamic_cast<GroundEnemy*>(enemy)) {
 			groundEnemyEffectProcessor_.Process(*groundEnemy, context.explosionManager, context.particleManager,

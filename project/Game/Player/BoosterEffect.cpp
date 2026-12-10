@@ -16,10 +16,10 @@ constexpr const char* kThrusterPlacementSettingsPath = "resources/vf-15c/thruste
 
 Quaternion MakePlacementRotation(const Vector3& degrees) {
     constexpr float kDegreesToRadians = 3.14159265359f / 180.0f;
-    const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, degrees.x * kDegreesToRadians);
-    const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, degrees.y * kDegreesToRadians);
-    const Quaternion roll = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, degrees.z * kDegreesToRadians);
-    return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(pitch, yaw), roll));
+    const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, degrees.x * kDegreesToRadians);
+    const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, degrees.y * kDegreesToRadians);
+    const Quaternion roll = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, degrees.z * kDegreesToRadians);
+    return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(pitch, yaw), roll));
 }
 
 }
@@ -32,11 +32,11 @@ void BoosterEffect::Initialize() {
 
     // フォルダ内のOBJを機体スケール付きで使う。OBJ頂点にはBlender上の
     // 左右ノズル位置が含まれているが、機体モデルの読み込み時の中心補正分を考慮する。
-    ModelManager* modelManager = ModelManager::GetInstance();
+    CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
     modelManager->LoadModel("vf-15c/thruster_left.obj");
     modelManager->LoadModel("vf-15c/thruster_right.obj");
     for (const char* name : { "vf-15c/thruster_left.obj", "vf-15c/thruster_right.obj" }) {
-        Model* nozzle = modelManager->FindModel(name);
+        CG2::Engine::Model* nozzle = modelManager->FindModel(name);
         if (!nozzle) continue;
         nozzle->SetTextureFilePath("resources/white1x1.png");
         nozzle->SetEnableLighting(true);
@@ -45,7 +45,7 @@ void BoosterEffect::Initialize() {
     }
 
     modelManager->CreateSphereModel("PlayerThrusterPlacementMarker", 12);
-    if (Model* marker = modelManager->FindModel("PlayerThrusterPlacementMarker")) {
+    if (CG2::Engine::Model* marker = modelManager->FindModel("PlayerThrusterPlacementMarker")) {
         marker->SetTextureFilePath("resources/white1x1.png");
         marker->SetEnableLighting(false);
         marker->SetAlphaReference(0.0f);
@@ -90,28 +90,28 @@ void BoosterEffect::SetupBurnersForMode(int playerMode) {
         size_t baseThrusterIndex = 0, GerwalkThrusterRole gerwalkRole = GerwalkThrusterRole::None,
         bool isExtraThruster = false, size_t extraThrusterIndex = 0) {
         Burner burner;
-        burner.trail = std::make_unique<Trail>();
+        burner.trail = std::make_unique<CG2::Engine::Trail>();
         burner.trail->Initialize(trailLength);
-        burner.trailObject = std::make_unique<Object3d>();
-        burner.trailObject->Initialize(Object3dCommon::GetInstance());
+        burner.trailObject = std::make_unique<CG2::Engine::Object3d>();
+        burner.trailObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         burner.trailObject->SetModel(trailModel);
 
-        burner.speedTrail = std::make_unique<Trail>();
+        burner.speedTrail = std::make_unique<CG2::Engine::Trail>();
         // 距離固定サンプリングは高速時に1フレームへ複数点を入れるため、
         // 最長0.76秒ぶんを切らずに保持できる余裕を持たせる。
         burner.speedTrail->Initialize(128);
-        burner.speedTrailObject = std::make_unique<Object3d>();
-        burner.speedTrailObject->Initialize(Object3dCommon::GetInstance());
+        burner.speedTrailObject = std::make_unique<CG2::Engine::Object3d>();
+        burner.speedTrailObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         burner.speedTrailObject->SetModel(speedTrailModel);
-        burner.speedTrailFlareObject = std::make_unique<Object3d>();
-        burner.speedTrailFlareObject->Initialize(Object3dCommon::GetInstance());
+        burner.speedTrailFlareObject = std::make_unique<CG2::Engine::Object3d>();
+        burner.speedTrailFlareObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         burner.speedTrailFlareObject->SetModel(flareModel);
 
-        burner.nozzleObject = std::make_unique<Object3d>();
-        burner.nozzleObject->Initialize(Object3dCommon::GetInstance());
+        burner.nozzleObject = std::make_unique<CG2::Engine::Object3d>();
+        burner.nozzleObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         burner.nozzleObject->SetModel(nozzleModel);
-        burner.positionMarkerObject = std::make_unique<Object3d>();
-        burner.positionMarkerObject->Initialize(Object3dCommon::GetInstance());
+        burner.positionMarkerObject = std::make_unique<CG2::Engine::Object3d>();
+        burner.positionMarkerObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         burner.positionMarkerObject->SetModel("PlayerThrusterPlacementMarker");
 
         burner.offset = offset;
@@ -149,7 +149,7 @@ void BoosterEffect::SetupBurnersForMode(int playerMode) {
 
     // 追加ノズルは各形態ごとに独立して持つ。炎の頂点を共有しないよう、
     // 1基ごとに専用トレイルモデルを用意する。
-    ModelManager* modelManager = ModelManager::GetInstance();
+    CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
     const auto& extraThrusters = extraThrustersByMode_[modeIndex];
     for (size_t index = 0; index < extraThrusters.size(); ++index) {
         const bool isRight = index % 2 != 0;
@@ -171,7 +171,7 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
         SetupBurnersForMode(playerMode);
     }
 
-    const Matrix4x4 rotationMatrix = MyMath::MakeRotateMatrix(rotation);
+    const Matrix4x4 rotationMatrix = CG2::Engine::MyMath::MakeRotateMatrix(rotation);
     const PlacementSettings& placement = GetPlacementSettings(playerMode);
     const size_t modeIndex = playerMode <= 0 ? 0u : (playerMode >= 3 ? 2u : static_cast<size_t>(playerMode));
     const float placementScaleFactor = playerModelScale_ / kDefaultPlayerModelScale;
@@ -211,15 +211,15 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
         if (isGerwalk && burner.gerwalkRole == GerwalkThrusterRole::Lower) {
             if (isAscending) {
                 // 基準の -Z 排気を下向きへ向け、上昇推力にする。
-                directionalRotation = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -1.57079633f);
+                directionalRotation = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -1.57079633f);
             } else if (isReversing) {
                 // 後退時は脚側ノズルを前向きにし、+Z 側へ噴射する。
-                directionalRotation = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, 3.14159265f);
+                directionalRotation = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, 3.14159265f);
             }
         }
-        const Quaternion placementRotation = MyMath::Normalize(MyMath::Multiply(
+        const Quaternion placementRotation = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(
             directionalRotation, MakePlacementRotation(burnerPlacement.rotationDegrees)));
-        const Quaternion nozzleRotation = MyMath::Normalize(MyMath::Multiply(placementRotation, rotation));
+        const Quaternion nozzleRotation = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(placementRotation, rotation));
         const Vector3 adjustedOffset = {
             baseOffset.x + burnerPlacement.positionOffset.x * placementScaleFactor,
             baseOffset.y + burnerPlacement.positionOffset.y * placementScaleFactor,
@@ -232,9 +232,9 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
         // 回転後の原点補正が必要になる。ファイター／バトロイドの既存配置は
         // ユーザーが調整済みなので、従来の原点補正をそのまま使う。
         const Vector3 rotatedNozzleOriginOffset = playerMode == 1
-            ? MyMath::RotateVector(burner.nozzleOriginOffset, placementRotation)
+            ? CG2::Engine::MyMath::RotateVector(burner.nozzleOriginOffset, placementRotation)
             : burner.nozzleOriginOffset;
-        const Vector3 modelTranslation = MyMath::Transform(
+        const Vector3 modelTranslation = CG2::Engine::MyMath::Transform(
             { adjustedOffset.x - rotatedNozzleOriginOffset.x,
                 adjustedOffset.y - rotatedNozzleOriginOffset.y,
                 adjustedOffset.z - rotatedNozzleOriginOffset.z }, rotationMatrix);
@@ -247,8 +247,8 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
             burner.nozzleObject->SetQuaternionRotate(nozzleRotation);
         }
         // 炎はノズル開口から始め、機体の向きに合わせて排気方向へ伸ばす。
-        burner.adjustedExhaustDirection = MyMath::RotateVector(burner.exhaustDirection, placementRotation);
-        burner.worldExhaustDirection = MyMath::RotateVector(burner.adjustedExhaustDirection, rotation);
+        burner.adjustedExhaustDirection = CG2::Engine::MyMath::RotateVector(burner.exhaustDirection, placementRotation);
+        burner.worldExhaustDirection = CG2::Engine::MyMath::RotateVector(burner.adjustedExhaustDirection, rotation);
         burner.placementScale = burnerPlacement.scale;
         const Vector3 localExit = {
             adjustedOffset.x + burner.adjustedExhaustDirection.x * playerModelScale_ * kNozzleRearOffsetMultiplier,
@@ -258,7 +258,7 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
         // 位置合わせマーカーは、ノズル本体の原点ではなく実際の噴射口（炎・光跡の開始位置）へ置く。
         // これにより、マーカーを基準に調整した結果がそのままエフェクトと一致する。
         if (burner.positionMarkerObject) {
-            const Vector3 worldExitOffset = MyMath::Transform(localExit, rotationMatrix);
+            const Vector3 worldExitOffset = CG2::Engine::MyMath::Transform(localExit, rotationMatrix);
             burner.positionMarkerObject->SetTranslate({ position.x + worldExitOffset.x,
                 position.y + worldExitOffset.y, position.z + worldExitOffset.z });
             burner.positionMarkerObject->SetScale({ 0.045f * placementScaleFactor,
@@ -271,7 +271,7 @@ void BoosterEffect::RefreshPlacement(const Vector3& position, const Quaternion& 
             burner.trailObject->SetQuaternionRotate(rotation);
         }
         if (burner.speedTrail && burner.speedTrailObject) {
-            const Vector3 worldExitOffset = MyMath::Transform(localExit, rotationMatrix);
+            const Vector3 worldExitOffset = CG2::Engine::MyMath::Transform(localExit, rotationMatrix);
             const Vector3 worldExit = { position.x + worldExitOffset.x,
                 position.y + worldExitOffset.y, position.z + worldExitOffset.z };
             const float placementScale = std::clamp(
@@ -361,9 +361,9 @@ void BoosterEffect::UpdateEditorPreview(const Vector3& position, const Quaternio
         { 0.0f, 0.0f, 0.0f }, true);
 }
 
-void BoosterEffect::DrawNozzles(Camera* camera) {
+void BoosterEffect::DrawNozzles(CG2::Engine::Camera* camera) {
     // ノズル本体は機体と同じ奥行き・通常描画で表示する。
-    Object3dCommon* object3dCommon = Object3dCommon::GetInstance();
+    CG2::Engine::Object3dCommon* object3dCommon = CG2::Engine::Object3dCommon::GetInstance();
     object3dCommon->SetCommonDrawSettings();
     for (auto& burner : burners_) {
         if (burner.nozzleObject) {
@@ -373,9 +373,9 @@ void BoosterEffect::DrawNozzles(Camera* camera) {
     }
 }
 
-void BoosterEffect::Draw(Camera* camera) {
+void BoosterEffect::Draw(CG2::Engine::Camera* camera) {
     if (!camera) return;
-    Object3dCommon* object3dCommon = Object3dCommon::GetInstance();
+    CG2::Engine::Object3dCommon* object3dCommon = CG2::Engine::Object3dCommon::GetInstance();
 
     if (showPlacementMarkers_) {
         object3dCommon->SetOverlayEffectDrawSettings();
@@ -402,7 +402,7 @@ void BoosterEffect::Draw(Camera* camera) {
                 0.2f, 3.0f);
             const float trailRadius = burner.plumeRadius * effectSettings_.widthScale * plumeScale;
             if (burner.speedTrailFlareObject && burner.speedTrailFlareObject->GetModel()) {
-                const std::vector<VertexData> flareVertices = burner.speedTrail->GenerateThrusterFlareVertices(
+                const std::vector<CG2::Engine::VertexData> flareVertices = burner.speedTrail->GenerateThrusterFlareVertices(
                     camera, burner.speedTrailFlareCenter, trailRadius * 1.90f, burner.speedTrailIntensity * 0.82f);
                 if (!flareVertices.empty()) {
                     burner.speedTrailFlareObject->GetModel()->SetColor({
@@ -414,7 +414,7 @@ void BoosterEffect::Draw(Camera* camera) {
                     burner.speedTrailFlareObject->Draw();
                 }
             }
-            const std::vector<VertexData> speedTrailVertices = burner.speedTrail->GenerateSpeedTrailVertices(
+            const std::vector<CG2::Engine::VertexData> speedTrailVertices = burner.speedTrail->GenerateSpeedTrailVertices(
                 camera, trailRadius,
                 burner.speedTrailStart, burner.worldExhaustDirection,
                 burner.speedTrailIntensity, burner.speedTrailLifetime);
@@ -427,7 +427,7 @@ void BoosterEffect::Draw(Camera* camera) {
             const Vector3 uvScale = { 1.0f, 5.5f, 1.0f };
             const Vector3 uvTranslate = { 0.0f, -time_ * 0.0125f, 0.0f };
             burner.speedTrailObject->GetModel()->SetUvTransform(
-                MyMath::MakeAffineMatrix(uvScale, Vector3{ 0.0f, 0.0f, 0.0f }, uvTranslate));
+                CG2::Engine::MyMath::MakeAffineMatrix(uvScale, Vector3{ 0.0f, 0.0f, 0.0f }, uvTranslate));
             burner.speedTrailObject->GetModel()->UpdateTrailVertices(speedTrailVertices, true);
             burner.speedTrailObject->Update(camera);
             burner.speedTrailObject->Draw();
@@ -446,7 +446,7 @@ void BoosterEffect::Draw(Camera* camera) {
                 (burner.placementScale.x + burner.placementScale.y + burner.placementScale.z) / 3.0f,
                 0.2f, 3.0f);
             const float coreLength = burner.plumeLength * effectSettings_.lengthScale * plumeScale;
-            std::vector<VertexData> coreVertices;
+            std::vector<CG2::Engine::VertexData> coreVertices;
             if (burner.speedTrail) {
                 coreVertices = burner.speedTrail->GenerateCurvedThrusterVertices(
                     camera, burner.plumeRadius * effectSettings_.widthScale * plumeScale,

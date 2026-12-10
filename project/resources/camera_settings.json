@@ -1,0 +1,18 @@
+{
+  "camera": {
+    "normal_fov_y": 0.45,
+    "normal_far_clip": 3000.0,
+    "cinematic_fov_y": 0.70,
+    "cinematic_far_clip": 3000.0,
+    "cinematic_focus_blend": 0.18,
+    "cinematic_direction_blend": 0.10,
+    "cinematic_position_blend": 0.10,
+    "cinematic_rotation_blend": 0.12,
+    "cinematic_back_distance_min": 16.0,
+    "cinematic_back_distance_max": 75.0,
+    "cinematic_side_offset_min": 2.0,
+    "cinematic_side_offset_max": 10.0,
+    "cinematic_height_offset_min": 5.0,
+    "cinematic_height_offset_max": 16.0
+  }
+}

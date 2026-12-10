@@ -37,7 +37,7 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 	const std::string currentPath = "resources/animations/" + std::string(actionName_) + ".bana";
 
 	if (ImGui::Button("バイナリからロード")) {
-		if (LoadAnimationFromBinary(customAnimation_, currentPath)) {
+		if (CG2::Engine::LoadAnimationFromBinary(customAnimation_, currentPath)) {
 			player->SetOverrideAnimation(&customAnimation_);
 			player->SetAnimDebugActive(true);
 		} else {
@@ -46,7 +46,7 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("バイナリへ保存")) {
-		if (SaveAnimationToBinary(customAnimation_, currentPath)) {
+		if (CG2::Engine::SaveAnimationToBinary(customAnimation_, currentPath)) {
 			RefreshActionAnimationsList();
 		} else {
 			OutputDebugStringA(("Failed to save animation binary: " + currentPath + "\n").c_str());
@@ -72,7 +72,7 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 	if (customAnimation_.duration <= 0.0f) {
 		ImGui::Text("カスタムアニメーションがロードされていません");
 		if (ImGui::Button("現在の状態から新規作成")) {
-			customAnimation_ = Animation();
+			customAnimation_ = CG2::Engine::Animation();
 			customAnimation_.duration = 2.0f; // 2秒の空アニメーション
 			player->SetOverrideAnimation(&customAnimation_);
 			player->SetAnimDebugActive(true);
@@ -126,7 +126,7 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 	ImGui::SameLine();
 	if (ImGui::Button("ボーン追加")) {
 		if (strlen(newBoneName) > 0) {
-			customAnimation_.nodeAnimations[newBoneName] = NodeAnimation();
+			customAnimation_.nodeAnimations[newBoneName] = CG2::Engine::NodeAnimation();
 			selectedBoneNames_.clear();
 			selectedBoneNames_.insert(newBoneName);
 		}
@@ -135,14 +135,14 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 	if (!selectedBoneNames_.empty()) {
 		const std::string previewName = *selectedBoneNames_.begin();
 		if (customAnimation_.nodeAnimations.count(previewName)) {
-			NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[previewName];
+			CG2::Engine::NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[previewName];
 			ImGui::Text("--- %s %s の編集 ---", previewName.c_str(), selectedBoneNames_.size() > 1 ? "他" : "");
 
 			ImGui::Text("Translate (キー数: %d)", static_cast<int>(nodeAnim.translate.keyframes.size()));
 			static float tVal[3] = { 0, 0, 0 };
 			ImGui::DragFloat3("位置", tVal, 0.01f);
 			if (ImGui::Button("現在時刻にTranslateキーを打つ")) {
-				KeyframeVector3 kf;
+				CG2::Engine::KeyframeVector3 kf;
 				kf.time = currentFrameTime_;
 				kf.value = { tVal[0], tVal[1], tVal[2] };
 				nodeAnim.translate.keyframes.push_back(kf);
@@ -154,12 +154,12 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 			static float rVal[3] = { 0, 0, 0 };
 			ImGui::DragFloat3("回転 (XYZ度)", rVal, 1.0f);
 			if (ImGui::Button("現在時刻にRotateキーを打つ")) {
-				KeyframeQuaternion kf;
+				CG2::Engine::KeyframeQuaternion kf;
 				kf.time = currentFrameTime_;
-				Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, rVal[0] * 3.141592f / 180.0f);
-				Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, rVal[1] * 3.141592f / 180.0f);
-				Quaternion qRoll = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rVal[2] * 3.141592f / 180.0f);
-				kf.value = MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qYaw, qPitch), qRoll));
+				Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, rVal[0] * 3.141592f / 180.0f);
+				Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, rVal[1] * 3.141592f / 180.0f);
+				Quaternion qRoll = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rVal[2] * 3.141592f / 180.0f);
+				kf.value = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qYaw, qPitch), qRoll));
 				nodeAnim.rotate.keyframes.push_back(kf);
 				std::sort(nodeAnim.rotate.keyframes.begin(), nodeAnim.rotate.keyframes.end(),
 					[](const auto& a, const auto& b) { return a.time < b.time; });
@@ -169,7 +169,7 @@ void AnimationEditorPanel::DrawUI(Player* player, bool isEditorPreviewPlaying) {
 			static float sVal[3] = { 1, 1, 1 };
 			ImGui::DragFloat3("スケール", sVal, 0.01f);
 			if (ImGui::Button("現在時刻にScaleキーを打つ")) {
-				KeyframeVector3 kf;
+				CG2::Engine::KeyframeVector3 kf;
 				kf.time = currentFrameTime_;
 				kf.value = { sVal[0], sVal[1], sVal[2] };
 				nodeAnim.scale.keyframes.push_back(kf);
@@ -188,21 +188,21 @@ void AnimationEditorPanel::AddBoneRotationFromDrag(const std::string& boneName, 
 	if (boneName.empty()) return;
 
 	if (customAnimation_.nodeAnimations.count(boneName) == 0) {
-		customAnimation_.nodeAnimations[boneName] = NodeAnimation();
+		customAnimation_.nodeAnimations[boneName] = CG2::Engine::NodeAnimation();
 	}
 
-	NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[boneName];
+	CG2::Engine::NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[boneName];
 
 	Quaternion currentRot = { 0.0f, 0.0f, 0.0f, 1.0f };
 	if (!nodeAnim.rotate.keyframes.empty()) {
-		currentRot = CalculateValue(nodeAnim.rotate.keyframes, currentFrameTime_);
+		currentRot = CG2::Engine::CalculateValue(nodeAnim.rotate.keyframes, currentFrameTime_);
 	}
 
 	const float speed = 0.01f;
-	const Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, deltaX * speed);
-	const Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, deltaY * speed);
-	const Quaternion deltaRot = MyMath::Multiply(qYaw, qPitch);
-	currentRot = MyMath::Normalize(MyMath::Multiply(currentRot, deltaRot));
+	const Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, deltaX * speed);
+	const Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, deltaY * speed);
+	const Quaternion deltaRot = CG2::Engine::MyMath::Multiply(qYaw, qPitch);
+	currentRot = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(currentRot, deltaRot));
 
 	bool found = false;
 	for (auto& kf : nodeAnim.rotate.keyframes) {
@@ -214,7 +214,7 @@ void AnimationEditorPanel::AddBoneRotationFromDrag(const std::string& boneName, 
 	}
 
 	if (!found) {
-		KeyframeQuaternion newKf;
+		CG2::Engine::KeyframeQuaternion newKf;
 		newKf.time = currentFrameTime_;
 		newKf.value = currentRot;
 		nodeAnim.rotate.keyframes.push_back(newKf);
@@ -227,14 +227,14 @@ void AnimationEditorPanel::AddBoneTranslationFromDrag(const std::string& boneNam
 	if (boneName.empty()) return;
 
 	if (customAnimation_.nodeAnimations.count(boneName) == 0) {
-		customAnimation_.nodeAnimations[boneName] = NodeAnimation();
+		customAnimation_.nodeAnimations[boneName] = CG2::Engine::NodeAnimation();
 	}
 
-	NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[boneName];
+	CG2::Engine::NodeAnimation& nodeAnim = customAnimation_.nodeAnimations[boneName];
 
 	Vector3 currentTrans = { 0.0f, 0.0f, 0.0f };
 	if (!nodeAnim.translate.keyframes.empty()) {
-		currentTrans = CalculateValue(nodeAnim.translate.keyframes, currentFrameTime_);
+		currentTrans = CG2::Engine::CalculateValue(nodeAnim.translate.keyframes, currentFrameTime_);
 	}
 
 	const float speed = 0.05f;
@@ -251,7 +251,7 @@ void AnimationEditorPanel::AddBoneTranslationFromDrag(const std::string& boneNam
 	}
 
 	if (!found) {
-		KeyframeVector3 newKf;
+		CG2::Engine::KeyframeVector3 newKf;
 		newKf.time = currentFrameTime_;
 		newKf.value = currentTrans;
 		nodeAnim.translate.keyframes.push_back(newKf);

@@ -6,8 +6,8 @@
 
 #include <memory>
 
-class Camera;
-class ParticleManager;
+namespace CG2::Engine { class Camera; }
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 
 // ステージ開始時のワープ出口演出（空間配置・時間進行・機体演出・カメラ・ゲート描画）を一括管理する。
@@ -17,9 +17,9 @@ public:
 	void Start(Player& player);
 	void InitializeGateObjects();
 
-	void UpdatePlayer(Player& player, ParticleManager* particles);
-	void UpdateCamera(Camera* renderCamera, const Player* player) const;
-	void UpdateGate(Camera* renderCamera);
+	void UpdatePlayer(Player& player, CG2::Engine::ParticleManager* particles);
+	void UpdateCamera(CG2::Engine::Camera* renderCamera, const Player* player) const;
+	void UpdateGate(CG2::Engine::Camera* renderCamera);
 	void DrawGate() const;
 
 	bool IsActive() const { return timeline_.IsActive(); }
@@ -40,11 +40,11 @@ private:
 	float yaw_ = 0.0f;
 
 	// ロード後、ステージ空間に残るワープ出口。自機はこの輪を通って出現する。
-	std::unique_ptr<Object3d> ringObject_;
+	std::unique_ptr<CG2::Engine::Object3d> ringObject_;
 	// 外周だけでなく、出口の内部も発光面で満たして空間の穴に見せる。
-	std::unique_ptr<Object3d> fillObject_;
-	std::unique_ptr<Object3d> coreObject_;
+	std::unique_ptr<CG2::Engine::Object3d> fillObject_;
+	std::unique_ptr<CG2::Engine::Object3d> coreObject_;
 	// 中心部を逆方向に回す二層の雲。外周だけの回転に見えない出口を作る。
-	std::unique_ptr<Object3d> spiralOuterObject_;
-	std::unique_ptr<Object3d> spiralInnerObject_;
+	std::unique_ptr<CG2::Engine::Object3d> spiralOuterObject_;
+	std::unique_ptr<CG2::Engine::Object3d> spiralInnerObject_;
 };

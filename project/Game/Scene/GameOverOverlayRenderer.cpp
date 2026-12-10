@@ -50,7 +50,7 @@ void GameOverOverlayRenderer::Draw(const GameOverSequence& sequence,
 	const float pulse = 1.0f + (1.0f - reveal) * 0.075f;
 	const float fontSize = 116.0f * pulse;
 	const char* text = "GAME OVER";
-	ImFont* gameOverFont = ImGuiManager::GetGameOverFont();
+	ImFont* gameOverFont = CG2::Engine::ImGuiManager::GetGameOverFont();
 	if (!gameOverFont) {
 		gameOverFont = ImGui::GetFont();
 	}

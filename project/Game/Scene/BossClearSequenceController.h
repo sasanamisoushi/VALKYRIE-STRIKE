@@ -15,9 +15,9 @@
 #include <memory>
 
 class Enemy;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 
 // ボス撃破後の墜落・大爆発・破片飛散・MISSION CLEAR 演出の開始と進行を一括管理する。
@@ -42,10 +42,10 @@ public:
 	bool Update(
 		bool isPaused,
 		std::list<std::unique_ptr<Enemy>>& enemies,
-		ObjectView<const Obstacle> obstacles,
+		CG2::Engine::ObjectView<const Obstacle> obstacles,
 		Player* player,
-		ExplosionManager* explosionManager,
-		ParticleManager* particles,
+		CG2::Engine::ExplosionManager* explosionManager,
+		CG2::Engine::ParticleManager* particles,
 		const std::function<void(Enemy*)>& clearEnemyReferences);
 
 	bool IsActive() const { return phaseState_.IsActive(); }

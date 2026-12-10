@@ -8,7 +8,7 @@
 
 using json = nlohmann::json;
 
-void TutorialRequirementsManager::Set(TutorialRequirements requirements) {
+void TutorialRequirementsManager::Set(const TutorialRequirements& requirements) {
 	requirements_ = requirements;
 	ApplyLimits();
 }

@@ -9,7 +9,7 @@ class Enemy;
 class IntroBoostState;
 class LockOnManager;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class TitleLaunchState;
 class WarpExitPresentationState;
@@ -59,14 +59,14 @@ struct GameplayPlayerModeContext {
 	bool shouldUpdateGame = false;
 	bool isEditorPreviewPlaying = false;
 	Player* player = nullptr;
-	ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
 	const Enemy* lockedEnemy = nullptr;
 	LockOnManager* lockOnManager = nullptr;
 	TitleLaunchState* titleLaunchState = nullptr;
 	AttractDemoController* attractDemoController = nullptr;
 	WarpExitPresentationState* warpExitPresentation = nullptr;
 	IntroBoostState* introBoostState = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 };
 
 // 通常プレイ・タイトル背景・タイトル出撃・アトラクトデモ・ワープ出口演出ごとの
@@ -91,13 +91,13 @@ public:
 
 	GameplayFrameUpdatePolicy EvaluateFrameUpdatePolicy(const GameplayFramePolicyInput& input) const;
 	// タイトル背景を最初に描く前に、自動飛行軌道の先頭姿勢へ同期する。
-	void PrimeTitleBackgroundPlayer(Player& player, ObjectView<const Obstacle> obstacles);
+	void PrimeTitleBackgroundPlayer(Player& player, CG2::Engine::ObjectView<const Obstacle> obstacles);
 
 	void UpdatePlayerForMode(const GameplayPlayerModeContext& context);
 
 private:
 	void UpdateTitleLaunchPlayer(Player& player, TitleLaunchState& titleLaunchState) const;
-	void UpdateTitleBackgroundAutoFlight(Player& player, ObjectView<const Obstacle> obstacles);
+	void UpdateTitleBackgroundAutoFlight(Player& player, CG2::Engine::ObjectView<const Obstacle> obstacles);
 
 	int titleBackgroundFrame_ = 0;
 };

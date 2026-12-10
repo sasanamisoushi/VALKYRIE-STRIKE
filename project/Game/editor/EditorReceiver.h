@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/math/MyMath.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include <string>
 #include <list>
 #include <memory>

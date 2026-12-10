@@ -12,7 +12,7 @@ class Obstacle;
 class GroundEnemyDestructionController {
 public:
 	void TakeDamage(GroundEnemy& enemy, int damage, const Vector3& hitDirection) const;
-	void UpdateHitReaction(GroundEnemy& enemy, ObjectView<const Obstacle> obstacles) const;
+	void UpdateHitReaction(GroundEnemy& enemy, CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	void BeginDestruction(GroundEnemy& enemy, const Vector3& hitDirection) const;
 	void UpdateDetachedParts(GroundEnemy& enemy) const;
 	void UpdateDestruction(GroundEnemy& enemy) const;

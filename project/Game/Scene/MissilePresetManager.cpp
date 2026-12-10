@@ -27,7 +27,7 @@ void MissilePresetManager::RefreshMissilePresetNames() {
 	try {
 		ifs >> root;
 	} catch (const std::exception& e) {
-		GetLogger().Log(std::string("[MissilePresetManager] Failed to parse presets: ") + e.what());
+		CG2::Engine::GetLogger().Log(std::string("[MissilePresetManager] Failed to parse presets: ") + e.what());
 		selectedMissilePresetIndex_[0] = 0;
 		selectedMissilePresetIndex_[1] = 0;
 		return;
@@ -71,7 +71,7 @@ bool MissilePresetManager::SaveMissilePreset(const std::string &filePath, int mi
 			try {
 				ifs >> root;
 			} catch (const std::exception& e) {
-				GetLogger().Log(std::string("[MissilePresetManager] Resetting unreadable preset file: ") + e.what());
+				CG2::Engine::GetLogger().Log(std::string("[MissilePresetManager] Resetting unreadable preset file: ") + e.what());
 				root = json::object();
 			}
 		}
@@ -164,7 +164,7 @@ bool MissilePresetManager::ApplyMissilePreset(const std::string &filePath, int m
 	try {
 		ifs >> root;
 	} catch (const std::exception& e) {
-		GetLogger().Log(std::string("[MissilePresetManager] Failed to apply preset: ") + e.what());
+		CG2::Engine::GetLogger().Log(std::string("[MissilePresetManager] Failed to apply preset: ") + e.what());
 		missilePresetMessage_ = "ミサイル設定ファイルを読み込めませんでした。";
 		return false;
 	}
@@ -321,7 +321,7 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*targe
 		forward = MissileDirectionLimit::ClampDownward(
 			forward, context_.player->GetForwardVector(), tuning.minimumDirectionY);
 	}
-	Vector3 right = NormalizeOrVector3(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
+	Vector3 right = NormalizeOrVector3(CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward), { 1.0f, 0.0f, 0.0f });
 	const float muzzleOffset = (std::max)(0.0f, context_.readSettings ? context_.readSettings().muzzleOffset : 0.0f);
 	const Vector3 muzzlePos = {
 		playerPos.x + forward.x * muzzleOffset + right.x * horizontalOffset,
@@ -347,7 +347,7 @@ bool MissilePresetManager::FirePlayerMissile(MissileType type, const Enemy*targe
 
 	const Vector3 playerVelocity = context_.player->GetVelocity();
 	const float forwardSpeed = (std::max)(0.01f, tuning.speed) +
-		(fighterHomingLaunch ? (std::max)(0.0f, MyMath::Dot(playerVelocity, forward)) : 0.0f);
+		(fighterHomingLaunch ? (std::max)(0.0f, CG2::Engine::MyMath::Dot(playerVelocity, forward)) : 0.0f);
 	Vector3 velocity = forwardHomingLaunch
 		? Vector3{ forward.x * forwardSpeed, forward.y * forwardSpeed, forward.z * forwardSpeed }
 		: Vector3{ fireDirection.x * forwardSpeed + playerVelocity.x,

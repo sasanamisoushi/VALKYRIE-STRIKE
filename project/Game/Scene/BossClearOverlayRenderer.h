@@ -3,7 +3,7 @@
 class BossClearEffectState;
 class BossClearPhaseState;
 class BossClearTimelineState;
-class Sprite;
+namespace CG2::Engine { class Sprite; }
 
 // ボス撃破演出中の上下シネマティック帯・ホワイトフラッシュ・MISSION CLEAR 表示を描画する。
 class BossClearOverlayRenderer {
@@ -14,10 +14,10 @@ public:
 		const BossClearEffectState& effectState,
 		float flashDurationSec,
 		float missionClearDurationSec,
-		Sprite* topBarSprite,
-		Sprite* bottomBarSprite,
-		Sprite* whiteoutSprite,
-		Sprite* missionClearSprite,
+		CG2::Engine::Sprite* topBarSprite,
+		CG2::Engine::Sprite* bottomBarSprite,
+		CG2::Engine::Sprite* whiteoutSprite,
+		CG2::Engine::Sprite* missionClearSprite,
 		float screenWidth,
 		float screenHeight) const;
 };

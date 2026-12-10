@@ -18,8 +18,8 @@ void EffectTuningPanel::UpdatePreviewTimer(float deltaTime) {
 }
 
 void EffectTuningPanel::DrawDestructionEffectTab(
-	ExplosionManager* explosionManager,
-	const Camera* camera,
+	CG2::Engine::ExplosionManager* explosionManager,
+	const CG2::Engine::Camera* camera,
 	const Player* player) {
 #if defined(ENABLE_IMGUI)
 	if (!explosionManager) {
@@ -35,8 +35,8 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 	ImGui::SetNextItemWidth(210.0f);
 	ImGui::Combo("対象敵", &destructionEffectTargetIndex_, targetLabels, IM_ARRAYSIZE(targetLabels));
 
-	const auto target = static_cast<ExplosionManager::EffectTarget>(destructionEffectTargetIndex_);
-	if (target == ExplosionManager::EffectTarget::StandardEnemy) {
+	const auto target = static_cast<CG2::Engine::ExplosionManager::EffectTarget>(destructionEffectTargetIndex_);
+	if (target == CG2::Engine::ExplosionManager::EffectTarget::StandardEnemy) {
 		ImGui::TextDisabled("通常敵の設定は共通設定の基準になります。");
 	} else {
 		bool useCommonConfig = explosionManager->UsesCommonConfig(target);
@@ -49,7 +49,7 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 	}
 
 	auto config = explosionManager->GetConfig(target);
-	auto applyQuickPreset = [&](ExplosionManager::DestructionParticleType particleType,
+	auto applyQuickPreset = [&](CG2::Engine::ExplosionManager::DestructionParticleType particleType,
 		int count, float scale, float speed, float lifeTime, const float (&color)[4]) {
 		config.destructionParticleType = static_cast<int>(particleType);
 		config.count = count;
@@ -107,24 +107,24 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 	ImGui::Separator();
 	if (ImGui::CollapsingHeader("クイックプリセット", ImGuiTreeNodeFlags_DefaultOpen)) {
 		if (ImGui::Button("小型機 撃墜", ImVec2(100.0f, 28.0f))) {
-			applyQuickPreset(ExplosionManager::DestructionParticleType::FlameToSmoke, 48, 0.32f, 0.06f, 0.65f, smallPresetColor);
+			applyQuickPreset(CG2::Engine::ExplosionManager::DestructionParticleType::FlameToSmoke, 48, 0.32f, 0.06f, 0.65f, smallPresetColor);
 			config.flameToSmokeScale = 2.8f;
 			configEdited = true;
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("大型爆発", ImVec2(100.0f, 28.0f))) {
-			applyQuickPreset(ExplosionManager::DestructionParticleType::FlameToSmoke, 132, 0.58f, 0.12f, 1.15f, largePresetColor);
+			applyQuickPreset(CG2::Engine::ExplosionManager::DestructionParticleType::FlameToSmoke, 132, 0.58f, 0.12f, 1.15f, largePresetColor);
 			config.flameToSmokeScale = 3.6f;
 			configEdited = true;
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("火花散乱", ImVec2(100.0f, 28.0f))) {
-			applyQuickPreset(ExplosionManager::DestructionParticleType::Sparks, 96, 0.11f, 0.18f, 0.50f, sparkPresetColor);
+			applyQuickPreset(CG2::Engine::ExplosionManager::DestructionParticleType::Sparks, 96, 0.11f, 0.18f, 0.50f, sparkPresetColor);
 			configEdited = true;
 		}
 		if (ImGui::Button("煙雲", ImVec2(100.0f, 28.0f))) {
 			const float smokePresetColor[4] = { 0.18f, 0.18f, 0.20f, 0.72f };
-			applyQuickPreset(ExplosionManager::DestructionParticleType::SmokeCloud, 52, 0.46f, 0.08f, 1.45f, smokePresetColor);
+			applyQuickPreset(CG2::Engine::ExplosionManager::DestructionParticleType::SmokeCloud, 52, 0.46f, 0.08f, 1.45f, smokePresetColor);
 			for (int i = 0; i < 4; ++i) {
 				config.smokeColor[i] = smokePresetColor[i];
 			}
@@ -147,7 +147,7 @@ void EffectTuningPanel::DrawDestructionEffectTab(
 		noteEdit();
 		ImGui::ColorEdit4("炎カラー", config.color);
 		noteEdit();
-		if (config.destructionParticleType == static_cast<int>(ExplosionManager::DestructionParticleType::FlameToSmoke)) {
+		if (config.destructionParticleType == static_cast<int>(CG2::Engine::ExplosionManager::DestructionParticleType::FlameToSmoke)) {
 			ImGui::ColorEdit4("煙カラー", config.smokeColor);
 			noteEdit();
 			ImGui::DragFloat("煙への変化開始", &config.flameToSmokeTransition, 0.01f, 0.0f, 0.95f);

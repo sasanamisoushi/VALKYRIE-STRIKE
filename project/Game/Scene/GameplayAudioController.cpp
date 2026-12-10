@@ -11,12 +11,12 @@ void GameplayAudioController::StopAndDestroyVoice(IXAudio2SourceVoice*& voice) {
 }
 
 void GameplayAudioController::Initialize(bool isTitleBackgroundMode, bool songIsActive) {
-	alarmSoundData_ = AudioManager::GetInstance()->LoadWave("resources/Alarm01.wav");
-	bgmSoundData_ = AudioManager::GetInstance()->LoadAudio("resources/maou_bgm_fantasy15.mp3");
-	songSoundData_ = AudioManager::GetInstance()->LoadAudio("resources/song_bgm.mp3");
+	alarmSoundData_ = CG2::Engine::AudioManager::GetInstance()->LoadWave("resources/Alarm01.wav");
+	bgmSoundData_ = CG2::Engine::AudioManager::GetInstance()->LoadAudio("resources/maou_bgm_fantasy15.mp3");
+	songSoundData_ = CG2::Engine::AudioManager::GetInstance()->LoadAudio("resources/song_bgm.mp3");
 
 	// タイトル背景では無音。本編では保存済み設定に応じて再生する。
-	AudioManager::GetInstance()->SetMasterVolume(GameSettings::GetInstance().GetMasterVolume());
+	CG2::Engine::AudioManager::GetInstance()->SetMasterVolume(GameSettings::GetInstance().GetMasterVolume());
 	ApplySettings(isTitleBackgroundMode, songIsActive);
 }
 
@@ -25,9 +25,9 @@ void GameplayAudioController::Finalize() {
 	StopAndDestroyVoice(bgmVoice_);
 	StopAndDestroyVoice(songVoice_);
 
-	AudioManager::GetInstance()->UnloadWave(alarmSoundData_);
-	AudioManager::GetInstance()->UnloadWave(bgmSoundData_);
-	AudioManager::GetInstance()->UnloadWave(songSoundData_);
+	CG2::Engine::AudioManager::GetInstance()->UnloadWave(alarmSoundData_);
+	CG2::Engine::AudioManager::GetInstance()->UnloadWave(bgmSoundData_);
+	CG2::Engine::AudioManager::GetInstance()->UnloadWave(songSoundData_);
 }
 
 void GameplayAudioController::ApplySettings(bool isTitleBackgroundMode, bool songIsActive) {
@@ -42,7 +42,7 @@ void GameplayAudioController::ApplySettings(bool isTitleBackgroundMode, bool son
 	const GameSettings& settings = GameSettings::GetInstance();
 	if (settings.IsSoundEffectsEnabled()) {
 		if (!alarmVoice_) {
-			alarmVoice_ = AudioManager::GetInstance()->PlayWave(alarmSoundData_, true);
+			alarmVoice_ = CG2::Engine::AudioManager::GetInstance()->PlayWave(alarmSoundData_, true);
 		}
 	} else {
 		StopAndDestroyVoice(alarmVoice_);
@@ -55,10 +55,10 @@ void GameplayAudioController::ApplySettings(bool isTitleBackgroundMode, bool son
 	}
 
 	if (!bgmVoice_) {
-		bgmVoice_ = AudioManager::GetInstance()->PlayWave(bgmSoundData_, true);
+		bgmVoice_ = CG2::Engine::AudioManager::GetInstance()->PlayWave(bgmSoundData_, true);
 	}
 	if (!songVoice_) {
-		songVoice_ = AudioManager::GetInstance()->PlayWave(songSoundData_, true);
+		songVoice_ = CG2::Engine::AudioManager::GetInstance()->PlayWave(songSoundData_, true);
 	}
 
 	if (bgmVoice_) {

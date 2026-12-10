@@ -88,12 +88,12 @@ public:
     void SetUseMeshCollider(bool use) { useMeshCollider_ = use; }
 
 private:
-    std::unique_ptr<Object3d> object_;
-	std::unique_ptr<Object3d> farTerrainApron_;
+    std::unique_ptr<CG2::Engine::Object3d> object_;
+	std::unique_ptr<CG2::Engine::Object3d> farTerrainApron_;
 	// 中央地形と外周山の間を実ポリゴンでつなぐ、当たり判定なしの地面リング。
-	std::unique_ptr<Object3d> terrainGapGround_;
-	std::vector<std::unique_ptr<Object3d>> distantMountains_;
-	std::unique_ptr<Object3d> farTerrainDebugLines_;
+	std::unique_ptr<CG2::Engine::Object3d> terrainGapGround_;
+	std::vector<std::unique_ptr<CG2::Engine::Object3d>> distantMountains_;
+	std::unique_ptr<CG2::Engine::Object3d> farTerrainDebugLines_;
 	float farTerrainVisualTime_ = 0.0f;
     std::string modelName_;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };

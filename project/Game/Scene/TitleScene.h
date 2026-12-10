@@ -61,32 +61,32 @@ private:
 	void DrawAttractDemoStartPrompt(float screenWidth, float screenHeight);
 	void DrawFoldTransition(float screenWidth, float screenHeight);
 	void DrawWarpCloudLayers(float screenWidth, float screenHeight);
-	std::unique_ptr<Camera> camera;
+	std::unique_ptr<CG2::Engine::Camera> camera;
 
-	std::unique_ptr<Sprite> titleSprite;
-	std::unique_ptr<Sprite> menuPanelSprite_;
-	std::unique_ptr<Sprite> menuRowSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> titleSprite;
+	std::unique_ptr<CG2::Engine::Sprite> menuPanelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> menuRowSprite_;
 	// メインメニュー時に右下へ置く、ゲーム内操作一覧。
-	std::unique_ptr<Sprite> titleControlsGuideSprite_;
-	std::array<std::unique_ptr<Sprite>, 8> menuLabelSprites_;
-	std::array<std::unique_ptr<Sprite>, 40> settingMeterSegments_;
-	std::array<std::array<std::unique_ptr<Sprite>, 5>, 2> settingValueDigitSprites_;
+	std::unique_ptr<CG2::Engine::Sprite> titleControlsGuideSprite_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 8> menuLabelSprites_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 40> settingMeterSegments_;
+	std::array<std::array<std::unique_ptr<CG2::Engine::Sprite>, 5>, 2> settingValueDigitSprites_;
 	// START GAME 後にフレームごとに生成する、中心へ吸い込まれるフォールド粒子・核・ビーム。
-	std::array<std::unique_ptr<Sprite>, 240> foldStreakSprites_;
-	std::unique_ptr<Sprite> foldVeilSprite_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 240> foldStreakSprites_;
+	std::unique_ptr<CG2::Engine::Sprite> foldVeilSprite_;
 	// 奥へ落ち込む穴を作る、深い青と紫の二重核。
-	std::unique_ptr<Sprite> foldDepthSprite_;
-	std::unique_ptr<Sprite> foldPurpleCoreSprite_;
-	std::unique_ptr<Sprite> foldCoreSprite_;
-	std::unique_ptr<Sprite> foldBeamSprite_;
-	std::unique_ptr<Sprite> foldFlashSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> foldDepthSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> foldPurpleCoreSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> foldCoreSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> foldBeamSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> foldFlashSprite_;
 	// 同じ雲リングを奥・手前で逆回転させる、フォールド開始直前の加算合成レイヤー。
-	std::unique_ptr<Sprite> warpCloudRearSprite_;
-	std::unique_ptr<Sprite> warpCloudFrontSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> warpCloudRearSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> warpCloudFrontSprite_;
 
 	std::unique_ptr<Player> titlePlayer_;
 	std::unique_ptr<GamePlayScene> gameplayBackground_;
-	SoundData launchSoundData_;
+	CG2::Engine::SoundData launchSoundData_;
 	IXAudio2SourceVoice* launchVoice_ = nullptr;
 
 	enum class TitleFlightState {

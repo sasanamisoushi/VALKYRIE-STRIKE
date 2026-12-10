@@ -3,6 +3,8 @@
 #include <engine/Graphics/DirectXCommon.h>
 #include "engine/Camera/Camera.h"
 
+namespace CG2::Engine {
+
 class Object3dCommon {
 public:
 	struct FogSettings {
@@ -21,7 +23,7 @@ public:
 	static Object3dCommon *GetInstance();
 
 	//初期化
-	void Initialize(DirectXCommon* dxCommon);
+	void Initialize(CG2::Engine::DirectXCommon* dxCommon);
 
 	//共通描画設定
 	void SetCommonDrawSettings();
@@ -49,13 +51,13 @@ public:
 	//シェーダーの読み込み
 	void LoadShaders();
 
-	DirectXCommon *GetDxCommon()const { return dxCommon_; }
+	CG2::Engine::DirectXCommon *GetDxCommon()const { return dxCommon_; }
 
 	//setter
-	void SetDefaultCamera(Camera *camera) { this->defaultCamera = camera; }
+	void SetDefaultCamera(CG2::Engine::Camera *camera) { this->defaultCamera = camera; }
 
 	//getter
-	Camera *GetDefaultCamera()const { return defaultCamera; }
+	CG2::Engine::Camera *GetDefaultCamera()const { return defaultCamera; }
 
 	void SetFogSettings(const FogSettings& settings) {
 		fogSettings_.enabled = settings.enabled;
@@ -86,7 +88,7 @@ private:
 	void CreateGraphicsPipeline();
 
 
-	DirectXCommon *dxCommon_;
+	CG2::Engine::DirectXCommon *dxCommon_;
 
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
 
@@ -106,7 +108,8 @@ private:
 	Microsoft::WRL::ComPtr<IDxcBlob> thrusterPixelShaderBlob;
 	Microsoft::WRL::ComPtr<IDxcBlob> speedTrailPixelShaderBlob;
 
-	Camera *defaultCamera = nullptr;
+	CG2::Engine::Camera *defaultCamera = nullptr;
 	FogSettings fogSettings_{};
 };
 
+} // namespace CG2::Engine

@@ -7,6 +7,7 @@
 #include "3D/Object3dCommon.h"
 #include "3D/SkyboxCommon.h"
 
+namespace CG2::Engine {
 class Framework {
 public:
 
@@ -31,17 +32,18 @@ public:
 	virtual ~Framework() = default;
 
 protected:
-	void FinalizeWindow() { winApp->Finalize(); }
-	void SetCursorVisible(bool visible) { winApp->SetCursorVisible(visible); }
-	bool ConsumeF1Pressed() { return winApp->ConsumeF1Pressed(); }
-	void BeginUiFrame() { imGuiManager->BeginFrame(); }
-	void EndUiFrame(ID3D12GraphicsCommandList* commandList) { imGuiManager->EndFrame(commandList); }
+	void FinalizeWindow() { winApp_->Finalize(); }
+	void SetCursorVisible(bool visible) { winApp_->SetCursorVisible(visible); }
+	bool ConsumeF1Pressed() { return winApp_->ConsumeF1Pressed(); }
+	void BeginUiFrame() { imGuiManager_->BeginFrame(); }
+	void EndUiFrame(ID3D12GraphicsCommandList* commandList) { imGuiManager_->EndFrame(commandList); }
 
 private:
 	bool endRequest_ = false;
 
 	//基盤系
-	std::unique_ptr<WinApp> winApp;
-	std::unique_ptr<ImGuiManager> imGuiManager;
+	std::unique_ptr<CG2::Engine::WinApp> winApp_;
+	std::unique_ptr<CG2::Engine::ImGuiManager> imGuiManager_;
 };
+}
 

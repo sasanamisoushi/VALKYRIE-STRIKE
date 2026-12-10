@@ -2,7 +2,7 @@
 
 #include "Game/enemy/Boss.h"
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include <functional>
 #include <list>
 #include <memory>
@@ -29,7 +29,7 @@ struct BossEditorPanelContext {
 // ImGui「敵イベント・ボス編集」パネルを描画する。
 class BossEditorPanel {
 public:
-	void Draw(BossEditorPanelContext context);
+	void Draw(const BossEditorPanelContext& context);
 
 private:
 	int selectedTrigger_ = 0;

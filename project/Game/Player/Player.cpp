@@ -49,10 +49,10 @@ namespace {
 	}
 
 	Quaternion MakeLocalRotation(float x, float y, float z) {
-		const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, x);
-		const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, y);
-		const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, z);
-		return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+		const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, x);
+		const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, y);
+		const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, z);
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 	}
 
 	float Dot(const Vector3 &a, const Vector3 &b) {
@@ -84,9 +84,9 @@ namespace {
 		const float clampedY = std::clamp(normalizedForward.y, -1.0f, 1.0f);
 		const float pitch = -std::asin(clampedY);
 		const float yaw = std::atan2(normalizedForward.x, normalizedForward.z);
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+		Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch));
 	}
 
 	Quaternion MakeYawQuaternionFromForward(const Vector3 &forward) {
@@ -96,7 +96,7 @@ namespace {
 		}
 
 		const float yaw = std::atan2(flatForward.x, flatForward.z);
-		return MyMath::Normalize(MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw));
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw));
 	}
 
 	float CameraPitchFromForward(const Vector3 &forward) {
@@ -138,11 +138,11 @@ void Player::Initialize(const std::string &modelName) {
 		object_ = presentationController_.InitializeTransformMechModel();
 	} else {
 		// モデルマネージャに読み込みを指示
-		ModelManager::GetInstance()->LoadModel(modelName);
+		CG2::Engine::ModelManager::GetInstance()->LoadModel(modelName);
 		const bool usesNaturalScale = UsesNaturalPlayerModelScale(modelName_);
 
-		object_ = std::make_unique<Object3d>();
-		object_->Initialize(Object3dCommon::GetInstance());
+		object_ = std::make_unique<CG2::Engine::Object3d>();
+		object_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		object_->SetModel(modelName);
 
 		if (object_->GetModel()) {
@@ -210,15 +210,15 @@ void Player::Initialize(const std::string &modelName) {
 	if (modelName.find("vf-15c") != std::string::npos) {
 		std::string dir = "resources/vf-15c";
 		std::string file = "scene.gltf";
-		animationData_ = LoadAnimationFile(dir, file);
+		animationData_ = CG2::Engine::LoadAnimationFile(dir, file);
 		
-		Node rootNode;
+		CG2::Engine::Node rootNode;
 		if (object_ && object_->GetModel()) {
 			rootNode = object_->GetModel()->GetModelData().rootNode;
 		} else {
-			rootNode = Model::LoadNodeHierarchy(dir, file);
+			rootNode = CG2::Engine::Model::LoadNodeHierarchy(dir, file);
 		}
-		skeleton_ = CreateSkeleton(rootNode);
+		skeleton_ = CG2::Engine::CreateSkeleton(rootNode);
 		
 		if (!skeleton_.joints.empty()) {
 			enableSkinning_ = true;
@@ -331,7 +331,7 @@ void Player::ChangeMode(PlayerMode newMode, bool ignoreCooldown) {
 	}
 
 	if (newMode != PlayerMode::Fighter) {
-		const Vector3 currentForward = MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
+		const Vector3 currentForward = CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
 		cameraPitch_ = CameraPitchFromForward(currentForward);
 		quaternion_ = MakeYawQuaternionFromForward(currentForward);
 	}
@@ -413,7 +413,7 @@ bool Player::IsTransformPlayerModel() const {
 	return IsTransformPlayerModelName(modelName_);
 }
 
-void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget) {
+void Player::Update(CG2::Engine::ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget) {
 	if (isDead_) return;
 
 	isNearBoundary_ = false;
@@ -446,13 +446,13 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 			}
 		} else if (!IsSpecialAttackCutIn()) {
 			// 機体は固定したまま、ロックオン対象が無い場合のみ手動調整
-			Input *input = Input::GetInstance();
+			CG2::Engine::Input *input = CG2::Engine::Input::GetInstance();
 			constexpr float kSpecialCameraKeySpeed = 0.025f;
 			const float specialCameraMouseSensitivity = GameSettings::GetInstance().GetMouseSensitivity();
-			if (input->PushAction(PlayerAction::TurnLeft)) specialAttackCameraYaw_ -= kSpecialCameraKeySpeed;
-			if (input->PushAction(PlayerAction::TurnRight)) specialAttackCameraYaw_ += kSpecialCameraKeySpeed;
-			if (input->PushAction(PlayerAction::PitchUp)) specialAttackCameraPitch_ -= kSpecialCameraKeySpeed;
-			if (input->PushAction(PlayerAction::PitchDown)) specialAttackCameraPitch_ += kSpecialCameraKeySpeed;
+			if (input->PushAction(CG2::Engine::PlayerAction::TurnLeft)) specialAttackCameraYaw_ -= kSpecialCameraKeySpeed;
+			if (input->PushAction(CG2::Engine::PlayerAction::TurnRight)) specialAttackCameraYaw_ += kSpecialCameraKeySpeed;
+			if (input->PushAction(CG2::Engine::PlayerAction::PitchUp)) specialAttackCameraPitch_ -= kSpecialCameraKeySpeed;
+			if (input->PushAction(CG2::Engine::PlayerAction::PitchDown)) specialAttackCameraPitch_ += kSpecialCameraKeySpeed;
 			specialAttackCameraYaw_ += static_cast<float>(input->GetMouseDeltaX()) * specialCameraMouseSensitivity;
 			specialAttackCameraPitch_ += static_cast<float>(input->GetMouseDeltaY()) * specialCameraMouseSensitivity;
 			specialAttackCameraPitch_ = std::clamp(specialAttackCameraPitch_, -1.2f, 1.2f);
@@ -474,16 +474,16 @@ void Player::Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnT
 	// 変形・回避ロールを含む描画姿勢を先に確定する。
 	UpdateModel();
 	if (boosterEffect_ && presentationController_.ArePresentationThrustersVisible()) {
-		auto input = Input::GetInstance();
+		auto input = CG2::Engine::Input::GetInstance();
 		PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
 		float speedVal = Length(velocity_);
 		float speedRatio = speedVal / (std::max)(0.0001f, p.maxMoveSpeed);
 		bool isAccelerating = currentMode_ == PlayerMode::Fighter
-			? IsBoosting() : input->PushAction(PlayerAction::MoveForward);
+			? IsBoosting() : input->PushAction(CG2::Engine::PlayerAction::MoveForward);
 		Vector3 thrusterMovementIntent = { 0.0f, 0.0f, 0.0f };
 		if (currentMode_ == PlayerMode::Gerwalk) {
-			if (input->PushAction(PlayerAction::MoveForward)) thrusterMovementIntent.z += 1.0f;
-			if (input->PushAction(PlayerAction::MoveUp)) thrusterMovementIntent.y += 1.0f;
+			if (input->PushAction(CG2::Engine::PlayerAction::MoveForward)) thrusterMovementIntent.z += 1.0f;
+			if (input->PushAction(CG2::Engine::PlayerAction::MoveUp)) thrusterMovementIntent.y += 1.0f;
 		}
 		boosterEffect_->Update(position_, object_ ? object_->GetQuaternionRotate() : quaternion_,
 			static_cast<int>(currentMode_), speedRatio, isAccelerating, thrusterMovementIntent);
@@ -513,10 +513,10 @@ void Player::ClearPresentationClipPlane() {
 	presentationController_.ClearClipPlane(object_.get());
 }
 
-void Player::Draw(Camera* camera, bool drawEffects) {
+void Player::Draw(CG2::Engine::Camera* camera, bool drawEffects) {
 	const bool isFadingIn = presentationController_.GetPresentationAlpha() < 0.999f;
 	if (isFadingIn) {
-		Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
 	}
 	if (object_) {
 		// Scene のカメラ更新後の行列で、機体と炎を同じフレームに投影する。
@@ -525,7 +525,7 @@ void Player::Draw(Camera* camera, bool drawEffects) {
 	}
 	presentationController_.DrawTransformParts(camera);
 	if (isFadingIn) {
-		Object3dCommon::GetInstance()->SetCommonDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 	}
 	if (boosterEffect_ && presentationController_.ArePresentationThrustersVisible()) {
 		boosterEffect_->RefreshPlacement(object_ ? object_->GetTranslate() : position_,
@@ -537,7 +537,7 @@ void Player::Draw(Camera* camera, bool drawEffects) {
 	}
 }
 
-void Player::DrawEffects(Camera* camera) {
+void Player::DrawEffects(CG2::Engine::Camera* camera) {
 	if (isSpecialAttackActive_ && !isDead_) {
 		const bool cutIn = IsSpecialAttackCutIn();
 		const float time = cutIn ? specialAttackCutInProgress_ * 0.75f
@@ -564,24 +564,24 @@ void Player::DrawEffects(Camera* camera) {
 			object_ ? object_->GetQuaternionRotate() : quaternion_, static_cast<int>(currentMode_));
 		// スラスターだけは加算合成で描く。機体本体の通常描画状態を
 		// 引き継がないことで、半透明の炎が暗く埋もれないようにする。
-		Object3dCommon::GetInstance()->SetEffectDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 		boosterEffect_->Draw(camera);
-		Object3dCommon::GetInstance()->SetCommonDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 	}
 }
 
 void Player::SetRotation(const Vector3 &eulerRotation) {
-	Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, eulerRotation.x);
-	Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, eulerRotation.y);
-	Quaternion qRoll = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, eulerRotation.z);
+	Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, eulerRotation.x);
+	Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, eulerRotation.y);
+	Quaternion qRoll = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, eulerRotation.z);
 
 	quaternion_ = { 0.0f, 0.0f, 0.0f, 1.0f };
-	quaternion_ = MyMath::Multiply(quaternion_, qPitch);
-	quaternion_ = MyMath::Multiply(quaternion_, qYaw);
-	quaternion_ = MyMath::Multiply(quaternion_, qRoll);
-	quaternion_ = MyMath::Normalize(quaternion_);
+	quaternion_ = CG2::Engine::MyMath::Multiply(quaternion_, qPitch);
+	quaternion_ = CG2::Engine::MyMath::Multiply(quaternion_, qYaw);
+	quaternion_ = CG2::Engine::MyMath::Multiply(quaternion_, qRoll);
+	quaternion_ = CG2::Engine::MyMath::Normalize(quaternion_);
 	if (currentMode_ != PlayerMode::Fighter) {
-		const Vector3 currentForward = MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
+		const Vector3 currentForward = CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
 		cameraPitch_ = CameraPitchFromForward(currentForward);
 		quaternion_ = MakeYawQuaternionFromForward(currentForward);
 	}

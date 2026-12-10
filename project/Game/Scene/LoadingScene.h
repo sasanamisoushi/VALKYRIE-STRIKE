@@ -56,32 +56,32 @@ private:
 	Vector4 GetWarpThemeColor(float alpha = 1.0f) const;
 
 	// 3Dワープトンネル（外側ネビュラ星屑シリンダー＆内側スピードラインシリンダー）
-	std::unique_ptr<Object3d> tunnelObject_;
-	std::unique_ptr<Object3d> innerTunnelObject_;
+	std::unique_ptr<CG2::Engine::Object3d> tunnelObject_;
+	std::unique_ptr<CG2::Engine::Object3d> innerTunnelObject_;
 	float uvScrollOffsetOuter_ = 0.0f;
 	float uvScrollOffsetInner_ = 0.0f;
 	float innerTunnelRotation_ = 0.0f;
 
 	// 奥の中心光源（特異点・ワープゲートコア）
-	std::unique_ptr<Object3d> warpCoreObject_;
+	std::unique_ptr<CG2::Engine::Object3d> warpCoreObject_;
 	float warpCoreRotation_ = 0.0f;
 	float warpCoreScale_ = 28.0f;
 
 	// スピードラインとプラズマ用オブジェクト
 	static constexpr size_t kSpeedLineCount = 72;
 	std::array<SpeedLine, kSpeedLineCount> speedLines_{};
-	std::array<std::unique_ptr<Object3d>, kSpeedLineCount> speedLineObjects_;
+	std::array<std::unique_ptr<CG2::Engine::Object3d>, kSpeedLineCount> speedLineObjects_;
 
 	static constexpr size_t kPlasmaCount = 48;
 	std::array<PlasmaParticle, kPlasmaCount> plasmaParticles_{};
-	std::array<std::unique_ptr<Object3d>, kPlasmaCount> plasmaObjects_;
+	std::array<std::unique_ptr<CG2::Engine::Object3d>, kPlasmaCount> plasmaObjects_;
 
 	// カメラと自機
-	std::unique_ptr<Camera> warpCamera_;
+	std::unique_ptr<CG2::Engine::Camera> warpCamera_;
 	std::unique_ptr<Player> warpPlayer_;
 
 	// 画面全体のホワイトアウト制御（フェーズ1/2およびフェーズ4用）
-	std::unique_ptr<Sprite> whiteoutSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> whiteoutSprite_;
 	float whiteoutAlpha_ = 1.0f;
 
 	// 演出進行状態

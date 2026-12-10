@@ -19,6 +19,7 @@
 
 using namespace Microsoft::WRL;
 
+namespace CG2::Engine {
 const uint32_t DirectXCommon::kMaxSRVCount = 512;
 
 DirectXCommon *DirectXCommon::GetInstance() {
@@ -26,15 +27,15 @@ DirectXCommon *DirectXCommon::GetInstance() {
 	return &instance;
 }
 
-void DirectXCommon::Initialize(WinApp *winApp) {
+void DirectXCommon::Initialize(CG2::Engine::WinApp *winApp) {
 
 	//NULL検出
 	assert(winApp);
 
 	//メンバ変数に記録
 	this->winApp = winApp;
-	renderWidth_ = WinApp::GetClientWidth();
-	renderHeight_ = WinApp::GetClientHeight();
+	renderWidth_ = CG2::Engine::WinApp::GetClientWidth();
+	renderHeight_ = CG2::Engine::WinApp::GetClientHeight();
 
 	//FPS固定初期化
 	InitialieFixFPS();
@@ -52,7 +53,7 @@ void DirectXCommon::Initialize(WinApp *winApp) {
 	CreateDescriptorHeaps();
 
 	//深度バッファの生成
-	depthBufferGeneration(renderWidth_, renderHeight_);
+	DepthBufferGeneration(renderWidth_, renderHeight_);
 	
 	//レンダーターゲットビューの初期化
 	CreateRenderTargetView();
@@ -114,7 +115,7 @@ void DirectXCommon::CreateDevice() {
 		if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) {
 
 			//採用したアダプタの情報をログに出力
-			GetLogger().Log(StringUtility::ConvertString(std::format(L"Use Adapter: {}\n", adapterDesc.Description)));
+			CG2::Engine::GetLogger().Log(CG2::Engine::StringUtility::ConvertString(std::format(L"Use Adapter: {}\n", adapterDesc.Description)));
 			break;
 		}
 
@@ -140,14 +141,14 @@ void DirectXCommon::CreateDevice() {
 		//指定した機能レベルでデバイスを生成できたか確認
 		if (SUCCEEDED(hr)) {
 			//生成できたのでログ出力を行ってループを抜ける
-			GetLogger().Log(std::format("FeatureLevel: {}\n", featureLevelStrings[i]));
+			CG2::Engine::GetLogger().Log(std::format("FeatureLevel: {}\n", featureLevelStrings[i]));
 			break;
 		}
 	}
 
 	//デバイスの生成が上手くいかなかったので起動できない
 	assert(device != nullptr);
-	GetLogger().Log("Complete create D3D12Device!!!\n");
+	CG2::Engine::GetLogger().Log("Complete create D3D12Device!!!\n");
 
 
 #ifdef _DEBUG
@@ -226,7 +227,7 @@ void DirectXCommon::CreateSwapChain() {
 	assert(SUCCEEDED(hr));
 }
 
-void DirectXCommon::depthBufferGeneration(int32_t width, int32_t height) {
+void DirectXCommon::DepthBufferGeneration(int32_t width, int32_t height) {
 
 	//生成するResourceの設定
 	D3D12_RESOURCE_DESC resourceDesc{};
@@ -433,7 +434,7 @@ void DirectXCommon::InitializeImGui() {
 		srvDescriptorHeap->GetGPUDescriptorHandleForHeapStart());
 }
 
-void DirectXCommon::PreDraw(SrvManager *srvManager, D3D12_CPU_DESCRIPTOR_HANDLE renderTextureRtvHandle) {
+void DirectXCommon::PreDraw(CG2::Engine::SrvManager *srvManager, D3D12_CPU_DESCRIPTOR_HANDLE renderTextureRtvHandle) {
 
 	UINT backBufferIndex = swapChain->GetCurrentBackBufferIndex();
 
@@ -576,7 +577,7 @@ void DirectXCommon::Resize(int32_t width, int32_t height) {
 	swapChainDesc.Height = height;
 
 	CreateRenderTargetView();
-	depthBufferGeneration(renderWidth_, renderHeight_);
+	DepthBufferGeneration(renderWidth_, renderHeight_);
 	CreateDepthStencilView();
 	CreateViewportScissorRect();
 	CreateScissorRect();
@@ -593,23 +594,23 @@ void DirectXCommon::WaitForGPU() {
 }
 
 Microsoft::WRL::ComPtr<IDxcBlob> DirectXCommon::CompileShader(const std::wstring &filePath, const wchar_t *profile) {
-	return DirectXResourceHelper::CompileShader(dxcUtils_.Get(), dxcCompiler_.Get(), includeHandler_.Get(), filePath, profile);
+	return CG2::Engine::DirectXResourceHelper::CompileShader(dxcUtils_.Get(), dxcCompiler_.Get(), includeHandler_.Get(), filePath, profile);
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes, D3D12_RESOURCE_FLAGS flags) {
-	return DirectXResourceHelper::CreateBufferResource(device.Get(), sizeInBytes, flags);
+	return CG2::Engine::DirectXResourceHelper::CreateBufferResource(device.Get(), sizeInBytes, flags);
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(const DirectX::TexMetadata &metadata) {
-	return DirectXResourceHelper::CreateTextureResource(device.Get(), metadata);
+	return CG2::Engine::DirectXResourceHelper::CreateTextureResource(device.Get(), metadata);
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::UploadTextureData(const Microsoft::WRL::ComPtr<ID3D12Resource> &texture, const DirectX::ScratchImage &mipImages) {
-	return DirectXResourceHelper::UploadTextureData(device.Get(), commandList.Get(), texture, mipImages);
+	return CG2::Engine::DirectXResourceHelper::UploadTextureData(device.Get(), commandList.Get(), texture, mipImages);
 }
 
 DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string &filePath) {
-	return DirectXResourceHelper::LoadTexture(filePath);
+	return CG2::Engine::DirectXResourceHelper::LoadTexture(filePath);
 }
 
 
@@ -671,6 +672,7 @@ void DirectXCommon::UpdateFixFPS() {
 	}
 	//現在の時間を記録する
 	reference_ = std::chrono::steady_clock::now();
+}
 }
 
 

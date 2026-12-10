@@ -16,9 +16,9 @@ public:
 private:
 	static void StopAndDestroyVoice(IXAudio2SourceVoice*& voice);
 
-	SoundData alarmSoundData_{};
-	SoundData bgmSoundData_{};
-	SoundData songSoundData_{};
+	CG2::Engine::SoundData alarmSoundData_{};
+	CG2::Engine::SoundData bgmSoundData_{};
+	CG2::Engine::SoundData songSoundData_{};
 	IXAudio2SourceVoice* alarmVoice_ = nullptr;
 	IXAudio2SourceVoice* bgmVoice_ = nullptr;
 	IXAudio2SourceVoice* songVoice_ = nullptr;

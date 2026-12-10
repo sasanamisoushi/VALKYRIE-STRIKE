@@ -86,6 +86,8 @@ struct OBB {
 	Vector3 size;            // 中心から各面の距離（幅の半分, 高さの半分, 奥行きの半分）
 };
 
+namespace CG2::Engine {
+
 class MyMath {
 public:
 
@@ -187,4 +189,6 @@ public:
 	static void ExtractFrustumPlanes(const Matrix4x4& vpMatrix, Vector4 outPlanes[6]);
 	static bool IsInFrustum(const Sphere& sphere, const Vector4 planes[6]);
 };
+
+} // namespace CG2::Engine
 

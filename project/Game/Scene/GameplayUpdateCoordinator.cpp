@@ -77,7 +77,7 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 		if (context.cancelPauseForCinematic) {
 			context.cancelPauseForCinematic();
 		}
-		SceneManager::GetInstance()->SetMissionResult({
+		CG2::Engine::SceneManager::GetInstance()->SetMissionResult({
 			MissionResultOutcome::Failed,
 			context.defeatedEnemyCount,
 			context.player->GetHP(),
@@ -91,7 +91,7 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 		std::vector<Vector3> playerHitPos = { context.player->GetPosition() };
 		if (context.explosionManager) {
 			context.explosionManager->CreateDestructionEffects(
-				playerHitPos, ExplosionManager::EffectTarget::Player);
+				playerHitPos, CG2::Engine::ExplosionManager::EffectTarget::Player);
 		}
 		if (context.audioController) {
 			context.audioController->StopBgmForGameOver();
@@ -112,7 +112,7 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 				focus.z + std::sin(burstIndex * 2.41f) * 1.75f,
 			};
 			context.explosionManager->CreateDestructionEffects(
-				{ burstPosition }, ExplosionManager::EffectTarget::Player);
+				{ burstPosition }, CG2::Engine::ExplosionManager::EffectTarget::Player);
 			if (context.particleManager) {
 				context.particleManager->EmitDirectionalBurst("test", burstPosition,
 					SubtractVec3(burstPosition, focus), 180,
@@ -121,14 +121,14 @@ bool GameplayUpdateCoordinator::UpdateGameOverPhase(
 			}
 		}
 
-		if (PostEffect::GetInstance()) {
+		if (CG2::Engine::PostEffect::GetInstance()) {
 			float effectProgress = static_cast<float>(frame) / 120.0f;
 			if (effectProgress > 1.0f) {
 				effectProgress = 1.0f;
 			}
 			const float vignetteRadius = 0.62f - 0.22f * effectProgress;
 			const float blurIntensity = 1.5f + 3.0f * effectProgress;
-			PostEffect::GetInstance()->SetVignetteSmoothing(vignetteRadius, 0.38f, blurIntensity);
+			CG2::Engine::PostEffect::GetInstance()->SetVignetteSmoothing(vignetteRadius, 0.38f, blurIntensity);
 		}
 
 		shouldUpdateGame = (frame % 5 == 0);
@@ -168,8 +168,8 @@ void GameplayUpdateCoordinator::UpdateDebugAnimationAndBones(const GameplayDebug
 		}
 
 		if (context.showBones && context.player && context.skeletonLinesObject) {
-			std::vector<VertexData> lineVertices;
-			const Skeleton& playerSkeleton = context.player->GetSkeleton();
+			std::vector<CG2::Engine::VertexData> lineVertices;
+			const CG2::Engine::Skeleton& playerSkeleton = context.player->GetSkeleton();
 			for (size_t i = 0; i < playerSkeleton.joints.size(); ++i) {
 				const Vector3 pos = {
 					playerSkeleton.joints[i].skeletonSpaceMatrix.m[3][0],
@@ -185,7 +185,7 @@ void GameplayUpdateCoordinator::UpdateDebugAnimationAndBones(const GameplayDebug
 						playerSkeleton.joints[parentIndex].skeletonSpaceMatrix.m[3][2]
 					};
 
-					VertexData v1{}, v2{};
+					CG2::Engine::VertexData v1{}, v2{};
 					v1.position = { parentPos.x, parentPos.y, parentPos.z, 1.0f };
 					v1.normal = { 0.0f, 1.0f, 0.0f };
 					v1.texcoord = { 0.0f, 0.0f };
@@ -364,7 +364,7 @@ void GameplayUpdateCoordinator::UpdateMissilesAndHitEffects(const GameplayMissil
 				// ボスは既存の演出を維持する。
 				context.explosionManager->CreateDestructionEffects(
 					{ destroyedEnemy->GetAimPosition() },
-					ExplosionManager::ClassifyEnemy(*destroyedEnemy));
+					CG2::Engine::ExplosionManager::ClassifyEnemy(*destroyedEnemy));
 			}
 		}
 		if (context.enemyDefeatEffectController) {

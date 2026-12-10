@@ -15,31 +15,31 @@
 GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsAndPrimitives() {
 	GamePlaySceneDebugPrimitives targets;
 
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	modelManager->LoadModel("plane.obj");
 	modelManager->LoadModel("multiMesh.obj");
 	modelManager->LoadModel("MIsilu.obj");
-	if (Model* model = modelManager->FindModel("MIsilu.obj")) {
+	if (CG2::Engine::Model* model = modelManager->FindModel("MIsilu.obj")) {
 		model->SetColor({ 0.78f, 0.82f, 0.90f, 1.0f });
 	}
 	modelManager->CreateSphereModel("Sphere", 16);
 	modelManager->CreateSphereModel("EnemyBulletSphere", 6);
 	// 地上敵の射撃用。球を進行方向へ細長く伸ばすことで、箱型ではない丸いビーム芯になる。
 	modelManager->CreateSphereModel("GroundBeamCore", 12);
-	if (Model* model = modelManager->FindModel("GroundBeamCore")) {
+	if (CG2::Engine::Model* model = modelManager->FindModel("GroundBeamCore")) {
 		model->SetColor({ 0.10f, 0.90f, 1.0f, 1.0f });
 		model->SetEnableLighting(false);
 	}
 	// ボス主砲は地上敵のビームと同じ丸い芯・残光を共有しつつ、射撃時だけ大きく伸ばす。
 	modelManager->CreateSphereModel("BossGroundBeam", 12);
-	if (Model* model = modelManager->FindModel("BossGroundBeam")) {
+	if (CG2::Engine::Model* model = modelManager->FindModel("BossGroundBeam")) {
 		model->SetColor({ 0.28f, 0.96f, 1.0f, 1.0f });
 		model->SetEnableLighting(false);
 	}
 
 	{
-		targets.sphere = std::make_unique<Primitive>();
-		targets.sphere->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Sphere);
+		targets.sphere = std::make_unique<CG2::Engine::Primitive>();
+		targets.sphere->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Sphere);
 		targets.sphere->SetTranslate({ 2.0f, 0.0f, 0.0f });
 		if (targets.sphere->GetModel()) {
 			targets.sphere->GetModel()->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
@@ -47,20 +47,20 @@ GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsA
 	}
 
 	{
-		targets.box = std::make_unique<Primitive>();
-		targets.box->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Box);
+		targets.box = std::make_unique<CG2::Engine::Primitive>();
+		targets.box->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Box);
 		targets.box->SetTranslate({ -2.0f, 0.0f, 0.0f });
 	}
 
 	{
-		targets.animatedCube = std::make_unique<Object3d>();
-		targets.animatedCube->Initialize(Object3dCommon::GetInstance());
+		targets.animatedCube = std::make_unique<CG2::Engine::Object3d>();
+		targets.animatedCube->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		modelManager->LoadModel("AnimatedCube/AnimatedCube.gltf");
 		targets.animatedCube->SetModel("AnimatedCube/AnimatedCube.gltf");
 
-		targets.animationData = LoadAnimationFile("resources/AnimatedCube", "AnimatedCube.gltf");
-		Node rootNode = Model::LoadNodeHierarchy("resources/AnimatedCube", "AnimatedCube.gltf");
-		targets.skeleton = CreateSkeleton(rootNode);
+		targets.animationData = CG2::Engine::LoadAnimationFile("resources/AnimatedCube", "AnimatedCube.gltf");
+		CG2::Engine::Node rootNode = CG2::Engine::Model::LoadNodeHierarchy("resources/AnimatedCube", "AnimatedCube.gltf");
+		targets.skeleton = CG2::Engine::CreateSkeleton(rootNode);
 		if (!targets.skeleton.joints.empty()) {
 			targets.skeleton.joints[targets.skeleton.root].transform.translate = { 0.0f, 0.0f, 0.0f };
 		}
@@ -69,19 +69,19 @@ GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsA
 
 	modelManager->CreateLineModel("SkeletonLines");
 	{
-		targets.skeletonLinesObject = std::make_unique<Object3d>();
-		targets.skeletonLinesObject->Initialize(Object3dCommon::GetInstance());
+		targets.skeletonLinesObject = std::make_unique<CG2::Engine::Object3d>();
+		targets.skeletonLinesObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		targets.skeletonLinesObject->SetModel("SkeletonLines");
 	}
 
 	modelManager->CreateTrailModel("SmokeTrail");
 	{
-		targets.missileTrail = std::make_unique<Trail>();
+		targets.missileTrail = std::make_unique<CG2::Engine::Trail>();
 		targets.missileTrail->Initialize(60);
 	}
 	{
-		targets.trailObject = std::make_unique<Object3d>();
-		targets.trailObject->Initialize(Object3dCommon::GetInstance());
+		targets.trailObject = std::make_unique<CG2::Engine::Object3d>();
+		targets.trailObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		targets.trailObject->SetModel("SmokeTrail");
 	}
 
@@ -90,15 +90,15 @@ GamePlaySceneDebugPrimitives GamePlaySceneResourceInitializer::CreateBaseModelsA
 	modelManager->CreateBoxModel("BossHull");
 	modelManager->CreateBoxModel("BossCannon");
 	modelManager->CreateBoxModel("BossBeam");
-	if (Model* model = modelManager->FindModel("BossHull")) model->SetColor({ 0.18f, 0.22f, 0.35f, 1.0f });
-	if (Model* model = modelManager->FindModel("BossCannon")) model->SetColor({ 1.0f, 0.35f, 0.05f, 1.0f });
-	if (Model* model = modelManager->FindModel("BossBeam")) model->SetColor({ 0.15f, 0.8f, 1.0f, 1.0f });
+	if (CG2::Engine::Model* model = modelManager->FindModel("BossHull")) model->SetColor({ 0.18f, 0.22f, 0.35f, 1.0f });
+	if (CG2::Engine::Model* model = modelManager->FindModel("BossCannon")) model->SetColor({ 1.0f, 0.35f, 0.05f, 1.0f });
+	if (CG2::Engine::Model* model = modelManager->FindModel("BossBeam")) model->SetColor({ 0.15f, 0.8f, 1.0f, 1.0f });
 	modelManager->CreateBoxModel("ObstacleBox");
 
 	return targets;
 }
 
-void GamePlaySceneResourceInitializer::InitializeParticleGroups(ParticleManager* particleManager,
+void GamePlaySceneResourceInitializer::InitializeParticleGroups(CG2::Engine::ParticleManager* particleManager,
 	const char* songParticleGroup, const char* speedRushParticleGroup) {
 	if (!particleManager) {
 		return;
@@ -121,14 +121,14 @@ void GamePlaySceneResourceInitializer::InitializeParticleGroups(ParticleManager*
 	particleManager->SetParticleGroupAlphaBlend("lowAltitudeDustDebris", true);
 }
 
-std::unique_ptr<FlyCamera> GamePlaySceneResourceInitializer::CreateDebugCamera() {
-	auto debugFlyCamera = std::make_unique<FlyCamera>();
+std::unique_ptr<CG2::Engine::FlyCamera> GamePlaySceneResourceInitializer::CreateDebugCamera() {
+	auto debugFlyCamera = std::make_unique<CG2::Engine::FlyCamera>();
 	debugFlyCamera->SetTranslate({ 0.0f, 5.0f, -20.0f });
 	return debugFlyCamera;
 }
 
 GamePlaySceneCombatManagers GamePlaySceneResourceInitializer::CreateCombatManagers(
-	const char* playerModelName, ParticleManager* particleManager) {
+	const char* playerModelName, CG2::Engine::ParticleManager* particleManager) {
 	GamePlaySceneCombatManagers targets;
 
 	{
@@ -140,7 +140,7 @@ GamePlaySceneCombatManagers GamePlaySceneResourceInitializer::CreateCombatManage
 		targets.missileManager->Initialize(particleManager);
 	}
 	{
-		targets.explosionManager = std::make_unique<ExplosionManager>();
+		targets.explosionManager = std::make_unique<CG2::Engine::ExplosionManager>();
 		targets.explosionManager->Initialize(particleManager);
 	}
 	{
@@ -155,7 +155,7 @@ GamePlaySceneCombatManagers GamePlaySceneResourceInitializer::CreateCombatManage
 }
 
 void GamePlaySceneResourceInitializer::PrimeStageStart(
-	Player* player, Camera* camera, std::list<std::unique_ptr<Obstacle>>& obstacles) {
+	Player* player, CG2::Engine::Camera* camera, std::list<std::unique_ptr<Obstacle>>& obstacles) {
 	// 障害物・地形のコライダーを全件有効化して更新（PDF 不具合A-1, A-2対策）
 	for (auto& obstacle : obstacles) {
 		if (obstacle) {

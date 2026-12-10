@@ -17,12 +17,14 @@ namespace {
 constexpr bool kEnableGpuParticleSimulation = false;
 }
 
+namespace CG2::Engine {
+
 ParticleManager::~ParticleManager() {
 	ReleaseParticleGroupDescriptors();
 }
 
 void ParticleManager::ReleaseParticleGroupDescriptors() {
-	SrvManager* srvManager = SrvManager::GetInstance();
+	CG2::Engine::SrvManager* srvManager = CG2::Engine::SrvManager::GetInstance();
 	for (auto& [name, group] : particleGroups_) {
 		auto release = [srvManager](uint32_t& index) {
 			if (index != UINT32_MAX) {
@@ -38,7 +40,7 @@ void ParticleManager::ReleaseParticleGroupDescriptors() {
 	}
 }
 
-void ParticleManager::Initialize(DirectXCommon *dxCommon) {
+void ParticleManager::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
 	// -------------------------------------------------------------
 	// 引数でDirectXCommonとSrvManagerのポインタを受け取って記録する
 	// -------------------------------------------------------------
@@ -200,7 +202,7 @@ void ParticleManager::Initialize(DirectXCommon *dxCommon) {
 	perFrameDataPtr_->deltaTime = 1.0f / 60.0f;
 }
 
-void ParticleManager::Update(Camera *camera) {
+void ParticleManager::Update(CG2::Engine::Camera *camera) {
 	assert(camera); // カメラがないと描画計算ができません
 
 	// 1. カメラ情報の取得
@@ -237,11 +239,11 @@ void ParticleManager::Update(Camera *camera) {
 	perFrameDataPtr_->deltaTime = kDeltaTime;
 
 	// 再初期化リクエストの処理
-	if (requestGpuInitialize) {
+	if (requestGpuInitialize_) {
 		for (auto& [name, group] : particleGroups_) {
 			group.isGpuInitialized = false;
 		}
-		requestGpuInitialize = false;
+		requestGpuInitialize_ = false;
 	}
 
 
@@ -405,7 +407,7 @@ void ParticleManager::Draw() {
 		if (kEnableGpuParticleSimulation && group.particleResource) {
 			commandList->SetComputeRootSignature(computeRootSignature_.Get());
 
-			ID3D12DescriptorHeap *descriptorHeaps[] = { SrvManager::GetInstance()->GetDescriptorHeap() };
+			ID3D12DescriptorHeap *descriptorHeaps[] = { CG2::Engine::SrvManager::GetInstance()->GetDescriptorHeap() };
 			commandList->SetDescriptorHeaps(1, descriptorHeaps);
 
 			if (!group.isGpuInitialized) {
@@ -418,9 +420,9 @@ void ParticleManager::Draw() {
 
 				// 初期化CSの実行
 				commandList->SetPipelineState(computePipelineStateInit_.Get());
-				SrvManager::GetInstance()->SetComputeRootDescriptorTable(0, group.uavIndex);
-				SrvManager::GetInstance()->SetComputeRootDescriptorTable(1, group.freeListIndexUavIndex);
-				SrvManager::GetInstance()->SetComputeRootDescriptorTable(2, group.freeListUavIndex);
+				CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(0, group.uavIndex);
+				CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(1, group.freeListIndexUavIndex);
+				CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(2, group.freeListUavIndex);
 				commandList->SetComputeRootConstantBufferView(3, emitterResource_->GetGPUVirtualAddress());
 				commandList->SetComputeRootConstantBufferView(4, perFrameResource_->GetGPUVirtualAddress());
 				commandList->Dispatch(1, 1, 1);
@@ -435,9 +437,9 @@ void ParticleManager::Draw() {
 
 			// 射出CSの実行
 			commandList->SetPipelineState(computePipelineStateEmit_.Get());
-			SrvManager::GetInstance()->SetComputeRootDescriptorTable(0, group.uavIndex);
-			SrvManager::GetInstance()->SetComputeRootDescriptorTable(1, group.freeListIndexUavIndex);
-			SrvManager::GetInstance()->SetComputeRootDescriptorTable(2, group.freeListUavIndex);
+			CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(0, group.uavIndex);
+			CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(1, group.freeListIndexUavIndex);
+			CG2::Engine::SrvManager::GetInstance()->SetComputeRootDescriptorTable(2, group.freeListUavIndex);
 			commandList->SetComputeRootConstantBufferView(3, emitterResource_->GetGPUVirtualAddress());
 			commandList->SetComputeRootConstantBufferView(4, perFrameResource_->GetGPUVirtualAddress());
 			commandList->Dispatch(1, 1, 1);
@@ -482,8 +484,8 @@ void ParticleManager::Draw() {
 				? graphicsPipelineStateCPUAlpha_.Get()
 				: graphicsPipelineStateCPU_.Get());
 			// CPU用のリソースをバインドして描画
-			SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(2, group.textureSrvIndex);
-			SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(1, group.instancingSrvIndex);
+			CG2::Engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(2, group.textureSrvIndex);
+			CG2::Engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(1, group.instancingSrvIndex);
 			commandList->SetGraphicsRootConstantBufferView(4, cameraResource_->GetGPUVirtualAddress());
 
 			commandList->DrawInstanced(4, cpuInstanceCount, 0, 0);
@@ -494,8 +496,8 @@ void ParticleManager::Draw() {
 		// ==========================================
 		//if (group.particleResource) {
 		//	 GPU用のリソースをバインドして描画
-		//	SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(2, group.textureSrvIndex);
-		//	SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(1, group.srvIndex);
+		//	CG2::Engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(2, group.textureSrvIndex);
+		//	CG2::Engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(1, group.srvIndex);
 		//	commandList->SetGraphicsRootConstantBufferView(4, cameraResource_->GetGPUVirtualAddress());
 
 		//	commandList->DrawInstanced(4, 1024, 0, 0); // GPUは常に1024個
@@ -533,10 +535,10 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	group.kNumMaxInstance = 1000;// このグループの最大パーティクル数
 
 	// テクスチャの読み込み & SRVインデックス取得
-	TextureManager::GetInstance()->LoadTexture(textureFilePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(textureFilePath);
 	group.textureFilePath = textureFilePath;
 	// テクスチャのSRVインデックスを取得 (TextureManagerの実装に合わせて書き換えてください)
-	group.textureSrvIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath);
+	group.textureSrvIndex = CG2::Engine::TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath);
 
 
 	// 2. インスタンシング用リソース (StructuredBuffer) の生成
@@ -564,9 +566,9 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 
 	// 4. StructuredBuffer用のSRVを作成
 	// SrvManagerを使って空いているSRV番号を確保する
-	group.instancingSrvIndex = SrvManager::GetInstance()->Allocate();
+	group.instancingSrvIndex = CG2::Engine::SrvManager::GetInstance()->Allocate();
 
-	SrvManager::GetInstance()->CreateSRVforStructuredBuffer(
+	CG2::Engine::SrvManager::GetInstance()->CreateSRVforStructuredBuffer(
 		group.instancingSrvIndex,
 		group.instancingResource.Get(),
 		group.kNumMaxInstance,
@@ -587,7 +589,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	dxCommon_->GetDevice()->CreateShaderResourceView(
 		group.instancingResource.Get(),
 		&srvDesc,
-		SrvManager::GetInstance()->GetCPUDescriptorHandle(group.instancingSrvIndex)
+		CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(group.instancingSrvIndex)
 	);
 
 
@@ -617,8 +619,8 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	assert(SUCCEEDED(hr));
 
 	// 2. View作成 (UAV & SRV)
-	particleGroups_[name].uavIndex = SrvManager::GetInstance()->Allocate();
-	particleGroups_[name].srvIndex = SrvManager::GetInstance()->Allocate();
+	particleGroups_[name].uavIndex = CG2::Engine::SrvManager::GetInstance()->Allocate();
+	particleGroups_[name].srvIndex = CG2::Engine::SrvManager::GetInstance()->Allocate();
 
 	D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
 	uavDesc.Format = DXGI_FORMAT_UNKNOWN;
@@ -633,7 +635,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 		particleGroups_[name].particleResource.Get(),
 		nullptr,
 		&uavDesc,
-		SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].uavIndex)
+		CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].uavIndex)
 	);
 
 	D3D12_SHADER_RESOURCE_VIEW_DESC gpuSrvDesc{};
@@ -648,7 +650,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	dxCommon_->GetDevice()->CreateShaderResourceView(
 		particleGroups_[name].particleResource.Get(),
 		&gpuSrvDesc,
-		SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].srvIndex)
+		CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].srvIndex)
 	);
 
 	// freeListIndexResourceの作成
@@ -665,7 +667,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	);
 	assert(SUCCEEDED(hr));
 
-	particleGroups_[name].freeListIndexUavIndex = SrvManager::GetInstance()->Allocate();
+	particleGroups_[name].freeListIndexUavIndex = CG2::Engine::SrvManager::GetInstance()->Allocate();
 
 	D3D12_UNORDERED_ACCESS_VIEW_DESC indexUavDesc{};
 	indexUavDesc.Format = DXGI_FORMAT_UNKNOWN;
@@ -679,7 +681,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 		particleGroups_[name].freeListIndexResource.Get(),
 		nullptr,
 		&indexUavDesc,
-		SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].freeListIndexUavIndex)
+		CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].freeListIndexUavIndex)
 	);
 
 	// freeListResourceの作成
@@ -696,7 +698,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 	);
 	assert(SUCCEEDED(hr));
 
-	particleGroups_[name].freeListUavIndex = SrvManager::GetInstance()->Allocate();
+	particleGroups_[name].freeListUavIndex = CG2::Engine::SrvManager::GetInstance()->Allocate();
 
 	D3D12_UNORDERED_ACCESS_VIEW_DESC listUavDesc{};
 	listUavDesc.Format = DXGI_FORMAT_UNKNOWN;
@@ -710,7 +712,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, const std::st
 		particleGroups_[name].freeListResource.Get(),
 		nullptr,
 		&listUavDesc,
-		SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].freeListUavIndex)
+		CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(particleGroups_[name].freeListUavIndex)
 	);
 }
 
@@ -721,7 +723,7 @@ void ParticleManager::Emit(const std::string &name, const Vector3 &position, uin
 	float posVariance) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.Emit(it->second, position, count, color,
+	CG2::Engine::ParticleBurstEmitter{}.Emit(it->second, position, count, color,
 		speed, speedVariance, scale, scaleVariance, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
@@ -733,7 +735,7 @@ void ParticleManager::EmitDirectionalBurst(const std::string &name, const Vector
 	float posVariance) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitDirectionalBurst(it->second, position, direction, count, color, spreadRadians,
+	CG2::Engine::ParticleBurstEmitter{}.EmitDirectionalBurst(it->second, position, direction, count, color, spreadRadians,
 		speed, speedVariance, scale, scaleVariance, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
@@ -743,7 +745,7 @@ void ParticleManager::EmitInwardBurst(const std::string &name, const Vector3& po
 	float lifeTimeMin, float lifeTimeMax) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitInwardBurst(it->second, position, count, color, innerRadius, outerRadius,
+	CG2::Engine::ParticleBurstEmitter{}.EmitInwardBurst(it->second, position, count, color, innerRadius, outerRadius,
 		speed, speedVariance, scale, scaleVariance, lifeTimeMin, lifeTimeMax);
 }
 
@@ -754,7 +756,7 @@ void ParticleManager::EmitSmoke(const std::string& name, const Vector3& position
 	float posVariance) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitSmoke(it->second, position, count, color,
+	CG2::Engine::ParticleBurstEmitter{}.EmitSmoke(it->second, position, count, color,
 		initialScale, finalScale, riseSpeed, spreadSpeed, lifeTimeMin, lifeTimeMax, posVariance);
 }
 
@@ -762,7 +764,7 @@ void ParticleManager::EmitFireball(const std::string &name, const Vector3 &posit
 	const Vector4 &color, float initialScale, float finalScale, float lifeTime, float radius) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitFireball(it->second, position, count, color, initialScale, finalScale, lifeTime, radius);
+	CG2::Engine::ParticleBurstEmitter{}.EmitFireball(it->second, position, count, color, initialScale, finalScale, lifeTime, radius);
 }
 
 void ParticleManager::EmitFlameToSmoke(const std::string& name, const Vector3& position, uint32_t count,
@@ -773,32 +775,32 @@ void ParticleManager::EmitFlameToSmoke(const std::string& name, const Vector3& p
 	float posVariance, float transitionStart) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitFlameToSmoke(it->second, position, count, flameColor, smokeColor,
+	CG2::Engine::ParticleBurstEmitter{}.EmitFlameToSmoke(it->second, position, count, flameColor, smokeColor,
 		initialScale, finalScale, speed, speedVariance, lifeTimeMin, lifeTimeMax, posVariance, transitionStart);
 }
 
 void ParticleManager::EmitCustom(const std::string& name, const CustomParticleParams& params) {
 	auto it = particleGroups_.find(name);
 	if (it == particleGroups_.end()) return;
-	ParticleBurstEmitter{}.EmitCustom(it->second, params);
+	CG2::Engine::ParticleBurstEmitter{}.EmitCustom(it->second, params);
 }
 
 void ParticleManager::CreateRootSignature() {
-	ParticlePipelineBuilder::CreateGraphicsRootSignature(dxCommon_->GetDevice(), rootSignature_);
+	CG2::Engine::ParticlePipelineBuilder::CreateGraphicsRootSignature(dxCommon_->GetDevice(), rootSignature_);
 }
 
 void ParticleManager::CreatePipelineState() {
-	ParticlePipelineBuilder::CreateGraphicsPipelineStates(
+	CG2::Engine::ParticlePipelineBuilder::CreateGraphicsPipelineStates(
 		dxCommon_->GetDevice(), rootSignature_.Get(),
 		graphicsPipelineState_, graphicsPipelineStateCPU_, graphicsPipelineStateCPUAlpha_);
 }
 
 void ParticleManager::CreateComputeRootSignature() {
-	ParticlePipelineBuilder::CreateComputeRootSignature(dxCommon_->GetDevice(), computeRootSignature_);
+	CG2::Engine::ParticlePipelineBuilder::CreateComputeRootSignature(dxCommon_->GetDevice(), computeRootSignature_);
 }
 
 void ParticleManager::CreateComputePipelineState() {
-	ParticlePipelineBuilder::CreateComputePipelineStates(
+	CG2::Engine::ParticlePipelineBuilder::CreateComputePipelineStates(
 		dxCommon_->GetDevice(), computeRootSignature_.Get(),
 		computePipelineStateInit_, computePipelineStateEmit_, computePipelineStateUpdate_);
 }
@@ -820,3 +822,5 @@ void ParticleManager::SetEmitterSettings(const GpuEmitterSettings& settings) {
 	emitterDataPtr_->count = static_cast<uint32_t>(std::clamp(settings.count, 0, 1000));
 	emitterDataPtr_->frequency = (std::max)(finite(settings.frequency, 0.5f), 0.01f);
 }
+
+} // namespace CG2::Engine

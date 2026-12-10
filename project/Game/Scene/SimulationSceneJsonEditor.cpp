@@ -5,7 +5,7 @@
 #include "Game/obstacle/Obstacle.h"
 #include "GamePlaySceneHelpers.h"
 #include "StageReloadController.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <Windows.h>
 #include <exception>

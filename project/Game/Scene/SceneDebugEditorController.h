@@ -6,9 +6,9 @@
 #include <list>
 #include <memory>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
-class FlyCamera;
+namespace CG2::Engine { class FlyCamera; }
 class GamePlayUIManager;
 class Obstacle;
 class Player;
@@ -19,25 +19,25 @@ class SimulationManager;
 class SceneDebugEditorController {
 public:
 	void ResetSelectionState();
-	void ResetCameraToPlayer(FlyCamera* debugCamera, const Camera* fallbackCamera, const Player* player) const;
+	void ResetCameraToPlayer(CG2::Engine::FlyCamera* debugCamera, const CG2::Engine::Camera* fallbackCamera, const Player* player) const;
 	void ResetCameraToStageOverview(
-		FlyCamera* debugCamera,
-		const Camera* fallbackCamera,
+		CG2::Engine::FlyCamera* debugCamera,
+		const CG2::Engine::Camera* fallbackCamera,
 		const Player* player,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	void TryPlaceEnemyAtGameViewMouse(
-		FlyCamera* debugCamera,
+		CG2::Engine::FlyCamera* debugCamera,
 		GamePlayUIManager* uiManager,
 		SimulationManager* simulationManager) const;
 	void UpdateAnimationEditorBoneSelection(
-		FlyCamera* debugCamera,
+		CG2::Engine::FlyCamera* debugCamera,
 		Player* player,
 		SimulationManager* simulationManager);
 	void UpdateBossEditorPartSelection(
-		Camera* editorCamera,
+		CG2::Engine::Camera* editorCamera,
 		bool isEditorPreviewPlaying,
 		GamePlayUIManager* uiManager,
-		ObjectView<Enemy> enemies) const;
+		CG2::Engine::ObjectView<Enemy> enemies) const;
 
 private:
 	bool isBoxSelecting_ = false;

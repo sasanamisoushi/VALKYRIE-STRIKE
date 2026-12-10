@@ -101,7 +101,7 @@ public:
     void Initialize(const Vector3 &position) override;
 
     // 必要に応じてUpdateやDrawもオーバーライド可能
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) override;
     void UpdateModel() override;
     void Draw() override;
     void DrawTransparent() override;
@@ -197,11 +197,11 @@ private:
 	static constexpr size_t kCinematicDebrisPartCount = kCinematicHullDebrisPartCount + 11;
 	static constexpr size_t kCinematicSmallDebrisCount = 42;
 	bool cinematicDebrisActive_ = false;
-	std::array<Object3d*, kCinematicDebrisPartCount> cinematicDebrisParts_{};
+	std::array<CG2::Engine::Object3d*, kCinematicDebrisPartCount> cinematicDebrisParts_{};
 	std::array<Vector3, kCinematicDebrisPartCount> cinematicDebrisVelocities_{};
 	std::array<Vector3, kCinematicDebrisPartCount> cinematicDebrisAngularVelocities_{};
-	std::array<std::unique_ptr<Object3d>, kCinematicHullDebrisPartCount> cinematicHullDebris_{};
-	std::array<std::unique_ptr<Object3d>, kCinematicSmallDebrisCount> cinematicSmallDebris_{};
+	std::array<std::unique_ptr<CG2::Engine::Object3d>, kCinematicHullDebrisPartCount> cinematicHullDebris_{};
+	std::array<std::unique_ptr<CG2::Engine::Object3d>, kCinematicSmallDebrisCount> cinematicSmallDebris_{};
 	std::array<Vector3, kCinematicSmallDebrisCount> cinematicSmallDebrisVelocities_{};
 	std::array<Vector3, kCinematicSmallDebrisCount> cinematicSmallDebrisAngularVelocities_{};
 	std::array<bool, kCinematicSmallDebrisCount> cinematicSmallDebrisResting_{};
@@ -213,25 +213,25 @@ private:
     std::array<float, 2> miniTurretYaws_{};
     std::array<float, 2> miniTurretPitches_{};
     // 大型砲は砲身だけを分離し、砲座と装甲箱を船体に固定する。
-    std::array<std::unique_ptr<Object3d>, 3> mainTurrets_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 3> mainTurrets_;
     // 上部ミニ連装砲は、横旋回する台座と上下旋回する砲身を分離する。
-    std::array<std::unique_ptr<Object3d>, 2> miniTurretBases_;
-    std::array<std::unique_ptr<Object3d>, 2> miniTurretBarrels_;
-    std::unique_ptr<Object3d> machineGunTurret_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 2> miniTurretBases_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 2> miniTurretBarrels_;
+    std::unique_ptr<CG2::Engine::Object3d> machineGunTurret_;
     // 艦首側の中央・左右砲台。
-    std::array<std::unique_ptr<Object3d>, 3> forwardTurrets_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 3> forwardTurrets_;
     // すべての砲台で共有する部位耐久値と破壊状態。
     std::array<int, kTurretCount> turretHP_{};
     std::array<bool, kTurretCount> turretDestroyed_{};
     // 後部中央と左右の長方形パネルに対応する、常時点火の推進炎。
-    std::array<std::unique_ptr<Trail>, kMaxRearThrusters> rearThrusterTrails_;
-    std::array<std::unique_ptr<Object3d>, kMaxRearThrusters> rearThrusterObjects_;
-    std::array<std::unique_ptr<Object3d>, kMaxRearThrusters> rearThrusterFlareObjects_;
+    std::array<std::unique_ptr<CG2::Engine::Trail>, kMaxRearThrusters> rearThrusterTrails_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, kMaxRearThrusters> rearThrusterObjects_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, kMaxRearThrusters> rearThrusterFlareObjects_;
     std::array<Vector3, kMaxRearThrusters> rearThrusterOrigins_{};
     // 左右の船体側面で、各装甲板の端から中央へ展開するシールド。
-    std::array<std::unique_ptr<Object3d>, 4> sideShieldSegments_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 4> sideShieldSegments_;
     // OBJ から船体本体を切り出した、左右の長い側面装甲板。
-    std::array<std::unique_ptr<Object3d>, kSideShieldGeneratorCount> sideShieldGenerators_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, kSideShieldGeneratorCount> sideShieldGenerators_;
     std::array<int, kSideShieldGeneratorCount> sideShieldGeneratorHP_{};
     std::array<bool, kSideShieldGeneratorCount> sideShieldGeneratorDestroyed_{};
     SideShieldState sideShieldState_ = SideShieldState::Charging;

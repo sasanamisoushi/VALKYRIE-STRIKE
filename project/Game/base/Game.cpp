@@ -34,70 +34,70 @@ namespace {
 
 void Game::Initialize() {
 
-	Framework::Initialize();
+	CG2::Engine::Framework::Initialize();
 
 	// ゲーム用HUDの描画とは独立した、開発用パネルの表示状態。
-	ImGuiManager::SetVisible(showImGui_);
+	CG2::Engine::ImGuiManager::SetVisible(showImGui_);
 
-	renderWidth_ = static_cast<uint32_t>(WinApp::GetClientWidth());
-	renderHeight_ = static_cast<uint32_t>(WinApp::GetClientHeight());
+	renderWidth_ = static_cast<uint32_t>(CG2::Engine::WinApp::GetClientWidth());
+	renderHeight_ = static_cast<uint32_t>(CG2::Engine::WinApp::GetClientHeight());
 
 	// RenderTextureの生成と初期化
-	renderTexture_ = std::make_unique<RenderTexture>();
+	renderTexture_ = std::make_unique<CG2::Engine::RenderTexture>();
 	renderTexture_->Initialize(renderWidth_, renderHeight_);
 
 	// ポストエフェクト用テクスチャも初期化
-	postEffectTexture_ = std::make_unique<RenderTexture>();
+	postEffectTexture_ = std::make_unique<CG2::Engine::RenderTexture>();
 	postEffectTexture_->Initialize(renderWidth_, renderHeight_);
 
 
-	postEffect_ = std::make_unique<PostEffect>();
+	postEffect_ = std::make_unique<CG2::Engine::PostEffect>();
 	postEffect_->Initialize();
 
 	// 深度バッファのSRVを作成する！
-	depthSrvIndex_ = SrvManager::GetInstance()->Allocate();
-	DirectXCommon::GetInstance()->CreateDepthSrv(SrvManager::GetInstance()->GetCPUDescriptorHandle(depthSrvIndex_));
+	depthSrvIndex_ = CG2::Engine::SrvManager::GetInstance()->Allocate();
+	CG2::Engine::DirectXCommon::GetInstance()->CreateDepthSrv(CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(depthSrvIndex_));
 
 	//シーンファクトリーを生成
 	sceneFactory_ = std::make_unique<SceneFactory>();
 
 	//マネージャーにファクトリーをセット
-	SceneManager::GetInstance()->SetSceneFactory(sceneFactory_.get());
+	CG2::Engine::SceneManager::GetInstance()->SetSceneFactory(sceneFactory_.get());
 
 	// 通常起動はタイトル画面から開始する。検証専用の起動だけは専用シーンを直接開く。
 	const char *initialScene = "TITLE";
 	if (ShouldStartCodexDemoScene()) {
 		initialScene = "CODEX_DEMO";
 	}
-	SceneManager::GetInstance()->ChangeScene(initialScene);
+	CG2::Engine::SceneManager::GetInstance()->ChangeScene(initialScene);
 
 	// ノイズ画像を2種類とも読み込んでおく
-	TextureManager::GetInstance()->LoadTexture("resources/noise0.png");
-	TextureManager::GetInstance()->LoadTexture("resources/noise1.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/noise0.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/noise1.png");
 }
 
 void Game::Finalize() {
 
 	
-	Input::GetInstance()->SetMouseCursorClipEnabled(false);
+	CG2::Engine::Input::GetInstance()->SetMouseCursorClipEnabled(false);
 
-	SceneManager::GetInstance()->Finalize();
+	CG2::Engine::SceneManager::GetInstance()->Finalize();
 
 	//３Dモデルマネージャ・SRVマネージャの終了処理
-	ModelManager::GetInstance()->Finalize();
-	SrvManager::GetInstance()->Finalize();
+	CG2::Engine::ModelManager::GetInstance()->Finalize();
+	CG2::Engine::SrvManager::GetInstance()->Finalize();
 
-	Framework::Finalize();
+	CG2::Engine::Framework::Finalize();
 	FinalizeWindow();
 	
 }
 
 void Game::Update() {
 
-	Framework::Update();
+	CG2::Engine::Framework::Update();
 	HandleResize();
 	// シーン側が明示的に有効にした通常プレイ以外では、画面外へのカーソル移動を許可する。
-	Input::GetInstance()->SetMouseCursorClipEnabled(false);
+	CG2::Engine::Input::GetInstance()->SetMouseCursorClipEnabled(false);
 	// タイトル・ポーズ・ゲームオーバーなど、マウスを使わない画面ではカーソルを隠す。
 	// 編集UIを開いている間だけOSカーソルを表示する。
 	SetCursorVisible(showImGui_);
@@ -112,7 +112,7 @@ void Game::Update() {
 	// これならVisual Studioからの起動時やImGuiの入力捕捉中でも取りこぼさない。
 	if (ConsumeF1Pressed()) {
 		showImGui_ = !showImGui_;
-		ImGuiManager::SetVisible(showImGui_);
+		CG2::Engine::ImGuiManager::SetVisible(showImGui_);
 	}
 
 	if (showImGui_) {
@@ -122,20 +122,20 @@ void Game::Update() {
 
 		postEffect_->DrawImGui();
 	} else {
-		FlyCamera::SetGameViewHovered(false);
-		Input::GetInstance()->ClearMouseCursorClipRect();
+		CG2::Engine::FlyCamera::SetGameViewHovered(false);
+		CG2::Engine::Input::GetInstance()->ClearMouseCursorClipRect();
 	}
 #endif
 
 	// ポストエフェクトの更新（自動再生などを計算）
 	postEffect_->Update();
 
-	SceneManager::GetInstance()->Update();
+	CG2::Engine::SceneManager::GetInstance()->Update();
 }
 
 void Game::HandleResize() {
-	uint32_t width = static_cast<uint32_t>(WinApp::GetClientWidth());
-	uint32_t height = static_cast<uint32_t>(WinApp::GetClientHeight());
+	uint32_t width = static_cast<uint32_t>(CG2::Engine::WinApp::GetClientWidth());
+	uint32_t height = static_cast<uint32_t>(CG2::Engine::WinApp::GetClientHeight());
 	if (width == 0 || height == 0) {
 		return;
 	}
@@ -143,10 +143,10 @@ void Game::HandleResize() {
 		return;
 	}
 
-	DirectXCommon::GetInstance()->Resize(static_cast<int32_t>(width), static_cast<int32_t>(height));
+	CG2::Engine::DirectXCommon::GetInstance()->Resize(static_cast<int32_t>(width), static_cast<int32_t>(height));
 	renderTexture_->Resize(width, height);
 	postEffectTexture_->Resize(width, height);
-	DirectXCommon::GetInstance()->CreateDepthSrv(SrvManager::GetInstance()->GetCPUDescriptorHandle(depthSrvIndex_));
+	CG2::Engine::DirectXCommon::GetInstance()->CreateDepthSrv(CG2::Engine::SrvManager::GetInstance()->GetCPUDescriptorHandle(depthSrvIndex_));
 
 	renderWidth_ = width;
 	renderHeight_ = height;
@@ -182,10 +182,10 @@ void Game::Draw() {
 		bool isMouseInGameView =
 			io.MousePos.x >= imageMin.x && io.MousePos.x <= imageMax.x &&
 			io.MousePos.y >= imageMin.y && io.MousePos.y <= imageMax.y;
-		FlyCamera::SetGameViewBounds(imageMin.x, imageMin.y, imageMax.x, imageMax.y);
-		Input::GetInstance()->SetMouseCursorClipRect(imageMin.x, imageMin.y, imageMax.x, imageMax.y);
-		FlyCamera::SetGameViewHovered(isMouseInGameView);
-		FlyCamera::SubmitGameViewMouseInput(
+		CG2::Engine::FlyCamera::SetGameViewBounds(imageMin.x, imageMin.y, imageMax.x, imageMax.y);
+		CG2::Engine::Input::GetInstance()->SetMouseCursorClipRect(imageMin.x, imageMin.y, imageMax.x, imageMax.y);
+		CG2::Engine::FlyCamera::SetGameViewHovered(isMouseInGameView);
+		CG2::Engine::FlyCamera::SubmitGameViewMouseInput(
 			isMouseInGameView,
 			ImGui::IsMouseClicked(ImGuiMouseButton_Right),
 			ImGui::IsMouseClicked(ImGuiMouseButton_Middle),
@@ -203,8 +203,8 @@ void Game::Draw() {
 	// 1. オフスクリーン描画：3Dシーンを1枚目「renderTexture_」に録画！
 	// ==========================================
 	renderTexture_->Transition(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	DirectXCommon::GetInstance()->PreDraw(SrvManager::GetInstance(), renderTexture_->GetRtvHandle());
-	SceneManager::GetInstance()->Draw();
+	CG2::Engine::DirectXCommon::GetInstance()->PreDraw(CG2::Engine::SrvManager::GetInstance(), renderTexture_->GetRtvHandle());
+	CG2::Engine::SceneManager::GetInstance()->Draw();
 	renderTexture_->Transition(D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 	// ==========================================
@@ -214,65 +214,65 @@ void Game::Draw() {
 	if (showImGui_) {
 		// ImGuiあり：ポストエフェクトを 2枚目「postEffectTexture_」に描画する
 		postEffectTexture_->Transition(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
-		DirectXCommon::GetInstance()->PreDraw(SrvManager::GetInstance(), postEffectTexture_->GetRtvHandle());
+		CG2::Engine::DirectXCommon::GetInstance()->PreDraw(CG2::Engine::SrvManager::GetInstance(), postEffectTexture_->GetRtvHandle());
 
 		// 深度バッファをSRV（読み込み）に切り替え（読み込み）に切り替え
-		DirectXCommon::GetInstance()->SetDepthStateToSRV();
+		CG2::Engine::DirectXCommon::GetInstance()->SetDepthStateToSRV();
 
-		auto noise0Handle = TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise0.png");
-		auto noise1Handle = TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise1.png");
+		auto noise0Handle = CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise0.png");
+		auto noise1Handle = CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise1.png");
 
 		// 1枚目(renderTexture_)を入力にして、2枚目にポストエフェクトをかける！
 		postEffect_->Draw(
 			renderTexture_->GetSrvHandle(),
-			SrvManager::GetInstance()->GetGPUDescriptorHandle(depthSrvIndex_),
+			CG2::Engine::SrvManager::GetInstance()->GetGPUDescriptorHandle(depthSrvIndex_),
 			noise0Handle,
 			noise1Handle
 		);
 		postEffectTexture_->Transition(D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		// 深度バッファをDSV（書き込み）に戻す
-		DirectXCommon::GetInstance()->SetDepthStateToDSV();
+		CG2::Engine::DirectXCommon::GetInstance()->SetDepthStateToDSV();
 
 		// ==========================================
 		// 3. 実際の画面（スワップチェーン）への描画 (ImGui経由)
 		// ==========================================
-		DirectXCommon::GetInstance()->PreDrawSwapchain();
+		CG2::Engine::DirectXCommon::GetInstance()->PreDrawSwapchain();
 
 
 		// ImGuiの描画コマンドを確定して、コマンドリストに積む
-		EndUiFrame(DirectXCommon::GetInstance()->GetCommandList());
+		EndUiFrame(CG2::Engine::DirectXCommon::GetInstance()->GetCommandList());
 	} else 
 #endif
 	{
-		Input::GetInstance()->ClearMouseCursorClipRect();
+		CG2::Engine::Input::GetInstance()->ClearMouseCursorClipRect();
 		// ImGuiなし（または非表示）：ポストエフェクトを直接スワップチェーンに描画する
-		DirectXCommon::GetInstance()->PreDrawSwapchain();
+		CG2::Engine::DirectXCommon::GetInstance()->PreDrawSwapchain();
 
 		// 深度バッファをSRV（読み込み）に切り替え
-		DirectXCommon::GetInstance()->SetDepthStateToSRV();
+		CG2::Engine::DirectXCommon::GetInstance()->SetDepthStateToSRV();
 
-		auto noise0Handle = TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise0.png");
-		auto noise1Handle = TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise1.png");
+		auto noise0Handle = CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise0.png");
+		auto noise1Handle = CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU("resources/noise1.png");
 
 		// 1枚目(renderTexture_)を入力にして、スワップチェーンに直接描画！
 		postEffect_->Draw(
 			renderTexture_->GetSrvHandle(),
-			SrvManager::GetInstance()->GetGPUDescriptorHandle(depthSrvIndex_),
+			CG2::Engine::SrvManager::GetInstance()->GetGPUDescriptorHandle(depthSrvIndex_),
 			noise0Handle,
 			noise1Handle
 		);
 
 		// 深度バッファをDSV（書き込み）に戻す
-		DirectXCommon::GetInstance()->SetDepthStateToDSV();
+		CG2::Engine::DirectXCommon::GetInstance()->SetDepthStateToDSV();
 
 #ifdef CG2_ENABLE_GAME_UI
 		// 通常プレイ用の HUD オーバーレイをスワップチェーンへ重ねる。
-		EndUiFrame(DirectXCommon::GetInstance()->GetCommandList());
+		EndUiFrame(CG2::Engine::DirectXCommon::GetInstance()->GetCommandList());
 #endif
 	}
 
 	//描画後処理
-	DirectXCommon::GetInstance()->PostDraw();
+	CG2::Engine::DirectXCommon::GetInstance()->PostDraw();
 
 }

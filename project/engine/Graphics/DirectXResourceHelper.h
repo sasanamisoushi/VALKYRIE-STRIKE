@@ -6,6 +6,7 @@
 #include <wrl.h>
 #include "externals/DirectXTex/DirectXTex.h"
 
+namespace CG2::Engine {
 // DirectX12 のシェーダーコンパイル・バッファ／テクスチャリソース生成と転送を担うヘルパー。
 class DirectXResourceHelper {
 public:
@@ -33,3 +34,4 @@ public:
 
 	static DirectX::ScratchImage LoadTexture(const std::string& filePath);
 };
+}

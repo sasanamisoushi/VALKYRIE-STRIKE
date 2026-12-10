@@ -7,14 +7,15 @@
 #include <externals/imgui/imgui.h>
 
 #ifdef ENABLE_IMGUI
-void EnvironmentRenderer::DrawVisibilityControls(const SimulationControlPanel& panel, DebugDisplayControlsContext controls) {
-	controls.showSkybox = showSkybox_;
-	controls.showParticles = showParticles_;
-	controls.showCylinder = showCylinder_;
-	controls.showPartialRing = showPartialRing_;
-	controls.showNormalRing = showNormalRing_;
-	const auto applyScene = controls.apply;
-	controls.apply = [this, applyScene](const DebugDisplayControlsContext& settings) {
+void EnvironmentRenderer::DrawVisibilityControls(const SimulationControlPanel& panel, const DebugDisplayControlsContext& controls) {
+	DebugDisplayControlsContext mergedControls = controls;
+	mergedControls.showSkybox = showSkybox_;
+	mergedControls.showParticles = showParticles_;
+	mergedControls.showCylinder = showCylinder_;
+	mergedControls.showPartialRing = showPartialRing_;
+	mergedControls.showNormalRing = showNormalRing_;
+	const auto applyScene = mergedControls.apply;
+	mergedControls.apply = [this, applyScene](const DebugDisplayControlsContext& settings) {
 		showSkybox_ = settings.showSkybox;
 		showParticles_ = settings.showParticles;
 		showCylinder_ = settings.showCylinder;
@@ -22,7 +23,7 @@ void EnvironmentRenderer::DrawVisibilityControls(const SimulationControlPanel& p
 		showNormalRing_ = settings.showNormalRing;
 		if (applyScene) applyScene(settings);
 	};
-	panel.DrawDebugDisplayControls(controls);
+	panel.DrawDebugDisplayControls(mergedControls);
 }
 
 void EnvironmentRenderer::DrawGeometrySettings() {
@@ -48,7 +49,7 @@ void EnvironmentRenderer::DrawGeometrySettings() {
 	if (ImGui::Checkbox("Flip UV", &cylinderIsUvFlipped_)) cChanged = true;
 
 	if (myCylinder_ && cChanged) {
-		Model *model = myCylinder_->GetModel();
+		CG2::Engine::Model *model = myCylinder_->GetModel();
 		if (model) {
 			model->InitializeCylinder(model->GetModelCommon(),
 				cylinderSubdivision_, cylinderVerticalSubdivision_,
@@ -77,7 +78,7 @@ void EnvironmentRenderer::DrawGeometrySettings() {
 	if (ImGui::SliderFloat("Fade Angle", &prFadeAngle_, 0.0f, 180.0f)) pRingChanged = true;
 
 	if (pRingChanged && myPartialRing_) {
-		Model *model = myPartialRing_->GetModel();
+		CG2::Engine::Model *model = myPartialRing_->GetModel();
 		if (model) {
 			model->InitializeRing(
 				model->GetModelCommon(), prSubdivision_, prOuterRadius_, prInnerRadius_,
@@ -94,38 +95,38 @@ EnvironmentRenderer::EnvironmentRenderer() {
 }
 
 void EnvironmentRenderer::Initialize() {
-	skybox_ = std::make_unique<Skybox>();
+	skybox_ = std::make_unique<CG2::Engine::Skybox>();
 	skybox_->Initialize("resources/SkyBox.dds");
 
-	particleManager_ = std::make_unique<ParticleManager>();
-	particleManager_->Initialize(DirectXCommon::GetInstance());
+	particleManager_ = std::make_unique<CG2::Engine::ParticleManager>();
+	particleManager_->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
-	particleEmitter_ = std::make_unique<ParticleEmitter>("emitter1", Vector3{0.0f, 0.0f, 0.0f}, particleManager_.get());
+	particleEmitter_ = std::make_unique<CG2::Engine::ParticleEmitter>("emitter1", Vector3{0.0f, 0.0f, 0.0f}, particleManager_.get());
 
-	missileTrail_ = std::make_unique<Trail>();
+	missileTrail_ = std::make_unique<CG2::Engine::Trail>();
 	missileTrail_->Initialize(60);
 	
-	trailObject_ = std::make_unique<Object3d>();
-	trailObject_->Initialize(Object3dCommon::GetInstance());
+	trailObject_ = std::make_unique<CG2::Engine::Object3d>();
+	trailObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 
-	myRing_ = std::make_unique<Primitive>();
-	myRing_->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Ring);
+	myRing_ = std::make_unique<CG2::Engine::Primitive>();
+	myRing_->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Ring);
 	myRing_->SetTranslate({ 0.0f, 0.0f, 0.0f });
 
-	myPartialRing_ = std::make_unique<Primitive>();
-	myPartialRing_->Initialize(Object3dCommon::GetInstance(), PrimitiveType::PartialRing);
+	myPartialRing_ = std::make_unique<CG2::Engine::Primitive>();
+	myPartialRing_->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::PartialRing);
 	myPartialRing_->SetTranslate({ 0.0f, 0.0f, 0.0f });
 
-	myCylinder_ = std::make_unique<Primitive>();
-	myCylinder_->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Cylinder);
+	myCylinder_ = std::make_unique<CG2::Engine::Primitive>();
+	myCylinder_->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Cylinder);
 	myCylinder_->SetTranslate({ 0.0f, 0.0f, 0.0f });
 	myCylinder_->SetScale({ 2.0f, 2.0f, 2.0f });
 
-	boundaryAlertPlane_ = std::make_unique<Primitive>();
-	boundaryAlertPlane_->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Plane);
+	boundaryAlertPlane_ = std::make_unique<CG2::Engine::Primitive>();
+	boundaryAlertPlane_->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Plane);
 }
 
-void EnvironmentRenderer::Update(Camera* camera, bool advanceEffects) {
+void EnvironmentRenderer::Update(CG2::Engine::Camera* camera, bool advanceEffects) {
 if (skybox_ && showSkybox_) {
 		skybox_->Update(camera);
 	}
@@ -133,19 +134,19 @@ if (skybox_ && showSkybox_) {
 	if (myRing_ && showNormalRing_) {
 
 		if (advanceEffects) {
-			ringTime += 0.05f;
+			ringTime_ += 0.05f;
 		}
 
 		myRing_->SetRotate({ 0.0f, 0.0f, 0.0f });
 		myRing_->SetScale({ 2.0f, 2.0f, 1.0f });
 
-		Model* ringModel = myRing_->GetModel();
+		CG2::Engine::Model* ringModel = myRing_->GetModel();
 		if (ringModel) {
-			Vector3 uvScale = { 10.0f, 1.0f, 1.0f }; 
+			Vector3 uvScale = { 10.0f, 1.0f, 1.0f };
 			Vector3 uvRotate = { 0.0f, 0.0f, 0.0f };
-			Vector3 uvTranslate = { ringTime * 0.1f, 0.0f, 0.0f }; 
-			
-			MyMath math;
+			Vector3 uvTranslate = { ringTime_ * 0.1f, 0.0f, 0.0f };
+
+			CG2::Engine::MyMath math;
 			Matrix4x4 uvTransform = math.MakeAffineMatrix(uvScale, uvRotate, uvTranslate);
 			ringModel->SetUvTransform(uvTransform);
 		}
@@ -155,19 +156,19 @@ if (skybox_ && showSkybox_) {
 	if (myPartialRing_ && showPartialRing_) {
 
 		if (advanceEffects) {
-			pRingTime += 0.05f;
+			pRingTime_ += 0.05f;
 		}
 
-		myPartialRing_->SetRotate({ 0.0f, 0.0f, pRingTime * -0.5f });
+		myPartialRing_->SetRotate({ 0.0f, 0.0f, pRingTime_ * -0.5f });
 		myPartialRing_->SetScale({ 2.0f, 2.0f, 1.0f });
 
-		Model* pRingModel = myPartialRing_->GetModel();
+		CG2::Engine::Model* pRingModel = myPartialRing_->GetModel();
 		if (pRingModel) {
 			Vector3 uvScale = { 1.0f, 10.0f, 1.0f };
 			Vector3 uvRotate = { 0.0f, 0.0f, 0.0f };
-			Vector3 uvTranslate = { 0.0f, pRingTime * 0.1f, 0.0f }; 
-			
-			MyMath math;
+			Vector3 uvTranslate = { 0.0f, pRingTime_ * 0.1f, 0.0f };
+
+			CG2::Engine::MyMath math;
 			Matrix4x4 uvTransform = math.MakeAffineMatrix(uvScale, uvRotate, uvTranslate);
 			pRingModel->SetUvTransform(uvTransform);
 		}
@@ -180,13 +181,13 @@ if (skybox_ && showSkybox_) {
 			cylinderUVOffset_[1] += cylinderUVScrollSpeed_[1];
 		}
 
-		Model* cModel = myCylinder_->GetModel();
+		CG2::Engine::Model* cModel = myCylinder_->GetModel();
 		if (cModel) {
 			Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
 			Vector3 uvRotate = { 0.0f, 0.0f, 0.0f };
 			Vector3 uvTranslate = { cylinderUVOffset_[0], cylinderUVOffset_[1], 0.0f };
 			
-			MyMath math;
+			CG2::Engine::MyMath math;
 			Matrix4x4 uvTransform = math.MakeAffineMatrix(uvScale, uvRotate, uvTranslate);
 			cModel->SetUvTransform(uvTransform);
 			cModel->SetAlphaReference(cylinderAlphaReference_);
@@ -216,7 +217,7 @@ void EnvironmentRenderer::Draw() {
 		// trailObject draws the trail
 	}
 
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	if (myRing_ && showNormalRing_) myRing_->Draw();
 	if (myPartialRing_ && showPartialRing_) myPartialRing_->Draw();
 	if (myCylinder_ && showCylinder_) myCylinder_->Draw();

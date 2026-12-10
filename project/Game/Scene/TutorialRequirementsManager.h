@@ -21,7 +21,7 @@ struct TutorialRequirements {
 class TutorialRequirementsManager {
 public:
 	const TutorialRequirements& Get() const { return requirements_; }
-	void Set(TutorialRequirements requirements);
+	void Set(const TutorialRequirements& requirements);
 	void Reset();
 	bool Load(const std::string& filePath);
 	bool Save(const std::string& filePath) const;

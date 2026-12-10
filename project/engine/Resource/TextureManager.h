@@ -8,8 +8,8 @@
 #include <unordered_map>
 #include "engine/Graphics/SrvManager.h"
 
+namespace CG2::Engine {
 class DirectXCommon;
-
 class TextureManager {
 public:
 	//シングルトンインスタンスの取得
@@ -19,7 +19,7 @@ public:
 	void Finalize();
 
 	//初期化
-	void Initialize(DirectXCommon *common,SrvManager* srvManager);
+	void Initialize(CG2::Engine::DirectXCommon *common, CG2::Engine::SrvManager* srvManager);
 
 	//テクスチャファイルの読み込み
 	void LoadTexture(const std::string &filePath);
@@ -62,16 +62,19 @@ private:
 	};
 
 	//テクスチャデータ
+	const TextureData *FindTextureData(const std::string &filePath) const;
+
 	std::unordered_map<std::string,TextureData> textureDatas;
 
-	DirectXCommon *dxCommon = nullptr;
+	CG2::Engine::DirectXCommon *dxCommon = nullptr;
 
-	StringUtility su;
+	CG2::Engine::StringUtility su;
 
 	//SRVインデックスの開始番号
 	static uint32_t kSRVIndexTop;
 
-	SrvManager *srvManager = nullptr;
+	CG2::Engine::SrvManager *srvManager = nullptr;
 	
 };
+}
 

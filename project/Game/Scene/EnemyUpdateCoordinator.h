@@ -22,10 +22,10 @@ class Enemy;
 class EnemyBulletManager;
 class EnemyEventManager;
 class EnemySpawnManager;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 class GroundEnemy;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class SongState;
 class TitleBackgroundEnemyState;
@@ -36,15 +36,15 @@ struct EnemyBehaviorUpdateContext {
 	bool isAutoFlightMode = false;
 	int bossMaxActiveMinions = 0;
 	Player* player = nullptr;
-	ObjectView<Enemy> enemies;
-	ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::ObjectView<Enemy> enemies;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
 	EnemyBulletManager* enemyBulletManager = nullptr;
-	ExplosionManager* explosionManager = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ExplosionManager* explosionManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	CombatAlertState* combatAlertState = nullptr;
 	std::function<void(GroundEnemy&)> onGroundEnemyNormalShotDefeat;
 	std::function<void(GroundEnemy&)> onGroundEnemyHomingMissileDefeat;
-	std::function<ObjectView<Enemy>(Boss&)> spawnBossMinions;
+	std::function<CG2::Engine::ObjectView<Enemy>(Boss&)> spawnBossMinions;
 };
 
 // 敵更新・撃破処理・ボス進行の3責務を明確に分けて統括する。

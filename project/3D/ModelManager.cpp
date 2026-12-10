@@ -1,5 +1,7 @@
 #include "ModelManager.h"
 
+namespace CG2::Engine {
+
 std::unique_ptr<ModelManager> ModelManager::instance = nullptr;
 
 ModelManager *ModelManager::GetInstance() {
@@ -14,7 +16,7 @@ void ModelManager::Finalize() {
 	instance.reset();
 }
 
-void ModelManager::Initialize(DirectXCommon *dxCommon) {
+void ModelManager::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
 
 	modelCommon = std::make_unique<ModelCommon>();
 	modelCommon->Initialize(dxCommon);
@@ -144,3 +146,5 @@ void ModelManager::CreateTrailModel(const std::string &modelName) {
 	newModel->InitializeTrail(modelCommon.get());
 	models.insert(std::make_pair(modelName, std::move(newModel)));
 }
+
+} // namespace CG2::Engine

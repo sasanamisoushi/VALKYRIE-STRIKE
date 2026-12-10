@@ -189,7 +189,7 @@ bool TryLoadModelFile(const std::string& modelFile) {
 		return false;
 	}
 
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	if (modelManager->FindModel(modelFile) != nullptr) {
 		return true;
 	}
@@ -312,7 +312,7 @@ bool EditorReceiver::Update(Player *player, std::list<std::unique_ptr<Enemy>> &e
 	try {
 		json root = json::parse(jsonStr);
 #ifdef CG2_ENABLE_STAGE_VALIDATION
-		const StageValidation::Report &validationReport = StageValidation::ValidateSceneJson(root, "Blender realtime data");
+		const CG2::Engine::StageValidation::Report &validationReport = CG2::Engine::StageValidation::ValidateSceneJson(root, "Blender realtime data");
 		if (validationReport.HasErrors()) {
 			return false;
 		}
@@ -435,7 +435,7 @@ bool EditorReceiver::Update(Player *player, std::list<std::unique_ptr<Enemy>> &e
 		}
 	} catch (const std::exception &e) {
 #ifdef CG2_ENABLE_STAGE_VALIDATION
-		StageValidation::SetErrorReport("Blender realtime data", "JSON の解析に失敗しました: " + std::string(e.what()));
+		CG2::Engine::StageValidation::SetErrorReport("Blender realtime data", "JSON の解析に失敗しました: " + std::string(e.what()));
 #else
 		(void)e;
 #endif

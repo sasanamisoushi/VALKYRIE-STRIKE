@@ -9,6 +9,7 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 
+namespace CG2::Engine {
 //音声データ
 struct SoundData {
 	//波形フォーマット
@@ -59,6 +60,7 @@ public:
 	// アプリ全体の音量（0.0: ミュート / 1.0: 通常）
 	void SetMasterVolume(float volume);
 	float GetMasterVolume() const { return masterVolume_; }
+	bool IsAudioAvailable() const { return xAudio2_ != nullptr && masterVoice_ != nullptr; }
 
 	//音声データの解放
 	void UnloadWave(SoundData &soundData);
@@ -79,8 +81,11 @@ private:
 
 	//XAudio2のインターフェース
 	Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
-	IXAudio2MasteringVoice *masterVoice_=nullptr;
+	IXAudio2MasteringVoice *masterVoice_ = nullptr;
 	float masterVolume_ = 1.0f;
+	bool comInitialized_ = false;
+	bool mfInitialized_ = false;
 
 };
+}
 

@@ -25,7 +25,7 @@ Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
 	return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
 }
 
-void EmitDebrisBlackSmoke(Boss* boss, ParticleManager* particles, bool groundedWreckageOnly = false) {
+void EmitDebrisBlackSmoke(Boss* boss, CG2::Engine::ParticleManager* particles, bool groundedWreckageOnly = false) {
 	if (!boss || !particles) {
 		return;
 	}
@@ -125,10 +125,10 @@ bool BossClearSequenceController::TryBegin(
 bool BossClearSequenceController::Update(
 	bool isPaused,
 	std::list<std::unique_ptr<Enemy>>& enemies,
-	ObjectView<const Obstacle> obstacles,
+	CG2::Engine::ObjectView<const Obstacle> obstacles,
 	Player* player,
-	ExplosionManager* explosionManager,
-	ParticleManager* particles,
+	CG2::Engine::ExplosionManager* explosionManager,
+	CG2::Engine::ParticleManager* particles,
 	const std::function<void(Enemy*)>& clearEnemyReferences) {
 	if (!phaseState_.IsActive()) {
 		return false;
@@ -241,7 +241,7 @@ bool BossClearSequenceController::Update(
 				const auto& tris = obstacle->GetWorldTriangles();
 				Vector3 pushOut{};
 				for (size_t triIdx : nearbyIndices) {
-					if (triIdx < tris.size() && MyMath::IsCollision(bossCrashSphere, tris[triIdx], pushOut)) {
+					if (triIdx < tris.size() && CG2::Engine::MyMath::IsCollision(bossCrashSphere, tris[triIdx], pushOut)) {
 						hitTerrain = true;
 						wreckageRestY = (std::max)({ tris[triIdx].p[0].y, tris[triIdx].p[1].y, tris[triIdx].p[2].y });
 						break;
@@ -250,7 +250,7 @@ bool BossClearSequenceController::Update(
 				if (hitTerrain) {
 					break;
 				}
-			} else if (MyMath::IsCollision(bossCrashSphere, obstacle->GetOBB())) {
+			} else if (CG2::Engine::MyMath::IsCollision(bossCrashSphere, obstacle->GetOBB())) {
 				hitTerrain = true;
 				wreckageRestY = obstacle->GetOBB().center.y + obstacle->GetOBB().size.y;
 				break;
@@ -281,7 +281,7 @@ bool BossClearSequenceController::Update(
 					{ explosionCenter.x - radius, explosionCenter.y, explosionCenter.z },
 					{ explosionCenter.x, explosionCenter.y + radius * 0.5f, explosionCenter.z },
 					{ explosionCenter.x, explosionCenter.y, explosionCenter.z + radius },
-				}, ExplosionManager::EffectTarget::Boss);
+				}, CG2::Engine::ExplosionManager::EffectTarget::Boss);
 			}
 			if (particles) {
 				particles->EmitFireball("explosionCore", explosionCenter, 112,
@@ -339,7 +339,7 @@ bool BossClearSequenceController::Update(
 					anchorPos.y + camForward.y * 15.0f - 2.0f,
 					anchorPos.z + camForward.z * 15.0f - camRight.z * 7.5f,
 				},
-				MyMath::Normalize(Vector3{
+				CG2::Engine::MyMath::Normalize(Vector3{
 					camRight.x * 0.84f - camForward.x * 0.24f,
 					0.38f,
 					camRight.z * 0.84f - camForward.z * 0.24f,
@@ -407,7 +407,7 @@ bool BossClearSequenceController::Update(
 			playerPosition.z += cameraRight.z * avoidSide;
 			playerExitState_.Set(
 				playerPosition,
-				MyMath::Normalize(Vector3{
+				CG2::Engine::MyMath::Normalize(Vector3{
 					cameraRight.x * (0.90f + exitProgress * 0.08f) - cameraForward.x * 0.30f,
 					-0.22f + avoidHeight * 0.18f - exitProgress * 0.34f,
 					cameraRight.z * (0.90f + exitProgress * 0.08f) - cameraForward.z * 0.30f,

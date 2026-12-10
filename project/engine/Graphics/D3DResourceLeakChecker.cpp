@@ -4,7 +4,7 @@
 #include <dxgi1_6.h>
 #include <wrl.h>
 
-D3DResourceLeakChecker::~D3DResourceLeakChecker() {
+CG2::Engine::D3DResourceLeakChecker::~D3DResourceLeakChecker() {
 	//リソースリークチェック
 	Microsoft::WRL::ComPtr <IDXGIDebug1> debug;
 	if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&debug)))) {

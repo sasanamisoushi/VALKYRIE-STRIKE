@@ -66,7 +66,7 @@ void GroundEnemy::TakeDamage(int damage, const Vector3& hitDirection) {
 	}
 }
 
-void GroundEnemy::UpdateHitReaction(ObjectView<const Obstacle> obstacles) {
+void GroundEnemy::UpdateHitReaction(CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	MoveBy({ skidVelocity_.x, 0.0f, skidVelocity_.z });
 	skidVelocity_.x *= trackBlend_ > 0.1f ? 0.91f : 0.78f;
 	skidVelocity_.z *= trackBlend_ > 0.1f ? 0.91f : 0.78f;
@@ -207,7 +207,7 @@ void GroundEnemy::UpdateDamageGlow() {
 		glow = 0.28f + hitLean_ * 0.50f;
 	}
 
-	auto setGlow = [glow](Object3d* part) {
+	auto setGlow = [glow](CG2::Engine::Object3d* part) {
 		if (!part) return;
 		part->SetDirectionalLightAppearance(
 			glow > 0.0f ? Vector4{ 1.0f, 0.33f + glow * 0.22f, 0.06f, 1.0f } : Vector4{ 1.0f, 1.0f, 1.0f, 1.0f },

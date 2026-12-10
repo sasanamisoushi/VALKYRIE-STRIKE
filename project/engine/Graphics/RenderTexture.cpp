@@ -1,12 +1,13 @@
-﻿#include "RenderTexture.h"
+#include "RenderTexture.h"
 #include "engine/Graphics/SrvManager.h"
 #include <cassert>
 
+namespace CG2::Engine {
 void RenderTexture::Initialize(uint32_t width, uint32_t height) {
     width_ = width;
     height_ = height;
 
-    DirectXCommon *dxCommon = DirectXCommon::GetInstance();
+    CG2::Engine::DirectXCommon *dxCommon = CG2::Engine::DirectXCommon::GetInstance();
     auto device = dxCommon->GetDevice();
 
     D3D12_RESOURCE_DESC desc{};
@@ -77,7 +78,7 @@ void RenderTexture::Resize(uint32_t width, uint32_t height) {
 }
 
 void RenderTexture::Transition(D3D12_RESOURCE_STATES stateBefore, D3D12_RESOURCE_STATES stateAfter) {
-    auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+    auto commandList = CG2::Engine::DirectXCommon::GetInstance()->GetCommandList();
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
@@ -86,4 +87,5 @@ void RenderTexture::Transition(D3D12_RESOURCE_STATES stateBefore, D3D12_RESOURCE
     barrier.Transition.StateAfter = stateAfter;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     commandList->ResourceBarrier(1, &barrier);
+}
 }

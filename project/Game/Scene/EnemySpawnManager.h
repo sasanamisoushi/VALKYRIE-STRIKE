@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/Utility/ObjectView.h"
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <list>
 #include <memory>
@@ -22,15 +22,15 @@ public:
 	void SpawnFromPoint(size_t spawnPointIndex, std::vector<EnemySpawnData>& spawnData,
 		std::list<std::unique_ptr<Enemy>>& enemies, std::list<std::unique_ptr<Obstacle>>& obstacles);
 	void TriggerReinforcements(const std::string& deadEnemyName, std::vector<EnemySpawnData>& spawnData,
-		const EnemyEventManager& eventManager, ObjectView<const Enemy> enemies);
+		const EnemyEventManager& eventManager, CG2::Engine::ObjectView<const Enemy> enemies);
 	void Update(std::vector<EnemySpawnData>& spawnData, std::list<std::unique_ptr<Enemy>>& enemies,
 		std::list<std::unique_ptr<Obstacle>>& obstacles);
 	bool HasPendingSpawns() const;
 
 private:
-	bool IsSpawnPointActive(size_t spawnPointIndex, ObjectView<const Enemy> enemies) const;
+	bool IsSpawnPointActive(size_t spawnPointIndex, CG2::Engine::ObjectView<const Enemy> enemies) const;
 	void ScheduleSpawn(size_t spawnPointIndex, int delayFrames, const std::vector<EnemySpawnData>& spawnData,
-		ObjectView<const Enemy> enemies);
+		CG2::Engine::ObjectView<const Enemy> enemies);
 
 	std::vector<int> respawnTimers_;
 };

@@ -56,9 +56,9 @@ namespace {
 		const float yaw = horizontalLenSq > 0.0001f
 			? std::atan2(normalizedForward.x, normalizedForward.z)
 			: fallbackYaw;
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+		Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch));
 	}
 
 	Vector3 MakeForwardFromFlatAndPitch(const Vector3& flatForward, float pitch) {
@@ -68,14 +68,14 @@ namespace {
 		}
 
 		const float yaw = std::atan2(normalizedFlat.x, normalizedFlat.z);
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, MyMath::Normalize(MyMath::Multiply(qYaw, qPitch)));
+		Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch)));
 	}
 }
 
-void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowInput,
-	ObjectView<const Obstacle> obstacles) {
+void Player::UpdateCamera(CG2::Engine::Camera* camera, const Vector3* targetPos, bool allowInput,
+	CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	if (!camera) return;
 	// 離脱タイムライン中は捕捉対象への自動旋回より離脱方向を優先する。
 	if (transformChargeFramesRemaining_ > 0 || transformBoostFramesRemaining_ > 0) targetPos = nullptr;
@@ -357,11 +357,11 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 		Vector3 blendedOffset = Lerp(cameraFollowOffset_, desiredOffset, 0.24f);
 		const Vector3 previousArm = NormalizeOrZero(cameraFollowOffset_);
 		const Vector3 desiredArm = NormalizeOrZero(desiredOffset);
-		if (MyMath::Dot(previousArm, desiredArm) < -0.95f) {
+		if (CG2::Engine::MyMath::Dot(previousArm, desiredArm) < -0.95f) {
 			// ほぼ真逆の腕を線形補間すると方向が更新されず止まるため、横へ回り込む。
-			Vector3 side = NormalizeOrZero(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, previousArm));
+			Vector3 side = NormalizeOrZero(CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, previousArm));
 			if (LengthSq(side) <= 0.0001f) side = { 1.0f, 0.0f, 0.0f };
-			if (MyMath::Dot(side, desiredArm) < 0.0f) side = Scale(side, -1.0f);
+			if (CG2::Engine::MyMath::Dot(side, desiredArm) < 0.0f) side = Scale(side, -1.0f);
 			blendedOffset = Add(Scale(previousArm, std::cos(0.18f)), Scale(side, std::sin(0.18f)));
 		}
 		// 旋回中に直線補間で腕が縮み、機体へ寄り過ぎるのを防ぐ。
@@ -468,21 +468,21 @@ void Player::UpdateCamera(Camera* camera, const Vector3* targetPos, bool allowIn
 	Quaternion cameraRotation = MakeNoRollLookQuaternion(lookForward, fallbackCameraYaw);
 
 	if (transformCameraFramesRemaining_ > 0) {
-		cameraRotation = MyMath::Slerp(transformCameraStartRotation_, cameraRotation, cameraBlend);
+		cameraRotation = CG2::Engine::MyMath::Slerp(transformCameraStartRotation_, cameraRotation, cameraBlend);
 	}
 	// 通常操作では従来どおり注視方向を即時反映する。
 	// 変形専用の追い遅れを通常旋回へ持ち越さない。
 	cameraFollowRotation_ = wasInitialized && IsTransformCameraActive()
-		? MyMath::Normalize(MyMath::Slerp(cameraFollowRotation_, cameraRotation, 0.22f)) : cameraRotation;
+		? CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Slerp(cameraFollowRotation_, cameraRotation, 0.22f)) : cameraRotation;
 	lastCameraDirection_ = IsTransformCameraActive()
-		? MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, cameraFollowRotation_) : cameraDirection;
+		? CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, cameraFollowRotation_) : cameraDirection;
 	camera->SetTranslate(camPos);
 	camera->SetRotate({ 0, 0, 0 });
 	camera->SetQuaternion(cameraFollowRotation_);
 }
 
 Vector3 Player::GetForwardVector() const {
-	Vector3 bodyForward = MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
+	Vector3 bodyForward = CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_);
 	if (currentMode_ == PlayerMode::Fighter) {
 		return bodyForward;
 	}

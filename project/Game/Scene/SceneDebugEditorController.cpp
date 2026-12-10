@@ -27,7 +27,7 @@ Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& value, const Vector3& fallback) {
-	const float length = MyMath::Length(value);
+	const float length = CG2::Engine::MyMath::Length(value);
 	if (length <= 0.0001f) {
 		return fallback;
 	}
@@ -40,9 +40,9 @@ Quaternion MakeLookQuaternion(const Vector3& forward) {
 	const float pitch = -std::asin(clampedY);
 	const float yaw = std::atan2(normalizedForward.x, normalizedForward.z);
 
-	const Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-	const Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-	return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+	const Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+	const Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch));
 }
 }
 
@@ -56,8 +56,8 @@ void SceneDebugEditorController::ResetSelectionState() {
 }
 
 void SceneDebugEditorController::ResetCameraToPlayer(
-	FlyCamera* debugCamera,
-	const Camera* fallbackCamera,
+	CG2::Engine::FlyCamera* debugCamera,
+	const CG2::Engine::Camera* fallbackCamera,
 	const Player* player) const {
 	if (!debugCamera) {
 		return;
@@ -77,14 +77,14 @@ void SceneDebugEditorController::ResetCameraToPlayer(
 	};
 	debugCamera->SetTranslate(position);
 	debugCamera->SetQuaternion(MakeLookQuaternion(SubtractVector3(target, position)));
-	debugCamera->Camera::Update();
+	debugCamera->CG2::Engine::Camera::Update();
 }
 
 void SceneDebugEditorController::ResetCameraToStageOverview(
-	FlyCamera* debugCamera,
-	const Camera* fallbackCamera,
+	CG2::Engine::FlyCamera* debugCamera,
+	const CG2::Engine::Camera* fallbackCamera,
 	const Player* player,
-	ObjectView<const Obstacle> obstacles) const {
+	CG2::Engine::ObjectView<const Obstacle> obstacles) const {
 	if (!debugCamera) {
 		return;
 	}
@@ -118,37 +118,37 @@ void SceneDebugEditorController::ResetCameraToStageOverview(
 	debugCamera->SetFarClip((std::max)(distance * 4.0f, 3000.0f));
 	debugCamera->SetTranslate(position);
 	debugCamera->SetQuaternion(MakeLookQuaternion(SubtractVector3(target, position)));
-	debugCamera->Camera::Update();
+	debugCamera->CG2::Engine::Camera::Update();
 }
 
 void SceneDebugEditorController::TryPlaceEnemyAtGameViewMouse(
-	FlyCamera* debugCamera,
+	CG2::Engine::FlyCamera* debugCamera,
 	GamePlayUIManager* uiManager,
 	SimulationManager* simulationManager) const {
 #ifdef ENABLE_IMGUI
 	if (!uiManager || !uiManager->IsEnemyMousePlacementEnabled() || !debugCamera ||
-		!simulationManager || !ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr ||
+		!simulationManager || !CG2::Engine::ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr ||
 		!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
 		return;
 	}
 
 	Vector2 localMousePosition;
-	if (!FlyCamera::GetGameViewMousePos(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y, localMousePosition)) {
+	if (!CG2::Engine::FlyCamera::GetGameViewMousePos(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y, localMousePosition)) {
 		return;
 	}
 
 	float gameViewWidth = 0.0f;
 	float gameViewHeight = 0.0f;
-	FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
+	CG2::Engine::FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
 	if (gameViewWidth <= 0.0f || gameViewHeight <= 0.0f) {
 		return;
 	}
 
-	const Ray ray = MyMath::ScreenToRay(
+	const Ray ray = CG2::Engine::MyMath::ScreenToRay(
 		localMousePosition,
 		gameViewWidth,
 		gameViewHeight,
-		MyMath::Inverse(debugCamera->GetViewProjectionMatrix()));
+		CG2::Engine::MyMath::Inverse(debugCamera->GetViewProjectionMatrix()));
 	if (std::abs(ray.direction.y) <= 0.0001f) {
 		uiManager->SetSimulationSaveMessage("配置面と視線が平行のため、敵を配置できませんでした");
 		return;
@@ -185,7 +185,7 @@ void SceneDebugEditorController::TryPlaceEnemyAtGameViewMouse(
 }
 
 void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
-	FlyCamera* debugCamera,
+	CG2::Engine::FlyCamera* debugCamera,
 	Player* player,
 	SimulationManager* simulationManager) {
 #ifdef ENABLE_IMGUI
@@ -196,21 +196,21 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 	simulationManager->UpdateShortcuts();
 	ImGuiIO& io = ImGui::GetIO();
 	Vector2 localMousePos;
-	if (!FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, localMousePos)) {
+	if (!CG2::Engine::FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, localMousePos)) {
 		return;
 	}
 
 	if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
 		float gw = 0.0f;
 		float gh = 0.0f;
-		FlyCamera::GetGameViewSize(gw, gh);
-		Ray ray = MyMath::ScreenToRay(localMousePos, gw, gh, MyMath::Inverse(debugCamera->GetViewProjectionMatrix()));
+		CG2::Engine::FlyCamera::GetGameViewSize(gw, gh);
+		Ray ray = CG2::Engine::MyMath::ScreenToRay(localMousePos, gw, gh, CG2::Engine::MyMath::Inverse(debugCamera->GetViewProjectionMatrix()));
 
 		float closestDist = 999999.0f;
 		std::string closestBone;
 
 		if (player) {
-			const Skeleton& playerSkeleton = player->GetSkeleton();
+			const CG2::Engine::Skeleton& playerSkeleton = player->GetSkeleton();
 			for (const auto& joint : playerSkeleton.joints) {
 				Vector3 pos = {
 					joint.skeletonSpaceMatrix.m[3][0],
@@ -221,8 +221,8 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 				Vector3 currentScale = { 1.0f, 1.0f, 1.0f };
 				if (player->GetObject3d()) {
 					currentScale = player->GetObject3d()->GetScale();
-					Matrix4x4 worldMat = MyMath::MakeAffineMatrix(currentScale, player->GetQuaternion(), player->GetPosition());
-					pos = MyMath::Transform(pos, worldMat);
+					Matrix4x4 worldMat = CG2::Engine::MyMath::MakeAffineMatrix(currentScale, player->GetQuaternion(), player->GetPosition());
+					pos = CG2::Engine::MyMath::Transform(pos, worldMat);
 				}
 
 				Sphere s;
@@ -230,7 +230,7 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 				s.radius = 0.5f * currentScale.x;
 
 				float dist = 0.0f;
-				if (MyMath::IntersectRaySphere(ray, s, &dist)) {
+				if (CG2::Engine::MyMath::IntersectRaySphere(ray, s, &dist)) {
 					if (dist < closestDist) {
 						closestDist = dist;
 						closestBone = joint.name;
@@ -277,7 +277,7 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 
 		if (isBoxSelecting_) {
 			Vector2 dragMousePos;
-			if (FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, dragMousePos)) {
+			if (CG2::Engine::FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, dragMousePos)) {
 				boxSelectEndPos_ = dragMousePos;
 			}
 		} else if (isDraggingBone_ && !selBones.empty()) {
@@ -306,9 +306,9 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 			if (maxX - minX > 2.0f && maxY - minY > 2.0f && player) {
 				float gw = 0.0f;
 				float gh = 0.0f;
-				FlyCamera::GetGameViewSize(gw, gh);
+				CG2::Engine::FlyCamera::GetGameViewSize(gw, gh);
 				const Matrix4x4 vpMat = debugCamera->GetViewProjectionMatrix();
-				const Skeleton& playerSkeleton = player->GetSkeleton();
+				const CG2::Engine::Skeleton& playerSkeleton = player->GetSkeleton();
 
 				for (const auto& joint : playerSkeleton.joints) {
 					Vector3 pos = {
@@ -319,11 +319,11 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 
 					if (player->GetObject3d()) {
 						const Vector3 currentScale = player->GetObject3d()->GetScale();
-						const Matrix4x4 worldMat = MyMath::MakeAffineMatrix(currentScale, player->GetQuaternion(), player->GetPosition());
-						pos = MyMath::Transform(pos, worldMat);
+						const Matrix4x4 worldMat = CG2::Engine::MyMath::MakeAffineMatrix(currentScale, player->GetQuaternion(), player->GetPosition());
+						pos = CG2::Engine::MyMath::Transform(pos, worldMat);
 					}
 
-					const Vector3 screenPos = MyMath::WorldToScreen(pos, vpMat, gw, gh);
+					const Vector3 screenPos = CG2::Engine::MyMath::WorldToScreen(pos, vpMat, gw, gh);
 					if (screenPos.z > 0.0f && screenPos.z < 1.0f) {
 						if (screenPos.x >= minX && screenPos.x <= maxX &&
 							screenPos.y >= minY && screenPos.y <= maxY) {
@@ -349,7 +349,7 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 		float minViewY = 0.0f;
 		float maxViewX = 0.0f;
 		float maxViewY = 0.0f;
-		if (FlyCamera::GetGameViewBounds(minViewX, minViewY, maxViewX, maxViewY)) {
+		if (CG2::Engine::FlyCamera::GetGameViewBounds(minViewX, minViewY, maxViewX, maxViewY)) {
 			const ImVec2 start(minViewX + boxSelectStartPos_.x, minViewY + boxSelectStartPos_.y);
 			const ImVec2 end(minViewX + boxSelectEndPos_.x, minViewY + boxSelectEndPos_.y);
 			const ImU32 colFill = IM_COL32(100, 150, 250, 80);
@@ -366,22 +366,22 @@ void SceneDebugEditorController::UpdateAnimationEditorBoneSelection(
 }
 
 void SceneDebugEditorController::UpdateBossEditorPartSelection(
-	Camera* editorCamera,
+	CG2::Engine::Camera* editorCamera,
 	bool isEditorPreviewPlaying,
 	GamePlayUIManager* uiManager,
-	ObjectView<Enemy> enemies) const {
+	CG2::Engine::ObjectView<Enemy> enemies) const {
 #ifdef ENABLE_IMGUI
 	// 停止中のボス編集では、Game View 上で本体と後部スラスターを直接選択する。
 	const bool isBossEditor = uiManager &&
 		uiManager->IsBossEditorTargetSelected() && !isEditorPreviewPlaying &&
-		ImGuiManager::IsVisible() && ImGui::GetCurrentContext() != nullptr;
+		CG2::Engine::ImGuiManager::IsVisible() && ImGui::GetCurrentContext() != nullptr;
 	if (!isBossEditor) {
 		return;
 	}
 
 	Vector2 localMousePosition;
 	ImGuiIO& io = ImGui::GetIO();
-	if (editorCamera && FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, localMousePosition)) {
+	if (editorCamera && CG2::Engine::FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, localMousePosition)) {
 		Boss* activeBoss = nullptr;
 		for (const auto& enemy : enemies) {
 			if (enemy && enemy->IsBoss() && !enemy->IsDead()) {
@@ -395,10 +395,10 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 			uiManager->SetBossEditorSelectionDragging(false);
 			float gameViewWidth = 0.0f;
 			float gameViewHeight = 0.0f;
-			FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
+			CG2::Engine::FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
 			if (activeBoss && gameViewWidth > 0.0f && gameViewHeight > 0.0f) {
-				const Ray ray = MyMath::ScreenToRay(localMousePosition, gameViewWidth, gameViewHeight,
-					MyMath::Inverse(editorCamera->GetViewProjectionMatrix()));
+				const Ray ray = CG2::Engine::MyMath::ScreenToRay(localMousePosition, gameViewWidth, gameViewHeight,
+					CG2::Engine::MyMath::Inverse(editorCamera->GetViewProjectionMatrix()));
 				float closestDistance = (std::numeric_limits<float>::max)();
 				const Boss::Tuning& tuning = activeBoss->GetTuning();
 				for (size_t index = 0; index < activeBoss->GetRearThrusterCount(); ++index) {
@@ -406,7 +406,7 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 					thrusterSphere.center = activeBoss->GetRearThrusterWorldPosition(index);
 					thrusterSphere.radius = (std::max)(0.55f, tuning.rearThrusterRadius * 3.0f);
 					float distance = 0.0f;
-					if (MyMath::IntersectRaySphere(ray, thrusterSphere, &distance) && distance < closestDistance) {
+					if (CG2::Engine::MyMath::IntersectRaySphere(ray, thrusterSphere, &distance) && distance < closestDistance) {
 						closestDistance = distance;
 						uiManager->SetSelectedBossEditorPart(static_cast<int>(index) + 1);
 					}
@@ -415,7 +415,7 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 				bossSphere.center = activeBoss->GetPosition();
 				bossSphere.radius = activeBoss->GetCollisionRadius();
 				float bodyDistance = 0.0f;
-				if (MyMath::IntersectRaySphere(ray, bossSphere, &bodyDistance) && bodyDistance < closestDistance) {
+				if (CG2::Engine::MyMath::IntersectRaySphere(ray, bossSphere, &bodyDistance) && bodyDistance < closestDistance) {
 					uiManager->SetSelectedBossEditorPart(0);
 				}
 				uiManager->SetBossEditorSelectionDragging(uiManager->GetSelectedBossEditorPart() >= 0);
@@ -425,10 +425,10 @@ void SceneDebugEditorController::UpdateBossEditorPartSelection(
 		if (activeBoss && uiManager->IsBossEditorSelectionDragging() && ImGui::IsMouseDragging(ImGuiMouseButton_Left) &&
 			(io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)) {
 			// カメラの右・上方向へ動かすため、現在の見た目に沿ってドラッグできる。
-			const Matrix4x4 inverseView = MyMath::Inverse(editorCamera->GetViewMatrix());
-			const Vector3 cameraOrigin = MyMath::Transform({ 0.0f, 0.0f, 0.0f }, inverseView);
-			const Vector3 rightPoint = MyMath::Transform({ 1.0f, 0.0f, 0.0f }, inverseView);
-			const Vector3 upPoint = MyMath::Transform({ 0.0f, 1.0f, 0.0f }, inverseView);
+			const Matrix4x4 inverseView = CG2::Engine::MyMath::Inverse(editorCamera->GetViewMatrix());
+			const Vector3 cameraOrigin = CG2::Engine::MyMath::Transform({ 0.0f, 0.0f, 0.0f }, inverseView);
+			const Vector3 rightPoint = CG2::Engine::MyMath::Transform({ 1.0f, 0.0f, 0.0f }, inverseView);
+			const Vector3 upPoint = CG2::Engine::MyMath::Transform({ 0.0f, 1.0f, 0.0f }, inverseView);
 			const Vector3 dragDelta = {
 				((rightPoint.x - cameraOrigin.x) * io.MouseDelta.x - (upPoint.x - cameraOrigin.x) * io.MouseDelta.y) * 0.015f,
 				((rightPoint.y - cameraOrigin.y) * io.MouseDelta.x - (upPoint.y - cameraOrigin.y) * io.MouseDelta.y) * 0.015f,

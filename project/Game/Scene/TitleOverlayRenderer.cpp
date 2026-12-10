@@ -13,10 +13,10 @@
 
 namespace {
 Matrix4x4 MakeCenteredUVRotation(float radians) {
-	const Matrix4x4 moveToCenter = MyMath::MakeTranslateMatrix({ -0.5f, -0.5f, 0.0f });
-	const Matrix4x4 rotate = MyMath::MakeRotateZMatrix(radians);
-	const Matrix4x4 moveBack = MyMath::MakeTranslateMatrix({ 0.5f, 0.5f, 0.0f });
-	return MyMath::Multiply(MyMath::Multiply(moveToCenter, rotate), moveBack);
+	const Matrix4x4 moveToCenter = CG2::Engine::MyMath::MakeTranslateMatrix({ -0.5f, -0.5f, 0.0f });
+	const Matrix4x4 rotate = CG2::Engine::MyMath::MakeRotateZMatrix(radians);
+	const Matrix4x4 moveBack = CG2::Engine::MyMath::MakeTranslateMatrix({ 0.5f, 0.5f, 0.0f });
+	return CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(moveToCenter, rotate), moveBack);
 }
 }
 
@@ -32,7 +32,7 @@ void TitleOverlayRenderer::DrawAttractDemoStartPrompt(const TitleScene& scene, f
 	const char* prompt = TitleScene::IsAttractDemoEnabled()
 		? "[ TAB ]  STOP ATTRACT DEMO"
 		: (TitleScene::ShouldPlayClearCinematicDemo() ? "[ TAB ]  START CLEAR CINEMATIC DEMO" : "[ TAB ]  START ATTRACT DEMO");
-	ImFont* font = ImGuiManager::GetGameOverFont();
+	ImFont* font = CG2::Engine::ImGuiManager::GetGameOverFont();
 	if (!font) {
 		font = ImGui::GetFont();
 	}
@@ -80,7 +80,7 @@ void TitleScene::DrawWarpCloudLayers(
 	const float rearProgress = std::clamp((progress - 0.10f) / 0.82f, 0.0f, 1.0f);
 	const float frontProgress = std::clamp((progress - 0.24f) / 0.66f, 0.0f, 1.0f);
 
-	auto prepareRing = [&](Sprite* ring, float size, float uvRotation, const Vector4& color) {
+	auto prepareRing = [&](CG2::Engine::Sprite* ring, float size, float uvRotation, const Vector4& color) {
 		ring->SetPosition({ centerX, centerY });
 		ring->SetSize({ size, size });
 		ring->SetRotation(0.0f);
@@ -96,11 +96,11 @@ void TitleScene::DrawWarpCloudLayers(
 		progress * 5.8f + std::sin(progress * 12.0f) * 0.16f,
 		{ 0.58f, 0.94f, 1.0f, visibility * 0.46f });
 
-	SpriteCommon::GetInstance()->SetAdditivePipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetAdditivePipelineState();
 	warpCloudRearSprite_->Draw();
 	warpCloudFrontSprite_->Draw();
 	// この後に描くフォールド粒子とUIは、従来のアルファ合成へ戻す。
-	SpriteCommon::GetInstance()->SetCommonPipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetCommonPipelineState();
 }
 
 void TitleScene::DrawFoldTransition(
@@ -149,9 +149,9 @@ void TitleScene::DrawFoldTransition(
 	foldPurpleCoreSprite_->Update();
 	foldPurpleCoreSprite_->Draw();
 
-	SpriteCommon::GetInstance()->SetAdditivePipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetAdditivePipelineState();
 	for (size_t i = 0; i < foldStreakSprites_.size(); ++i) {
-		Sprite* particle = foldStreakSprites_[i].get();
+		CG2::Engine::Sprite* particle = foldStreakSprites_[i].get();
 		if (!particle) {
 			continue;
 		}
@@ -193,7 +193,7 @@ void TitleScene::DrawFoldTransition(
 	foldCoreSprite_->SetColor({ 0.70f, 0.96f, 1.0f, streakAlpha * 0.68f });
 	foldCoreSprite_->Update();
 	foldCoreSprite_->Draw();
-	SpriteCommon::GetInstance()->SetCommonPipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetCommonPipelineState();
 
 	foldBeamSprite_->SetPosition({ centerX, centerY });
 	foldBeamSprite_->SetSize({ screenWidth * (0.08f + streakProgress * 1.04f), 2.0f + streakProgress * 11.0f });
@@ -245,7 +245,7 @@ void TitleScene::DrawMenuOverlay(
 		}
 		const LabelRegion& region = kLabelRegions[labelIndex];
 		const float targetWidth = targetHeight * region.width / region.height;
-		Sprite* label = menuLabelSprites_[labelIndex].get();
+		CG2::Engine::Sprite* label = menuLabelSprites_[labelIndex].get();
 		label->SetTextureLeftTop({ region.x, region.y });
 		label->SetTextureSize({ region.width, region.height });
 		label->SetPosition({ centerX - targetWidth * 0.5f, topY });
@@ -306,7 +306,7 @@ void TitleScene::DrawMenuOverlay(
 			static_cast<float>(kSegmentCount);
 		const float segmentY = topY + 17.0f;
 		for (int index = 0; index < kSegmentCount; ++index) {
-			Sprite* segment = settingMeterSegments_[meterIndex * kSegmentCount + index].get();
+			CG2::Engine::Sprite* segment = settingMeterSegments_[meterIndex * kSegmentCount + index].get();
 			segment->SetPosition({ sliderX + static_cast<float>(index) * (segmentWidth + segmentGap), segmentY });
 			segment->SetSize({ segmentWidth, 20.0f });
 			const bool isLit = index < litSegmentCount;
@@ -325,7 +325,7 @@ void TitleScene::DrawMenuOverlay(
 		const float digitHeight = 26.0f;
 		const float digitStartX = sliderX + sliderWidth + 18.0f;
 		for (size_t index = 0; index < levelText.size() && index < settingValueDigitSprites_[meterIndex].size(); ++index) {
-			Sprite* digit = settingValueDigitSprites_[meterIndex][index].get();
+			CG2::Engine::Sprite* digit = settingValueDigitSprites_[meterIndex][index].get();
 			const int glyphIndex = levelText[index] == '/' ? 10 : levelText[index] - '0';
 			digit->SetTextureLeftTop({ static_cast<float>(glyphIndex * 64), 0.0f });
 			digit->SetTextureSize({ 64.0f, 80.0f });

@@ -8,18 +8,18 @@
 #include <vector>
 
 void Obstacle::Initialize(const std::string& modelName, const Vector3& position, const Vector3& rotation, const Vector3& scale) {
-    object_ = std::make_unique<Object3d>();
-    object_->Initialize(Object3dCommon::GetInstance());
+    object_ = std::make_unique<CG2::Engine::Object3d>();
+    object_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     modelName_ = modelName;
 
     if (modelName.find("StageBounds") != std::string::npos) {
         isStageBounds_ = true;
 
         const std::string wireModelName = "StageBoundsWire";
-        ModelManager::GetInstance()->CreateLineModel(wireModelName);
+        CG2::Engine::ModelManager::GetInstance()->CreateLineModel(wireModelName);
 
-        if (Model* wireModel = ModelManager::GetInstance()->FindModel(wireModelName)) {
-            std::vector<VertexData> vertices;
+        if (CG2::Engine::Model* wireModel = CG2::Engine::ModelManager::GetInstance()->FindModel(wireModelName)) {
+            std::vector<CG2::Engine::VertexData> vertices;
             vertices.reserve(24);
 
             Vector4 color = { 0.0f, 1.0f, 1.0f, 1.0f };
@@ -31,8 +31,8 @@ void Obstacle::Initialize(const std::string& modelName, const Vector3& position,
             };
 
             auto addLine = [&](int start, int end) {
-                VertexData v1{};
-                VertexData v2{};
+                CG2::Engine::VertexData v1{};
+                CG2::Engine::VertexData v2{};
                 v1.position = { corners[start].x, corners[start].y, corners[start].z, 1.0f };
                 v2.position = { corners[end].x, corners[end].y, corners[end].z, 1.0f };
                 v1.color = color;
@@ -48,7 +48,7 @@ void Obstacle::Initialize(const std::string& modelName, const Vector3& position,
         }
 
         object_->SetModel(wireModelName);
-    } else if (ModelManager::GetInstance()->FindModel(modelName) != nullptr) {
+    } else if (CG2::Engine::ModelManager::GetInstance()->FindModel(modelName) != nullptr) {
         object_->SetModel(modelName);
     } else {
         object_->SetModel("ObstacleBox");
@@ -60,7 +60,7 @@ void Obstacle::Initialize(const std::string& modelName, const Vector3& position,
         modelName.find("terrain") != std::string::npos;
     if (isTerrainModel_) {
         object_->SetEnvironmentMapEnabled(false);
-        if (Model* terrainModel = object_->GetModel()) {
+        if (CG2::Engine::Model* terrainModel = object_->GetModel()) {
             terrainModel->SetShininess(0.0f);
         }
     }
@@ -134,8 +134,8 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 	farTerrainVisualTime_ += farTerrainSettings_.apronWaveSpeed / 60.0f;
     terrainTilingStats_ = {};
     const Vector3 halfExtent = GetWorldHalfExtents();
-    const Model* terrainModel = object_->GetModel();
-    const ModelData& terrainData = terrainModel->GetModelData();
+    const CG2::Engine::Model* terrainModel = object_->GetModel();
+    const CG2::Engine::ModelData& terrainData = terrainModel->GetModelData();
     const uint64_t terrainTriangles = !terrainData.indices.empty()
         ? terrainData.indices.size() / 3 : terrainData.vertices.size() / 3;
     terrainTilingStats_.legacyNineTileTriangles = terrainTriangles * 9;
@@ -145,30 +145,30 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
     // 距離フォグで地平線へ溶かす。
     constexpr char kFarTerrainModelName[] = "TerrainFarField";
     if (!farTerrainApron_) {
-        ModelManager::GetInstance()->CreatePlaneModel(kFarTerrainModelName);
-        if (Model* farModel = ModelManager::GetInstance()->FindModel(kFarTerrainModelName)) {
+        CG2::Engine::ModelManager::GetInstance()->CreatePlaneModel(kFarTerrainModelName);
+        if (CG2::Engine::Model* farModel = CG2::Engine::ModelManager::GetInstance()->FindModel(kFarTerrainModelName)) {
 			// 巨大な面に地形テクスチャを貼ると、V方向Clampにより縞模様になる。
 			// 遠景の下地は単色・マットにして、フォグだけで地平線へ溶かす。
             farModel->SetTextureFilePath("resources/white1x1.png");
             farModel->SetEnableLighting(false);
             farModel->SetShininess(0.0f);
         }
-        farTerrainApron_ = std::make_unique<Object3d>();
-        farTerrainApron_->Initialize(Object3dCommon::GetInstance());
+        farTerrainApron_ = std::make_unique<CG2::Engine::Object3d>();
+        farTerrainApron_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         farTerrainApron_->SetModel(kFarTerrainModelName);
         farTerrainApron_->SetEnvironmentMapEnabled(false);
 		// 谷間を覆う湖面だけを高さ・距離フォグの対象にする。
 		farTerrainApron_->SetFogEnabled(true);
     }
 
-    if (Model* farModel = farTerrainApron_->GetModel()) {
+    if (CG2::Engine::Model* farModel = farTerrainApron_->GetModel()) {
         farModel->SetColor({
             farTerrainSettings_.apronTint.x,
             farTerrainSettings_.apronTint.y,
             farTerrainSettings_.apronTint.z,
             1.0f
         });
-        MyMath math;
+        CG2::Engine::MyMath math;
         farModel->SetUvTransform(math.MakeAffineMatrix(
             Vector3{ farTerrainSettings_.apronUvTiling, farTerrainSettings_.apronUvTiling, 1.0f },
             Vector3{ 0.0f, 0.0f, 0.0f },
@@ -213,8 +213,8 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 	// 地形の外周から湖面まで連続配置する。これは描画専用で当たり判定を持たない。
 	constexpr char kTerrainGapGroundModelName[] = "TerrainGapGround";
 	if (!terrainGapGround_) {
-		ModelManager::GetInstance()->CreateTrailModel(kTerrainGapGroundModelName);
-		if (Model* gapModel = ModelManager::GetInstance()->FindModel(kTerrainGapGroundModelName)) {
+		CG2::Engine::ModelManager::GetInstance()->CreateTrailModel(kTerrainGapGroundModelName);
+		if (CG2::Engine::Model* gapModel = CG2::Engine::ModelManager::GetInstance()->FindModel(kTerrainGapGroundModelName)) {
 			// 接続部のみ元地形のUVを引き継ぎ、外側は暗い単色へ滑らかに変える。
 			gapModel->SetTextureFilePath(terrainData.material.textureFilePath.empty()
 				? "resources/ohirayama_terrain/textures/material_0_baseColor.png" : terrainData.material.textureFilePath);
@@ -223,14 +223,14 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 			gapModel->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
 			gapModel->SetProceduralEnergy(0.0f, 0.0f, 0.0f, 0, 7);
 		}
-		terrainGapGround_ = std::make_unique<Object3d>();
-		terrainGapGround_->Initialize(Object3dCommon::GetInstance());
+		terrainGapGround_ = std::make_unique<CG2::Engine::Object3d>();
+		terrainGapGround_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		terrainGapGround_->SetModel(kTerrainGapGroundModelName);
 		terrainGapGround_->SetEnvironmentMapEnabled(false);
 		terrainGapGround_->SetFogEnabled(true);
 	}
 
-	if (Model* gapModel = terrainGapGround_->GetModel()) {
+	if (CG2::Engine::Model* gapModel = terrainGapGround_->GetModel()) {
 		const std::array<float, 13> geometryKey = { position_.x, position_.y, position_.z,
 			rotation_.x, rotation_.y, rotation_.z, scale_.x, scale_.y, scale_.z,
 			terrainCenter.x, terrainCenter.z, apronHalfWidth, apronHalfDepth };
@@ -242,10 +242,10 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 
 		// 地形の外周高さを複数点で読む。全体の最低Yを使う平面と違い、
 		// 切り立った地形端へスカートを自然に接続できる。
-		const Matrix4x4 world = MyMath::Multiply(MyMath::Multiply(MyMath::MkeScaleMatrix(scale_),
-			MyMath::Multiply(MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::MakeRotateYMatrix(rotation_.y)),
-				MyMath::MakeRotateZMatrix(rotation_.z))), MyMath::MakeTranslateMatrix(position_));
-		MyMath math;
+		const Matrix4x4 world = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MkeScaleMatrix(scale_),
+			CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation_.x), CG2::Engine::MyMath::MakeRotateYMatrix(rotation_.y)),
+				CG2::Engine::MyMath::MakeRotateZMatrix(rotation_.z))), CG2::Engine::MyMath::MakeTranslateMatrix(position_));
+		CG2::Engine::MyMath math;
 		const Matrix4x4 normalMatrix = math.Transpose(math.Inverse(world));
 		const auto sampleTerrainSurface = [this, &terrainCenter, &halfExtent, &terrainData, &normalMatrix](float x, float z) {
 			constexpr float kSampleRadius = 0.5f;
@@ -253,7 +253,7 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 			const Sphere probe{ { x, terrainCenter.y, z }, kSampleRadius };
 			const std::vector<size_t>& nearby = GetNearbyWorldTriangleIndices(probe);
 			float highestY = terrainCenter.y - halfExtent.y;
-			VertexData surface{};
+			CG2::Engine::VertexData surface{};
 			surface.position = { x, highestY, z, 1.0f };
 			surface.normal = { 0.0f, 1.0f, 0.0f, 0.0f };
 			surface.color = { 1.0f, 1.0f, 1.0f, 0.0f };
@@ -276,15 +276,15 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 				const auto& vertices = terrainData.vertices;
 				const auto& indices = terrainData.indices;
 				const size_t base = index * 3;
-				const VertexData& v0 = vertices[indices.empty() ? base : indices[base]];
-				const VertexData& v1 = vertices[indices.empty() ? base + 1 : indices[base + 1]];
-				const VertexData& v2 = vertices[indices.empty() ? base + 2 : indices[base + 2]];
+				const CG2::Engine::VertexData& v0 = vertices[indices.empty() ? base : indices[base]];
+				const CG2::Engine::VertexData& v1 = vertices[indices.empty() ? base + 1 : indices[base + 1]];
+				const CG2::Engine::VertexData& v2 = vertices[indices.empty() ? base + 2 : indices[base + 2]];
 				surface.texcoord = { weightA * v0.texcoord.x + weightB * v1.texcoord.x + weightC * v2.texcoord.x,
 					weightA * v0.texcoord.y + weightB * v1.texcoord.y + weightC * v2.texcoord.y, 0.0f, 0.0f };
 				Vector3 normal = { weightA * v0.normal.x + weightB * v1.normal.x + weightC * v2.normal.x,
 					weightA * v0.normal.y + weightB * v1.normal.y + weightC * v2.normal.y,
 					weightA * v0.normal.z + weightB * v1.normal.z + weightC * v2.normal.z };
-				normal = MyMath::Normalize(MyMath::Transform(normal, normalMatrix));
+				normal = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Transform(normal, normalMatrix));
 				surface.normal = { normal.x, normal.y, normal.z, 0.0f };
 			}
 			return surface;
@@ -292,11 +292,11 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 
 		constexpr int kSkirtSegmentsPerSide = 64;
 		constexpr int kSkirtBands = 8;
-		std::vector<VertexData> groundTriangles;
+		std::vector<CG2::Engine::VertexData> groundTriangles;
 		groundTriangles.reserve(kSkirtSegmentsPerSide * 4 * kSkirtBands * 6);
 		cameraOnlyGroundTriangles_.clear();
 		cameraOnlyGroundTriangles_.reserve(kSkirtSegmentsPerSide * 4 * kSkirtBands * 2);
-		const auto addTriangle = [this, &groundTriangles](const VertexData& a, const VertexData& b, const VertexData& c) {
+		const auto addTriangle = [this, &groundTriangles](const CG2::Engine::VertexData& a, const CG2::Engine::VertexData& b, const CG2::Engine::VertexData& c) {
 			groundTriangles.push_back(a);
 			groundTriangles.push_back(b);
 			groundTriangles.push_back(c);
@@ -307,8 +307,8 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 			cameraTriangle.normal = { 0.0f, 1.0f, 0.0f };
 			cameraOnlyGroundTriangles_.push_back(cameraTriangle);
 		};
-		const auto addQuad = [&addTriangle](const VertexData& a, const VertexData& b,
-			const VertexData& c, const VertexData& d) {
+		const auto addQuad = [&addTriangle](const CG2::Engine::VertexData& a, const CG2::Engine::VertexData& b,
+			const CG2::Engine::VertexData& c, const CG2::Engine::VertexData& d) {
 			addTriangle(a, b, c);
 			addTriangle(a, c, d);
 		};
@@ -326,13 +326,13 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 				Vector3 innerB = lerpPoint(innerStart, innerEnd, t1);
 				const Vector3 sampleA = lerpPoint(sampleStart, sampleEnd, t0);
 				const Vector3 sampleB = lerpPoint(sampleStart, sampleEnd, t1);
-				const VertexData surfaceA = sampleTerrainSurface(sampleA.x, sampleA.z);
-				const VertexData surfaceB = sampleTerrainSurface(sampleB.x, sampleB.z);
+				const CG2::Engine::VertexData surfaceA = sampleTerrainSurface(sampleA.x, sampleA.z);
+				const CG2::Engine::VertexData surfaceB = sampleTerrainSurface(sampleB.x, sampleB.z);
 				Vector3 outerA = lerpPoint(outerStart, outerEnd, t0);
 				Vector3 outerB = lerpPoint(outerStart, outerEnd, t1);
 				outerA.y = groundOuterY;
 				outerB.y = groundOuterY;
-				const auto bandVertex = [groundOuterY](const VertexData& surface, const Vector3& inner,
+				const auto bandVertex = [groundOuterY](const CG2::Engine::VertexData& surface, const Vector3& inner,
 					const Vector3& outer, int band) {
 					// 最初の80mでゆっくり下り、残りは遠景の平地。巨大な一枚斜面にしない。
 					const float dx = outer.x - inner.x;
@@ -342,11 +342,11 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 					const float t = distance / span;
 					const float fade = (std::min)(1.0f, distance / 80.0f);
 					const float smooth = fade * fade * (3.0f - 2.0f * fade);
-					VertexData vertex = surface;
+					CG2::Engine::VertexData vertex = surface;
 					vertex.position = { inner.x + dx * t,
 						(surface.position.y - 0.15f) * (1.0f - smooth) + groundOuterY * smooth,
 						inner.z + dz * t, 1.0f };
-					const Vector3 normal = MyMath::Normalize(Vector3{ surface.normal.x * (1.0f - smooth),
+					const Vector3 normal = CG2::Engine::MyMath::Normalize(Vector3{ surface.normal.x * (1.0f - smooth),
 						surface.normal.y * (1.0f - smooth) + smooth, surface.normal.z * (1.0f - smooth) });
 					vertex.normal = { normal.x, normal.y, normal.z, 0.0f };
 					vertex.color.w = smooth; // style 7では透明度でなく色・霧の接続量。
@@ -411,9 +411,9 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
         constexpr int kMountainSubdivision = 7;
         constexpr uint64_t kMountainTriangles = kMountainSubdivision * 2;
         if (distantMountains_.empty()) {
-            if (!ModelManager::GetInstance()->FindModel(kMountainModelName)) {
-                ModelManager::GetInstance()->CreateCylinderModel(kMountainModelName, kMountainSubdivision, 0.08f, 1.0f, 1.0f);
-                if (Model* mountainModel = ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+            if (!CG2::Engine::ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+                CG2::Engine::ModelManager::GetInstance()->CreateCylinderModel(kMountainModelName, kMountainSubdivision, 0.08f, 1.0f, 1.0f);
+                if (CG2::Engine::Model* mountainModel = CG2::Engine::ModelManager::GetInstance()->FindModel(kMountainModelName)) {
                     mountainModel->SetTextureFilePath("resources/ohirayama_terrain/textures/material_0_baseColor.png");
                     mountainModel->SetEnableLighting(true);
                     mountainModel->SetShininess(0.0f);
@@ -421,8 +421,8 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
             }
             distantMountains_.reserve(kMountainCount);
             for (size_t i = 0; i < kMountainCount; ++i) {
-                auto mountain = std::make_unique<Object3d>();
-                mountain->Initialize(Object3dCommon::GetInstance());
+                auto mountain = std::make_unique<CG2::Engine::Object3d>();
+                mountain->Initialize(CG2::Engine::Object3dCommon::GetInstance());
                 mountain->SetModel(kMountainModelName);
                 mountain->SetEnvironmentMapEnabled(false);
 				// 地平線の山だけを霞ませ、プレイ領域の地形へは適用しない。
@@ -431,7 +431,7 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
             }
         }
 
-        if (Model* mountainModel = ModelManager::GetInstance()->FindModel(kMountainModelName)) {
+        if (CG2::Engine::Model* mountainModel = CG2::Engine::ModelManager::GetInstance()->FindModel(kMountainModelName)) {
             mountainModel->SetColor({
                 farTerrainSettings_.mountainTint.x,
                 farTerrainSettings_.mountainTint.y,
@@ -462,7 +462,7 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
             };
             const float boundRadius = (std::max)(peakHeight, (std::max)(baseRadiusX, baseRadiusZ));
             const Sphere mountainSphere{ { mountainPos.x, mountainPos.y + peakHeight * 0.5f, mountainPos.z }, boundRadius };
-            if (MyMath::IsInFrustum(mountainSphere, frustumPlanes)) {
+            if (CG2::Engine::MyMath::IsInFrustum(mountainSphere, frustumPlanes)) {
                 auto& mountain = distantMountains_[i];
                 mountain->SetTranslate(mountainPos);
                 mountain->SetRotate({ 0.0f, angle + 0.5f, 0.0f });
@@ -475,8 +475,8 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
         }
     }
 
-    const Sphere terrainSphere{ terrainCenter, MyMath::Length(halfExtent) };
-    if (MyMath::IsInFrustum(terrainSphere, frustumPlanes)) {
+    const Sphere terrainSphere{ terrainCenter, CG2::Engine::MyMath::Length(halfExtent) };
+    if (CG2::Engine::MyMath::IsInFrustum(terrainSphere, frustumPlanes)) {
         object_->Draw();
         ++terrainTilingStats_.drawCalls;
         ++terrainTilingStats_.highDetailDrawCalls;
@@ -486,18 +486,18 @@ void Obstacle::DrawTiledTerrain(const Vector3& focusPosition, const Vector4 frus
 	if (farTerrainSettings_.debugWireframe) {
 		constexpr char kFarTerrainDebugModelName[] = "TerrainFarFieldDebugWire";
 		if (!farTerrainDebugLines_) {
-			ModelManager::GetInstance()->CreateLineModel(kFarTerrainDebugModelName);
-			farTerrainDebugLines_ = std::make_unique<Object3d>();
-			farTerrainDebugLines_->Initialize(Object3dCommon::GetInstance());
+			CG2::Engine::ModelManager::GetInstance()->CreateLineModel(kFarTerrainDebugModelName);
+			farTerrainDebugLines_ = std::make_unique<CG2::Engine::Object3d>();
+			farTerrainDebugLines_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 			farTerrainDebugLines_->SetModel(kFarTerrainDebugModelName);
 		}
 
-		if (Model* debugModel = farTerrainDebugLines_->GetModel()) {
-			std::vector<VertexData> lines;
+		if (CG2::Engine::Model* debugModel = farTerrainDebugLines_->GetModel()) {
+			std::vector<CG2::Engine::VertexData> lines;
 			lines.reserve(8 * 2 + 4 * 2 + 48 * 2);
 			const auto addLine = [&lines](const Vector3& from, const Vector3& to, const Vector4& color) {
-				VertexData first{};
-				VertexData second{};
+				CG2::Engine::VertexData first{};
+				CG2::Engine::VertexData second{};
 				first.position = { from.x, from.y, from.z, 1.0f };
 				second.position = { to.x, to.y, to.z, 1.0f };
 				first.color = color;
@@ -562,10 +562,10 @@ OBB Obstacle::GetOBB() const {
             (localCenter.y + collisionOffset_.y) * scale_.y, 
             (localCenter.z + collisionOffset_.z) * scale_.z 
         };
-        Vector3 rotatedCenter = MyMath::Transform(scaledCenter, MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::Multiply(MyMath::MakeRotateYMatrix(rotation_.y), MyMath::MakeRotateZMatrix(rotation_.z))));
+        Vector3 rotatedCenter = CG2::Engine::MyMath::Transform(scaledCenter, CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation_.x), CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRotateYMatrix(rotation_.y), CG2::Engine::MyMath::MakeRotateZMatrix(rotation_.z))));
         obb.center = { position_.x + rotatedCenter.x, position_.y + rotatedCenter.y, position_.z + rotatedCenter.z };
 
-        Matrix4x4 rotMat = MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::Multiply(MyMath::MakeRotateYMatrix(rotation_.y), MyMath::MakeRotateZMatrix(rotation_.z)));
+        Matrix4x4 rotMat = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation_.x), CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRotateYMatrix(rotation_.y), CG2::Engine::MyMath::MakeRotateZMatrix(rotation_.z)));
         obb.orientations[0] = { rotMat.m[0][0], rotMat.m[0][1], rotMat.m[0][2] };
         obb.orientations[1] = { rotMat.m[1][0], rotMat.m[1][1], rotMat.m[1][2] };
         obb.orientations[2] = { rotMat.m[2][0], rotMat.m[2][1], rotMat.m[2][2] };
@@ -625,24 +625,24 @@ void Obstacle::UpdateMeshCollider() {
     const auto& modelData = object_->GetModel()->GetModelData();
     if (modelData.vertices.empty()) return;
 
-    Matrix4x4 rotMat = MyMath::Multiply(MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::MakeRotateYMatrix(rotation_.y)), MyMath::MakeRotateZMatrix(rotation_.z));
-    Matrix4x4 worldMatrix = MyMath::Multiply(MyMath::Multiply(MyMath::MkeScaleMatrix(scale_), rotMat), MyMath::MakeTranslateMatrix(position_));
+    Matrix4x4 rotMat = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation_.x), CG2::Engine::MyMath::MakeRotateYMatrix(rotation_.y)), CG2::Engine::MyMath::MakeRotateZMatrix(rotation_.z));
+    Matrix4x4 worldMatrix = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MkeScaleMatrix(scale_), rotMat), CG2::Engine::MyMath::MakeTranslateMatrix(position_));
 
     auto getTransformedPos = [&](const Vector4& localPos) -> Vector3 {
         Vector3 v = { localPos.x, localPos.y, localPos.z };
-        return MyMath::Transform(v, worldMatrix);
+        return CG2::Engine::MyMath::Transform(v, worldMatrix);
     };
 
     // OBJ は左手系へ変換する際に X 座標だけを反転しているため、面の頂点順から
     // 再計算した法線がモデル法線と逆向きになる場合がある。接触判定用法線を
     // 頂点法線と同じ半球へ揃え、地表を裏面として扱わないようにする。
-    auto alignNormalToVertexNormals = [&](Triangle& triangle, const VertexData& v0, const VertexData& v1, const VertexData& v2) {
+    auto alignNormalToVertexNormals = [&](Triangle& triangle, const CG2::Engine::VertexData& v0, const CG2::Engine::VertexData& v1, const CG2::Engine::VertexData& v2) {
         Vector3 localNormal = {
             v0.normal.x + v1.normal.x + v2.normal.x,
             v0.normal.y + v1.normal.y + v2.normal.y,
             v0.normal.z + v1.normal.z + v2.normal.z
         };
-        if (MyMath::Length(localNormal) <= 0.00001f) {
+        if (CG2::Engine::MyMath::Length(localNormal) <= 0.00001f) {
             return;
         }
 
@@ -654,40 +654,40 @@ void Obstacle::UpdateMeshCollider() {
             localNormal.y / safeScaleY,
             localNormal.z / safeScaleZ
         };
-        const Vector3 worldVertexNormal = MyMath::Normalize(MyMath::Transform(localNormal, rotMat));
-        if (MyMath::Dot(triangle.normal, worldVertexNormal) < 0.0f) {
-            triangle.normal = MyMath::Multiply(-1.0f, triangle.normal);
+        const Vector3 worldVertexNormal = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Transform(localNormal, rotMat));
+        if (CG2::Engine::MyMath::Dot(triangle.normal, worldVertexNormal) < 0.0f) {
+            triangle.normal = CG2::Engine::MyMath::Multiply(-1.0f, triangle.normal);
         }
     };
 
     if (!modelData.indices.empty()) {
         for (size_t i = 0; i < modelData.indices.size(); i += 3) {
-            const VertexData& v0 = modelData.vertices[modelData.indices[i]];
-            const VertexData& v1 = modelData.vertices[modelData.indices[i + 1]];
-            const VertexData& v2 = modelData.vertices[modelData.indices[i + 2]];
+            const CG2::Engine::VertexData& v0 = modelData.vertices[modelData.indices[i]];
+            const CG2::Engine::VertexData& v1 = modelData.vertices[modelData.indices[i + 1]];
+            const CG2::Engine::VertexData& v2 = modelData.vertices[modelData.indices[i + 2]];
             Triangle t;
             t.p[0] = getTransformedPos(v0.position);
             t.p[1] = getTransformedPos(v1.position);
             t.p[2] = getTransformedPos(v2.position);
-            Vector3 edge1 = MyMath::Subtract(t.p[1], t.p[0]);
-            Vector3 edge2 = MyMath::Subtract(t.p[2], t.p[0]);
-            t.normal = MyMath::Normalize(MyMath::Cross(edge1, edge2));
+            Vector3 edge1 = CG2::Engine::MyMath::Subtract(t.p[1], t.p[0]);
+            Vector3 edge2 = CG2::Engine::MyMath::Subtract(t.p[2], t.p[0]);
+            t.normal = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(edge1, edge2));
             alignNormalToVertexNormals(t, v0, v1, v2);
             worldTriangles_.push_back(t);
         }
     } else {
         for (size_t i = 0; i < modelData.vertices.size(); i += 3) {
             if (i + 2 >= modelData.vertices.size()) break;
-            const VertexData& vertex0 = modelData.vertices[i];
-            const VertexData& vertex1 = modelData.vertices[i + 1];
-            const VertexData& vertex2 = modelData.vertices[i + 2];
+            const CG2::Engine::VertexData& vertex0 = modelData.vertices[i];
+            const CG2::Engine::VertexData& vertex1 = modelData.vertices[i + 1];
+            const CG2::Engine::VertexData& vertex2 = modelData.vertices[i + 2];
             Triangle t;
             t.p[0] = getTransformedPos(vertex0.position);
             t.p[1] = getTransformedPos(vertex1.position);
             t.p[2] = getTransformedPos(vertex2.position);
-            Vector3 edge1 = MyMath::Subtract(t.p[1], t.p[0]);
-            Vector3 edge2 = MyMath::Subtract(t.p[2], t.p[0]);
-            t.normal = MyMath::Normalize(MyMath::Cross(edge1, edge2));
+            Vector3 edge1 = CG2::Engine::MyMath::Subtract(t.p[1], t.p[0]);
+            Vector3 edge2 = CG2::Engine::MyMath::Subtract(t.p[2], t.p[0]);
+            t.normal = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(edge1, edge2));
             alignNormalToVertexNormals(t, vertex0, vertex1, vertex2);
             worldTriangles_.push_back(t);
         }

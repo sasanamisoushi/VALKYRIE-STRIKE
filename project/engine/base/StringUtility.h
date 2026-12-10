@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+namespace CG2::Engine {
 class StringUtility {
 public:
 	//strindをwstingに変換
@@ -8,3 +9,4 @@ public:
 	//wstringをstringに変換
 	static std::string ConvertString(const std::wstring &str);
 };
+}

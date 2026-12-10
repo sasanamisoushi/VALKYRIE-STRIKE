@@ -11,28 +11,28 @@
 #include <memory>
 
 class EnemyBulletManager;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 class GameCameraManager;
 class MissileManager;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 
 struct GamePlaySceneDebugPrimitives {
-	std::unique_ptr<Primitive> sphere;
-	std::unique_ptr<Primitive> box;
-	std::unique_ptr<Object3d> animatedCube;
-	Animation animationData{};
-	Skeleton skeleton{};
-	std::unique_ptr<Object3d> skeletonLinesObject;
-	std::unique_ptr<Trail> missileTrail;
-	std::unique_ptr<Object3d> trailObject;
+	std::unique_ptr<CG2::Engine::Primitive> sphere;
+	std::unique_ptr<CG2::Engine::Primitive> box;
+	std::unique_ptr<CG2::Engine::Object3d> animatedCube;
+	CG2::Engine::Animation animationData{};
+	CG2::Engine::Skeleton skeleton{};
+	std::unique_ptr<CG2::Engine::Object3d> skeletonLinesObject;
+	std::unique_ptr<CG2::Engine::Trail> missileTrail;
+	std::unique_ptr<CG2::Engine::Object3d> trailObject;
 };
 
 struct GamePlaySceneCombatManagers {
 	std::unique_ptr<Player> player;
 	std::unique_ptr<MissileManager> missileManager;
-	std::unique_ptr<ExplosionManager> explosionManager;
+	std::unique_ptr<CG2::Engine::ExplosionManager> explosionManager;
 	std::unique_ptr<EnemyBulletManager> enemyBulletManager;
 	std::unique_ptr<GameCameraManager> cameraManager;
 };
@@ -41,10 +41,10 @@ struct GamePlaySceneCombatManagers {
 class GamePlaySceneResourceInitializer {
 public:
 	static GamePlaySceneDebugPrimitives CreateBaseModelsAndPrimitives();
-	static void InitializeParticleGroups(ParticleManager* particleManager,
+	static void InitializeParticleGroups(CG2::Engine::ParticleManager* particleManager,
 		const char* songParticleGroup, const char* speedRushParticleGroup);
-	static std::unique_ptr<FlyCamera> CreateDebugCamera();
+	static std::unique_ptr<CG2::Engine::FlyCamera> CreateDebugCamera();
 	static GamePlaySceneCombatManagers CreateCombatManagers(
-		const char* playerModelName, ParticleManager* particleManager);
-	static void PrimeStageStart(Player* player, Camera* camera, std::list<std::unique_ptr<Obstacle>>& obstacles);
+		const char* playerModelName, CG2::Engine::ParticleManager* particleManager);
+	static void PrimeStageStart(Player* player, CG2::Engine::Camera* camera, std::list<std::unique_ptr<Obstacle>>& obstacles);
 };

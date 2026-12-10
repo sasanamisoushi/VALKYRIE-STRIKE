@@ -3,6 +3,8 @@
 #include <cmath>
 #include <algorithm>
 
+namespace CG2::Engine {
+
 //平行移動
 Matrix4x4 MyMath::MakeTranslateMatrix(const Vector3 &translate) {
 	Matrix4x4 result = {
@@ -605,3 +607,5 @@ bool MyMath::IntersectRaySphere(const Ray& ray, const Sphere& sphere, float* out
 	if (outDist) *outDist = t;
 	return true;
 }
+
+} // namespace CG2::Engine

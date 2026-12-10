@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 
 // 可変機モデルの各形態姿勢と部位オブジェクト、クリップ面、ガードバリア演出、
 // 透過・スラスター表示状態を管理する見た目専用コントローラ。
@@ -22,18 +22,18 @@ public:
 
 	struct TransformPlayerPart {
 		std::string name;
-		std::unique_ptr<Object3d> object;
+		std::unique_ptr<CG2::Engine::Object3d> object;
 		std::array<TransformPlayerPose, 3> poses{};
 	};
 
 	void InitializeGuardBarrier();
-	std::unique_ptr<Object3d> InitializeTransformMechModel();
+	std::unique_ptr<CG2::Engine::Object3d> InitializeTransformMechModel();
 
 	void BeginModeTransition(int fromModeIndex);
 	void SnapModeTransition();
 
 	void UpdateTransformMech(
-		Object3d* coreObject,
+		CG2::Engine::Object3d* coreObject,
 		int toModeIndex,
 		const Vector3& position,
 		const Quaternion& quaternion,
@@ -43,8 +43,8 @@ public:
 		float dodgeDirection,
 		float guardPoseWeight);
 
-	void SetClipPlane(Object3d* coreObject, const Vector3& normal, float distance);
-	void ClearClipPlane(Object3d* coreObject);
+	void SetClipPlane(CG2::Engine::Object3d* coreObject, const Vector3& normal, float distance);
+	void ClearClipPlane(CG2::Engine::Object3d* coreObject);
 
 	void UpdateGuardBarrier(
 		bool advanceState,
@@ -54,9 +54,9 @@ public:
 		const Quaternion& quaternion,
 		const Vector3& forward);
 
-	void DrawTransformParts(Camera* camera) const;
-	void DrawGuardBarrier(Camera* camera, float guardScale) const;
-	void DrawSpecialAttackGlow(Camera* camera, const Vector3& center, float radius, float intensity, float time) const;
+	void DrawTransformParts(CG2::Engine::Camera* camera) const;
+	void DrawGuardBarrier(CG2::Engine::Camera* camera, float guardScale) const;
+	void DrawSpecialAttackGlow(CG2::Engine::Camera* camera, const Vector3& center, float radius, float intensity, float time) const;
 
 	void SetPresentationAlpha(float alpha);
 	float GetPresentationAlpha() const { return presentationAlpha_; }
@@ -68,11 +68,11 @@ private:
 	std::vector<TransformPlayerPart> transformParts_;
 	int transformFromModeIndex_ = 0;
 	float transformModeBlend_ = 1.0f;
-	std::unique_ptr<Object3d> guardBarrier_;
-	std::unique_ptr<Object3d> guardBarrierRing_;
+	std::unique_ptr<CG2::Engine::Object3d> guardBarrier_;
+	std::unique_ptr<CG2::Engine::Object3d> guardBarrierRing_;
 	float guardBarrierPulse_ = 0.0f;
-	std::unique_ptr<Model> specialAttackGlowModel_;
-	std::unique_ptr<Object3d> specialAttackGlow_;
+	std::unique_ptr<CG2::Engine::Model> specialAttackGlowModel_;
+	std::unique_ptr<CG2::Engine::Object3d> specialAttackGlow_;
 	float presentationAlpha_ = 1.0f;
 	bool presentationThrustersVisible_ = true;
 };

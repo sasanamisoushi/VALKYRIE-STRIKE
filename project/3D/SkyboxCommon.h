@@ -3,17 +3,19 @@
 #include <wrl.h>
 #include <memory>
 
+namespace CG2::Engine {
+
 class SkyboxCommon {
 public:
     static SkyboxCommon *GetInstance();
 
-    void Initialize(DirectXCommon *dxCommon);
+    void Initialize(CG2::Engine::DirectXCommon *dxCommon);
 
     // 描画前の共通設定（RootSignatureとPSOのセット）
     void SetCommonDrawSettings();
 
     // ゲッター
-    DirectXCommon *GetDxCommon() const { return dxCommon_; }
+    CG2::Engine::DirectXCommon *GetDxCommon() const { return dxCommon_; }
     ID3D12RootSignature *GetRootSignature() const { return rootSignature_.Get(); }
 
 private:
@@ -25,8 +27,10 @@ private:
     void CreateRootSignature();
     void CreateGraphicsPipeline();
 
-    DirectXCommon *dxCommon_ = nullptr;
+    CG2::Engine::DirectXCommon *dxCommon_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
 };
+
+} // namespace CG2::Engine
 

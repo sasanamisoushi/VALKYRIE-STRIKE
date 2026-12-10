@@ -8,11 +8,11 @@
 void BossCrashSmokeTrailManager::Initialize() {
 	for (size_t index = 0; index < trails_.size(); ++index) {
 		const std::string modelName = "BossCrashSmokeTrail" + std::to_string(index);
-		ModelManager::GetInstance()->CreateTrailModel(modelName);
-		trails_[index] = std::make_unique<Trail>();
+		CG2::Engine::ModelManager::GetInstance()->CreateTrailModel(modelName);
+		trails_[index] = std::make_unique<CG2::Engine::Trail>();
 		trails_[index]->Initialize(96);
-		objects_[index] = std::make_unique<Object3d>();
-		objects_[index]->Initialize(Object3dCommon::GetInstance());
+		objects_[index] = std::make_unique<CG2::Engine::Object3d>();
+		objects_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		objects_[index]->SetModel(modelName);
 		if (objects_[index]->GetModel()) {
 			objects_[index]->GetModel()->SetTextureFilePath("resources/circle.png");

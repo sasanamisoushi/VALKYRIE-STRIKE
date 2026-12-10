@@ -10,7 +10,8 @@
 
 #include "externals/DirectXTex/DirectXTex.h"
 
-
+namespace CG2::Engine {
+class SrvManager;
 class DirectXCommon {
 
 public:
@@ -19,7 +20,7 @@ public:
 	static DirectXCommon *GetInstance();
 
 	//初期化
-	void Initialize(WinApp *winApp);
+	void Initialize(CG2::Engine::WinApp *winApp);
 
 	//デバイスの初期化
 	void CreateDevice();
@@ -31,7 +32,7 @@ public:
 	void CreateSwapChain();
 
 	//深度バッファの生成
-	void depthBufferGeneration(int32_t width, int32_t height);
+	void DepthBufferGeneration(int32_t width, int32_t height);
 
 	// 深度バッファのSRVを作成する
 	void CreateDepthSrv(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle);
@@ -73,7 +74,7 @@ public:
 	void InitializeImGui();
 
 	//描画前処理
-	void PreDraw(class SrvManager *srvManager, D3D12_CPU_DESCRIPTOR_HANDLE renderTextureRtvHandle);
+	void PreDraw(CG2::Engine::SrvManager *srvManager, D3D12_CPU_DESCRIPTOR_HANDLE renderTextureRtvHandle);
 
 	//描画後処理
 	void PostDraw();
@@ -145,7 +146,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue;
 
 	//WindownAPI
-	WinApp *winApp = nullptr;
+	CG2::Engine::WinApp *winApp = nullptr;
 
 	//RTV用のデスクリプタヒープ
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap = nullptr;
@@ -197,8 +198,8 @@ private:
 	//TransitionBarrierの設定
 	D3D12_RESOURCE_BARRIER barrier{};
 
-	int32_t renderWidth_ = WinApp::kClientWidth;
-	int32_t renderHeight_ = WinApp::kClientHeight;
+	int32_t renderWidth_ = CG2::Engine::WinApp::kClientWidth;
+	int32_t renderHeight_ = CG2::Engine::WinApp::kClientHeight;
 
 	//DXC関連
 	Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils_;
@@ -222,5 +223,6 @@ private:
 	// RTVの現在の使用数
 	uint32_t rtvHeapIndex_ = 2;
 };
+}
 
 

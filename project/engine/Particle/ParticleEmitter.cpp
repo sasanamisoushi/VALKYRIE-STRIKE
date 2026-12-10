@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+namespace CG2::Engine {
 void ParticleEmitter::SetCount(uint32_t count) {
     count_ = (std::min)(count, 1000u);
 }
@@ -18,7 +19,7 @@ void ParticleEmitter::SetColor(const Vector4& color) {
 }
 
 // コンストラクタの実装
-ParticleEmitter::ParticleEmitter(const std::string &name, Vector3 position, ParticleManager *particleManager)
+ParticleEmitter::ParticleEmitter(const std::string &name, const Vector3 &position, ParticleManager *particleManager)
     : name_(name), position_(position), pManager_(particleManager) // メンバ変数に書き込み
 {
 }
@@ -45,4 +46,5 @@ void ParticleEmitter::Emit() {
         pManager_->Emit(name_, position_, count_, color_);
     }
 
+}
 }

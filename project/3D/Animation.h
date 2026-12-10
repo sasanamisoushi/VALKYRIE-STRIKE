@@ -5,6 +5,8 @@
 #include <map>
 #include <string>
 
+namespace CG2::Engine {
+
 template <typename tValue>
 struct Keyframe {
     float time;
@@ -43,3 +45,5 @@ Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, floa
 
 struct Skeleton;
 void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animationTime);
+
+} // namespace CG2::Engine

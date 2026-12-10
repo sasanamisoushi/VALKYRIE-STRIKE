@@ -1,7 +1,7 @@
 #pragma once
 
 class AmmoManager;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class CombatAlertState;
 class Player;
 class SongState;
@@ -28,7 +28,7 @@ struct CombatHudOverlayContext {
 	bool isGameOverActive = false;
 	int gameplayElapsedFrames = 0;
 	const Player* player = nullptr;
-	const Camera* activeCamera = nullptr;
+	const CG2::Engine::Camera* activeCamera = nullptr;
 	const AmmoManager* ammoManager = nullptr;
 	const SongState* songState = nullptr;
 	const SpecialAttackState* specialAttackState = nullptr;

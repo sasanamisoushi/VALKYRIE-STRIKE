@@ -14,7 +14,7 @@
 #endif
 
 void StageObjectiveOverlayRenderer::Draw(bool enabled, const Player* player,
-	ObjectView<const Enemy> enemies, bool isBossObjective,
+	CG2::Engine::ObjectView<const Enemy> enemies, bool isBossObjective,
 	float screenWidth, float screenHeight) const {
 #ifdef CG2_ENABLE_GAME_UI
 	if (!enabled || !ImGui::GetCurrentContext()) {
@@ -25,8 +25,8 @@ void StageObjectiveOverlayRenderer::Draw(bool enabled, const Player* player,
 	float gameViewMinY = 0.0f;
 	float gameViewMaxX = screenWidth;
 	float gameViewMaxY = screenHeight;
-	if (ImGuiManager::IsVisible() &&
-		!FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
+	if (CG2::Engine::ImGuiManager::IsVisible() &&
+		!CG2::Engine::FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
 		return;
 	}
 	const float viewScaleX = (gameViewMaxX - gameViewMinX) / (std::max)(screenWidth, 1.0f);

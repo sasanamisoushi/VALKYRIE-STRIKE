@@ -18,7 +18,7 @@ Vector3 ScaleVector3(const Vector3& v, float scale) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& v, const Vector3& fallback) {
-	const float length = MyMath::Length(v);
+	const float length = CG2::Engine::MyMath::Length(v);
 	if (length <= 0.0001f) {
 		return fallback;
 	}

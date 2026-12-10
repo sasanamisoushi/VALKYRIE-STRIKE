@@ -18,7 +18,7 @@ class DamageFeedbackState;
 class Enemy;
 class EnemyDefeatEffectController;
 class EnvironmentRenderer;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 class GameCameraManager;
 class GameOverSequence;
 class GamePlayUIManager;
@@ -26,7 +26,7 @@ class GameplayAudioController;
 class LockOnManager;
 class MissileManager;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class PlayerFlightEffectController;
 class SceneDebugEditorController;
@@ -45,8 +45,8 @@ struct GameplayGameOverUpdateContext {
 	int gameplayElapsedFrames = 0;
 	std::function<void()> advanceGameplayClock;
 	Player* player = nullptr;
-	ExplosionManager* explosionManager = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ExplosionManager* explosionManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	GameplayAudioController* audioController = nullptr;
 	GameOverSequence* gameOverSequence = nullptr;
 	const TutorialPhaseController* tutorialController = nullptr;
@@ -63,10 +63,10 @@ struct GameplayDebugAnimationContext {
 	bool showModel = false;
 	float modelScale = 1.0f;
 	std::function<void(bool)> updateAnimationPose;
-	Primitive* myBox = nullptr;
-	Object3d* myModelObject = nullptr;
-	Object3d* skeletonLinesObject = nullptr;
-	const Skeleton* skeleton = nullptr;
+	CG2::Engine::Primitive* myBox = nullptr;
+	CG2::Engine::Object3d* myModelObject = nullptr;
+	CG2::Engine::Object3d* skeletonLinesObject = nullptr;
+	const CG2::Engine::Skeleton* skeleton = nullptr;
 	const Player* player = nullptr;
 	const SimulationManager* simulationManager = nullptr;
 };
@@ -76,10 +76,10 @@ struct GameplayCameraUpdateContext {
 	bool canUseKeyboardInput = false;
 	bool isAutoFlightMode = false;
 	int titleBackgroundFrame = 0;
-	Camera* camera = nullptr;
-	FlyCamera* debugFlyCamera = nullptr;
+	CG2::Engine::Camera* camera = nullptr;
+	CG2::Engine::FlyCamera* debugFlyCamera = nullptr;
 	Player* player = nullptr;
-	ObjectView<Obstacle> obstacles;
+	CG2::Engine::ObjectView<Obstacle> obstacles;
 	CinematicCameraCoordinator* cinematicCameraCoordinator = nullptr;
 	const GameOverSequence* gameOverSequence = nullptr;
 	BossClearSequenceController* bossClearSequence = nullptr;
@@ -99,12 +99,12 @@ struct GameplayMissileUpdateContext {
 	bool isBossClearSequenceActive = false;
 	bool updateSelectedParticles = false;
 	bool isDestructionEffectPreviewActive = false;
-	Camera* activeCamera = nullptr;
-	ObjectView<Enemy> enemies;
-	ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::Camera* activeCamera = nullptr;
+	CG2::Engine::ObjectView<Enemy> enemies;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
 	MissileManager* missileManager = nullptr;
-	ExplosionManager* explosionManager = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ExplosionManager* explosionManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	EnemyDefeatEffectController* enemyDefeatEffectController = nullptr;
 };
 

@@ -4,6 +4,7 @@
 #include <vector>
 #include <memory>
 
+namespace CG2::Engine {
 // jsonの実体を完全に隠蔽するための専用構造体を宣言
 struct JsonData;
 
@@ -29,3 +30,4 @@ private:
 	// 内部構造の隠蔽 (Pimplパターン)
 	std::unique_ptr<JsonData> data_;
 };
+}

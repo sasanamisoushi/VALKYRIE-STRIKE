@@ -1,10 +1,11 @@
 #include "Camera.h"
 
+namespace CG2::Engine {
 
 
 void Camera::Update() {
-	int32_t clientWidth = WinApp::GetClientWidth();
-	int32_t clientHeight = WinApp::GetClientHeight();
+	int32_t clientWidth = CG2::Engine::WinApp::GetClientWidth();
+	int32_t clientHeight = CG2::Engine::WinApp::GetClientHeight();
 	if (clientWidth > 0 && clientHeight > 0) {
 		aspectRatio_ = static_cast<float>(clientWidth) / static_cast<float>(clientHeight);
 	}
@@ -30,9 +31,11 @@ void Camera::Update() {
 Camera::Camera()
 	:transform({ 1.0f,1.0f,1.0f }, { 0.0f,0.0f,0.0f }, { 0.0f,0.0f,0.0f })
 	, horizontal_(0.45f)
-	, aspectRatio_(float(WinApp::kClientWidth) / float(WinApp::kClientHeight))
+	, aspectRatio_(float(CG2::Engine::WinApp::kClientWidth) / float(CG2::Engine::WinApp::kClientHeight))
 	, nearClipRange_(0.1f)
 	, furClipRange_(3000.0f) {
 
 	Update();
 }
+
+} // namespace CG2::Engine

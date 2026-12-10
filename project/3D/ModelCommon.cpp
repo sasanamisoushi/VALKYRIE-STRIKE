@@ -3,7 +3,9 @@
 #include <d3dcompiler.h>
 #include <cassert>
 
-void ModelCommon::Initialize(DirectXCommon *dxCommon) {
+namespace CG2::Engine {
+
+void ModelCommon::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
 	dxCommon_ = dxCommon;
 
 	// Compute Shader のコンパイル
@@ -68,3 +70,5 @@ void ModelCommon::Initialize(DirectXCommon *dxCommon) {
 	
 	dxCommon_->GetDevice()->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&skinningPipelineState_));
 }
+
+} // namespace CG2::Engine

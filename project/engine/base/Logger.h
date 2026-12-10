@@ -2,6 +2,7 @@
 #include <string>
 #include <fstream>
 
+namespace CG2::Engine {
 
 class Logger {
 public:
@@ -17,4 +18,5 @@ private:
 };
 
 Logger& GetLogger();
+}
 

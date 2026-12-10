@@ -9,7 +9,7 @@
 
 using json = nlohmann::json;
 
-void BoundaryShieldSettingsManager::Set(BoundaryShieldSettings settings, Player* player) {
+void BoundaryShieldSettingsManager::Set(const BoundaryShieldSettings& settings, Player* player) {
 	settings_ = settings;
 	Apply(player);
 }

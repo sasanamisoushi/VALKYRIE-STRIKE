@@ -14,13 +14,13 @@ public:
 	void UpdateGroundMovement(
 		GroundEnemy& enemy,
 		const Vector3& playerPos,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	void UpdateTerrainPose(
 		GroundEnemy& enemy,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	void SnapToGround(
 		GroundEnemy& enemy,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	float GetFootOffset(const GroundEnemy& enemy) const;
 	void UpdateFlightPathMovement(GroundEnemy& enemy) const;
 };

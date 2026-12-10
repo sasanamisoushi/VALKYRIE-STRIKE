@@ -8,7 +8,7 @@
 #include <memory>
 
 class AmmoManager;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
 class LockOnManager;
 class Player;
@@ -37,7 +37,7 @@ struct CombatHudSpriteContext {
 	float screenHeight = 0.0f;
 	int songDurationFrames = 900;
 	const Player* player = nullptr;
-	ObjectView<const Enemy> enemies = nullptr;
+	CG2::Engine::ObjectView<const Enemy> enemies = nullptr;
 	const AmmoManager* ammoManager = nullptr;
 	const SongState* songState = nullptr;
 	const SpecialAttackState* specialAttackState = nullptr;
@@ -54,41 +54,41 @@ public:
 	void DrawLockedTargetOverheadHp(
 		const Enemy* lockedEnemy,
 		const LockOnManager* lockOnManager,
-		const Camera* activeCamera,
+		const CG2::Engine::Camera* activeCamera,
 		float screenWidth,
 		float screenHeight) const;
 
 private:
-	static void DrawLabel(Sprite* label, const Vector2& position, const Vector2& size);
+	static void DrawLabel(CG2::Engine::Sprite* label, const Vector2& position, const Vector2& size);
 
 	template <size_t N>
 	static void DrawDigitText(
 		const std::string& text,
-		const std::array<std::unique_ptr<Sprite>, N>& sprites,
+		const std::array<std::unique_ptr<CG2::Engine::Sprite>, N>& sprites,
 		float rightX,
 		float y,
 		const Vector4& color);
 
-	std::unique_ptr<Sprite> spGaugeBackgroundSprite_;
-	std::unique_ptr<Sprite> spGaugeFillSprite_;
-	std::unique_ptr<Sprite> spGaugeCostMarkerSprite_;
-	std::unique_ptr<Sprite> songGaugeBackgroundSprite_;
-	std::unique_ptr<Sprite> songGaugeFillSprite_;
-	std::unique_ptr<Sprite> songGaugeStateSprite_;
-	std::unique_ptr<Sprite> hudPanelSprite_;
-	std::unique_ptr<Sprite> hudNormalAmmoPanelSprite_;
-	std::unique_ptr<Sprite> hudHomingAmmoPanelSprite_;
-	std::unique_ptr<Sprite> hpGaugeBackgroundSprite_;
-	std::unique_ptr<Sprite> hpGaugeFillSprite_;
-	std::unique_ptr<Sprite> bossHpGaugeBackgroundSprite_;
-	std::unique_ptr<Sprite> bossHpGaugeFillSprite_;
-	std::unique_ptr<Sprite> hudHpLabelSprite_;
-	std::unique_ptr<Sprite> hudSpLabelSprite_;
-	std::unique_ptr<Sprite> hudNormalAmmoIconSprite_;
-	std::unique_ptr<Sprite> hudHomingAmmoIconSprite_;
-	std::unique_ptr<Sprite> hudNormalReloadGaugeSprite_;
-	std::unique_ptr<Sprite> hudHomingReloadGaugeSprite_;
-	std::array<std::unique_ptr<Sprite>, 7> lockedTargetHpDigitSprites_;
-	std::array<std::unique_ptr<Sprite>, 7> hudNormalAmmoDigitSprites_;
-	std::array<std::unique_ptr<Sprite>, 7> hudHomingAmmoDigitSprites_;
+	std::unique_ptr<CG2::Engine::Sprite> spGaugeBackgroundSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> spGaugeFillSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> spGaugeCostMarkerSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> songGaugeBackgroundSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> songGaugeFillSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> songGaugeStateSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudPanelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudNormalAmmoPanelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudHomingAmmoPanelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hpGaugeBackgroundSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hpGaugeFillSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> bossHpGaugeBackgroundSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> bossHpGaugeFillSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudHpLabelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudSpLabelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudNormalAmmoIconSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudHomingAmmoIconSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudNormalReloadGaugeSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> hudHomingReloadGaugeSprite_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 7> lockedTargetHpDigitSprites_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 7> hudNormalAmmoDigitSprites_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, 7> hudHomingAmmoDigitSprites_;
 };

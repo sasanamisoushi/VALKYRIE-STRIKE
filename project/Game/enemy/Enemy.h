@@ -30,10 +30,10 @@ public:
     virtual void Initialize(const Vector3 &position);
 
     // スポーン直後に必要な種類固有の配置補正。通常敵は何もしない。
-    virtual void OnSpawned(ObjectView<const Obstacle> obstacles) { (void)obstacles; }
+    virtual void OnSpawned(CG2::Engine::ObjectView<const Obstacle> obstacles) { (void)obstacles; }
 
     // 毎フレームの更新
-    virtual void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles);
+    virtual void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles);
 
     // 描画
     virtual void Draw();
@@ -54,7 +54,7 @@ public:
     Vector3 GetScale() const { return scale_; }
     Vector3 GetVelocity() const { return velocity_; }
 	// 撃破演出で元の敵モデルを複製表示するための専用オブジェクトを生成する。
-	std::unique_ptr<Object3d> CreatePresentationObject();
+	std::unique_ptr<CG2::Engine::Object3d> CreatePresentationObject();
 	void SetPresentationVisible(bool visible) { presentationVisible_ = visible; }
 
     virtual Vector3 GetWorldHalfExtents() const;
@@ -106,7 +106,7 @@ public:
     void UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager); 
    
     // 当たり判定処理
-    void CheckCollision(ObjectView<const Obstacle> obstacles);
+    void CheckCollision(CG2::Engine::ObjectView<const Obstacle> obstacles);
 
     // ボス判定（種類は派生クラスのオーバーライドで固定し、外部からの書き換えを防ぐ）
     virtual bool IsBoss() const { return false; }
@@ -153,9 +153,9 @@ protected:
     bool HasFlightPathPoints() const { return flightPathPoints_.size() >= 2; }
     bool AdvanceGroundFlightPath(Vector3 &outTargetPos);
 
-    Object3d *GetObject3d() { return object_.get(); }
-    const Object3d *GetObject3d() const { return object_.get(); }
-    void ResetObject3d(std::unique_ptr<Object3d> object) { object_ = std::move(object); }
+    CG2::Engine::Object3d *GetObject3d() { return object_.get(); }
+    const CG2::Engine::Object3d *GetObject3d() const { return object_.get(); }
+    void ResetObject3d(std::unique_ptr<CG2::Engine::Object3d> object) { object_ = std::move(object); }
     void SyncModelTransform();
 
 private:
@@ -172,7 +172,7 @@ private:
     bool dodgeRequested_ = false;
     Vector3 dodgeDirection_ = { 1.0f, 0.0f, 0.0f };
 
-    std::unique_ptr<Object3d> object_;
+    std::unique_ptr<CG2::Engine::Object3d> object_;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
 
     // 回転を保持する変数
@@ -203,6 +203,6 @@ private:
     // ルート可視化用
     // デバッグ用の経路球は大量のGPUリソースを生成するため通常は無効。
     inline static bool pathVisualizationEnabled_ = false;
-    std::vector<std::unique_ptr<class Primitive>> pathVisualizers_;
+    std::vector<std::unique_ptr<class CG2::Engine::Primitive>> pathVisualizers_;
 };
 

@@ -34,13 +34,13 @@ constexpr int kSpecialSalvoMaxTurnWaitFrames = 90;
 constexpr float kSpecialAttackFacingDot = 0.9659f; // 約15度
 
 bool GetSpecialLockScreenBounds(float& minX, float& minY, float& maxX, float& maxY) {
-	if (FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
+	if (CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
 		return true;
 	}
 	minX = 0.0f;
 	minY = 0.0f;
-	maxX = static_cast<float>(WinApp::GetClientWidth());
-	maxY = static_cast<float>(WinApp::GetClientHeight());
+	maxX = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	maxY = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	return maxX > minX && maxY > minY;
 }
 
@@ -80,7 +80,7 @@ bool IsFacingSpecialTarget(const PlayerSpecialSongContext& context) {
 	const float pitch = std::clamp(-std::asin(std::clamp(direction.y, -1.0f, 1.0f)), -1.2f, 1.2f);
 	const Vector3 achievableDirection{
 		std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch) };
-	return MyMath::Dot(context.player->GetAttackDirection(), achievableDirection) >= kSpecialAttackFacingDot;
+	return CG2::Engine::MyMath::Dot(context.player->GetAttackDirection(), achievableDirection) >= kSpecialAttackFacingDot;
 }
 } // namespace
 
@@ -110,7 +110,7 @@ void PlayerWeaponController::RefreshSpecialMultiLockTargets(const PlayerSpecialS
 		if (!enemy || enemy->IsDead()) continue;
 		Vector3 aimPoint = enemy->GetAimPosition();
 		if (!enemy->IsBoss()) aimPoint.y += enemy->GetCollisionRadius() * 0.3f;
-		const Vector3 screen = MyMath::WorldToScreen(
+		const Vector3 screen = CG2::Engine::MyMath::WorldToScreen(
 			aimPoint, context.activeCamera->GetViewProjectionMatrix(), width, height);
 		if (!std::isfinite(screen.x) || !std::isfinite(screen.y) || !std::isfinite(screen.z) ||
 			screen.z < 0.0f || screen.z > 1.0f ||
@@ -214,7 +214,7 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 
 	if (!context.isGameOverActive && context.shouldUpdateGame && context.canUsePlayerInput &&
 		specialAttackState.CanStart(balance.specialAttackCost) &&
-		Input::GetInstance()->TriggerAction(PlayerAction::SpecialAttack) &&
+		CG2::Engine::Input::GetInstance()->TriggerAction(CG2::Engine::PlayerAction::SpecialAttack) &&
 		specialAttackState.TryStart(balance.specialAttackCost, balance.specialAttackCutInFrames)) {
 		if (context.player) {
 			context.player->ChangeMode(PlayerMode::Gerwalk, true);
@@ -226,7 +226,7 @@ void PlayerWeaponController::UpdateSpecialAndSong(const PlayerSpecialSongContext
 	}
 
 	if (!context.isGameOverActive && context.shouldUpdateGame && context.canUsePlayerInput &&
-		songState.CanActivate() && Input::GetInstance()->TriggerAction(PlayerAction::Song) &&
+		songState.CanActivate() && CG2::Engine::Input::GetInstance()->TriggerAction(CG2::Engine::PlayerAction::Song) &&
 		songState.TryActivate()) {
 		if (context.songFlightTrailRenderer) {
 			context.songFlightTrailRenderer->Reset();
@@ -335,10 +335,10 @@ void PlayerWeaponController::UpdateWeaponInput(const PlayerWeaponInputContext& c
 					MissileType::MissileWithTrail, target, offset, false, targetPointPtr);
 			}
 		}
-		Input* input = Input::GetInstance();
+		CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 
 		// 通常射撃（長押しで連射可能）
-		const bool isNormalFirePushed = input->PushMouseButton(0) || input->PushAction(PlayerAction::NormalFire);
+		const bool isNormalFirePushed = input->PushMouseButton(0) || input->PushAction(CG2::Engine::PlayerAction::NormalFire);
 		if (isNormalFirePushed) {
 			if (normalFireCooldownTimer_ <= 0 && context.missilePresetManager) {
 				const Enemy* aimTarget = nullptr;
@@ -385,13 +385,13 @@ void PlayerWeaponController::UpdateWeaponInput(const PlayerWeaponInputContext& c
 		}
 
 		// 右クリックはホーミングミサイル射撃 (全モード共通)
-		if (input->TriggerMouseButton(1) || input->TriggerAction(PlayerAction::HomingFire)) {
+		if (input->TriggerMouseButton(1) || input->TriggerAction(CG2::Engine::PlayerAction::HomingFire)) {
 			context.lockOnManager->BeginMultiLock();
 		}
-		if (context.multiLockChargeState->IsCharging() && (input->PushMouseButton(1) || input->PushAction(PlayerAction::HomingFire))) {
+		if (context.multiLockChargeState->IsCharging() && (input->PushMouseButton(1) || input->PushAction(CG2::Engine::PlayerAction::HomingFire))) {
 			context.lockOnManager->UpdateMultiLock(context.activeCamera);
 		}
-		if (context.multiLockChargeState->IsCharging() && !input->PushMouseButton(1) && !input->PushAction(PlayerAction::HomingFire)) {
+		if (context.multiLockChargeState->IsCharging() && !input->PushMouseButton(1) && !input->PushAction(CG2::Engine::PlayerAction::HomingFire)) {
 			context.lockOnManager->FireMultiLockMissiles();
 		}
 	} else if (context.multiLockChargeState->IsCharging()) {

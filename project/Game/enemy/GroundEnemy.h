@@ -15,12 +15,12 @@ public:
     ~GroundEnemy() override = default;
 
     void Initialize(const Vector3 &position) override;
-    void OnSpawned(ObjectView<const Obstacle> obstacles) override;
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
+    void OnSpawned(CG2::Engine::ObjectView<const Obstacle> obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) override;
     void Draw() override;
     void UpdateModel() override;
-    void UpdateGroundMovement(const Vector3 &playerPos, ObjectView<const Obstacle> obstacles);
-    void SnapToGround(ObjectView<const Obstacle> obstacles);
+    void UpdateGroundMovement(const Vector3 &playerPos, CG2::Engine::ObjectView<const Obstacle> obstacles);
+    void SnapToGround(CG2::Engine::ObjectView<const Obstacle> obstacles);
     void UpdateFlightPathMovement();
     void TakeDamage(int damage, const Vector3 &hitDirection = { 0.0f, 0.0f, 0.0f }) override;
     bool CanReceiveDamage() const override;
@@ -57,11 +57,11 @@ public:
 private:
     void UpdateAttackAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager);
     void UpdateLocomotionPose();
-    void UpdateTerrainPose(ObjectView<const Obstacle> obstacles);
+    void UpdateTerrainPose(CG2::Engine::ObjectView<const Obstacle> obstacles);
     void UpdateRiggedPose();
     void UpdateTurretPose();
     void UpdateLegsPose();
-    void UpdateHitReaction(ObjectView<const Obstacle> obstacles);
+    void UpdateHitReaction(CG2::Engine::ObjectView<const Obstacle> obstacles);
     void BeginDestruction(const Vector3 &hitDirection);
     void UpdateDestruction();
     void UpdateDetachedParts();
@@ -116,15 +116,15 @@ private:
     int meleeLandingTimer_ = 0;
 
     // 近接攻撃用当たり判定ブロック
-    std::unique_ptr<Object3d> meleeBox_;
-    std::unique_ptr<Object3d> turret_;
+    std::unique_ptr<CG2::Engine::Object3d> meleeBox_;
+    std::unique_ptr<CG2::Engine::Object3d> turret_;
     // OBJでは各脚のフレームが膝をまたぐ一体メッシュになっているため、通常時は
     // 8部品をまとめた脚モデルとして動かす。これにより装甲・関節・足先が離れない。
-    std::array<std::unique_ptr<Object3d>, 4> legs_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 4> legs_;
     // EnemyR_Rig.gltf のボーン姿勢。各金属部品は単一ボーンへ100%ウェイトで
     // 割り当てられており、関節を曲げてもパーツが伸びたり胴体から外れたりしない。
     bool usesRiggedModel_ = false;
-    Skeleton rigSkeleton_{};
+    CG2::Engine::Skeleton rigSkeleton_{};
     std::vector<QuaternionTransform> rigBindPose_;
     Vector3 meleeBoxPos_ = { 0.0f, 0.0f, 0.0f };
     Vector3 meleeBoxScale_ = { 0.35f, 0.35f, 0.50f };

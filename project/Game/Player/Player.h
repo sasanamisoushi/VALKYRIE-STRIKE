@@ -69,12 +69,12 @@ public:
     void Initialize(const std::string &modelName);
 
     // 毎フレームの更新（キーボード入力による移動と回転）
-    void Update(ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget = nullptr);
+    void Update(CG2::Engine::ObjectView<const Obstacle> obstacles, const Vector3 *lockOnTarget = nullptr);
 
     // 描画
-    void Draw(Camera* camera = nullptr, bool drawEffects = true);
+    void Draw(CG2::Engine::Camera* camera = nullptr, bool drawEffects = true);
     // 不透明な背景・地形の描画後に加算／半透明エフェクトを重ねる。
-    void DrawEffects(Camera* camera);
+    void DrawEffects(CG2::Engine::Camera* camera);
 
     // 更新だけしてロジックを動かさない処理（シミュレーション時など用）
     // 演出用では入力を読まずにモデル・アニメーションだけ更新できる。
@@ -85,8 +85,8 @@ public:
     // カメラへの追従（Debug用のカメラではなく、本番用カメラをプレイヤーの後ろに置く処理）
 
     
-    void UpdateCamera(Camera *camera, const Vector3 *targetPos = nullptr, bool allowInput = true,
-        ObjectView<const Obstacle> obstacles = nullptr);
+    void UpdateCamera(CG2::Engine::Camera *camera, const Vector3 *targetPos = nullptr, bool allowInput = true,
+        CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr);
     void SyncRotationToLastCameraDirection();
 
     Vector3 GetPosition() const { return position_; }
@@ -100,7 +100,7 @@ public:
 	void SetFighterVirtualStickTurnMultiplier(float value);
 	float GetFighterVirtualStickTurnMultiplier() const { return fighterVirtualStickTurnMultiplier_; }
     Quaternion GetQuaternion() const { return quaternion_; }
-    const Object3d* GetObject3d() const { return object_.get(); }
+    const CG2::Engine::Object3d* GetObject3d() const { return object_.get(); }
     const BoosterEffect* GetBoosterEffect() const { return boosterEffect_.get(); }
     void UpdateBoosterEditorPreview() {
         if (boosterEffect_) {
@@ -293,10 +293,10 @@ public:
     bool IsAnimDebugActive() const { return isAnimDebugActive_; }
     void SetAnimDebugActive(bool active) { isAnimDebugActive_ = active; }
 
-    const Skeleton& GetSkeleton() const { return skeleton_; }
+    const CG2::Engine::Skeleton& GetSkeleton() const { return skeleton_; }
 
-    void SetOverrideAnimation(const Animation* animation) { overrideAnimation_ = animation; }
-    const Animation* GetOverrideAnimation() const { return overrideAnimation_; }
+    void SetOverrideAnimation(const CG2::Engine::Animation* animation) { overrideAnimation_ = animation; }
+    const CG2::Engine::Animation* GetOverrideAnimation() const { return overrideAnimation_; }
 
     void PlayActionAnimation(const std::string& actionName);
     void StopActionAnimation();
@@ -308,14 +308,14 @@ private:
     // プレイヤーの状態を途中で変更できないよう、公開 API には含めない。
     void Destroy();
     void Move(bool rotationLocked = false);
-    void CheckCollision(ObjectView<const Obstacle> obstacles);
+    void CheckCollision(CG2::Engine::ObjectView<const Obstacle> obstacles);
     void UpdateLockOnRotation(const Vector3& targetPos);
 
     void ApplyBattroidProceduralWalk();
     void ApplyGuardPose(float blendWeight);
     bool IsTransformPlayerModel() const;
 
-	std::unique_ptr<Object3d> object_;
+	std::unique_ptr<CG2::Engine::Object3d> object_;
 	PlayerPresentationController presentationController_;
 	std::string modelName_;
 	Vector3 modelScale_ = { 1.0f, 1.0f, 1.0f };
@@ -392,18 +392,18 @@ private:
     bool isMeleeAttacking_ = false;
     int meleeTimer_ = 0;
 
-    Animation animationData_;
-    Skeleton skeleton_;
+    CG2::Engine::Animation animationData_;
+    CG2::Engine::Skeleton skeleton_;
     float animationTime_ = 0.0f;
     float targetAnimationTime_ = 0.0f;
     float battroidWalkTime_ = 0.0f;
     bool enableSkinning_ = false;
     bool isAnimDebugActive_ = false;
     bool isBattroidWalking_ = false;
-    const Animation* overrideAnimation_ = nullptr;
+    const CG2::Engine::Animation* overrideAnimation_ = nullptr;
 
-    std::map<std::string, Animation> actionAnimations_;
-    Animation* currentActionAnim_ = nullptr;
+    std::map<std::string, CG2::Engine::Animation> actionAnimations_;
+    CG2::Engine::Animation* currentActionAnim_ = nullptr;
     float actionAnimTime_ = 0.0f;
     bool isPlayingAction_ = false;
 

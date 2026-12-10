@@ -22,7 +22,7 @@
 #include "engine/Camera/FlyCamera.h"
 #include "engine/Graphics/PostEffect.h"
 #include "engine/Scene/SceneManager.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include "engine/Utility/StageValidation.h"
 #include "externals/json.hpp"
 #include "Game/editor/EditorReceiver.h"
@@ -186,7 +186,7 @@ void GamePlayScene::UpdateAutoReload() {
 	if (ammoManager_) ammoManager_->UpdateAutoReload();
 }
 
-bool GamePlayScene::TryFireShieldCollisionTestAtGameViewClick(Camera* activeCamera) {
+bool GamePlayScene::TryFireShieldCollisionTestAtGameViewClick(CG2::Engine::Camera* activeCamera) {
 #ifdef ENABLE_IMGUI
 	if (!IsDebugTestArenaMode() || !debugTestEnableShieldCollisionProjectileTest_ ||
 		!activeCamera || !missilePresetManager_ || !player_) {
@@ -196,25 +196,25 @@ bool GamePlayScene::TryFireShieldCollisionTestAtGameViewClick(Camera* activeCame
 	Vector2 gameViewMousePosition{};
 	float gameViewWidth = 0.0f;
 	float gameViewHeight = 0.0f;
-	const bool isImGuiGameView = ImGuiManager::IsVisible() && ImGui::GetCurrentContext() != nullptr;
+	const bool isImGuiGameView = CG2::Engine::ImGuiManager::IsVisible() && ImGui::GetCurrentContext() != nullptr;
 	if (isImGuiGameView) {
 		if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
-			!FlyCamera::GetGameViewMousePos(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y, gameViewMousePosition)) {
+			!CG2::Engine::FlyCamera::GetGameViewMousePos(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y, gameViewMousePosition)) {
 			return false;
 		}
-		FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
+		CG2::Engine::FlyCamera::GetGameViewSize(gameViewWidth, gameViewHeight);
 	} else {
 		// ImGuiを閉じた実行画面でも、ウィンドウ内の左クリックで同じ検証弾を撃てる。
-		if (!Input::GetInstance()->TriggerMouseButton(0)) {
+		if (!CG2::Engine::Input::GetInstance()->TriggerMouseButton(0)) {
 			return false;
 		}
 		POINT mousePosition{};
-		if (!Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
+		if (!CG2::Engine::Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
 			return false;
 		}
 		gameViewMousePosition = { static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y) };
-		gameViewWidth = static_cast<float>(WinApp::GetClientWidth());
-		gameViewHeight = static_cast<float>(WinApp::GetClientHeight());
+		gameViewWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		gameViewHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	}
 	if (gameViewWidth <= 0.0f || gameViewHeight <= 0.0f) {
 		return true;
@@ -232,19 +232,19 @@ bool GamePlayScene::TryFireShieldCollisionTestAtGameViewClick(Camera* activeCame
 		return true;
 	}
 
-	const Ray ray = MyMath::ScreenToRay(gameViewMousePosition, gameViewWidth, gameViewHeight,
-		MyMath::Inverse(activeCamera->GetViewProjectionMatrix()));
+	const Ray ray = CG2::Engine::MyMath::ScreenToRay(gameViewMousePosition, gameViewWidth, gameViewHeight,
+		CG2::Engine::MyMath::Inverse(activeCamera->GetViewProjectionMatrix()));
 	// クリックした画面上の場所がボスを通る時は、最初に交差する面を狙う。
 	// 外した場合も、ボスまでの距離にある同じレイ上の点へ発射するため、狙いを確認しやすい。
 	Sphere bossSphere{};
 	bossSphere.center = boss->GetBodyLockOnPosition();
 	bossSphere.radius = boss->GetCollisionRadius();
 	float targetDistance = 0.0f;
-	if (!MyMath::IntersectRaySphere(ray, bossSphere, &targetDistance)) {
-		const Vector3 offset = MyMath::Subtract(boss->GetBodyLockOnPosition(), ray.origin);
-		targetDistance = (std::max)(8.0f, MyMath::Length(offset));
+	if (!CG2::Engine::MyMath::IntersectRaySphere(ray, bossSphere, &targetDistance)) {
+		const Vector3 offset = CG2::Engine::MyMath::Subtract(boss->GetBodyLockOnPosition(), ray.origin);
+		targetDistance = (std::max)(8.0f, CG2::Engine::MyMath::Length(offset));
 	}
-	const Vector3 targetPoint = MyMath::Add(ray.origin, MyMath::Multiply(targetDistance, ray.direction));
+	const Vector3 targetPoint = CG2::Engine::MyMath::Add(ray.origin, CG2::Engine::MyMath::Multiply(targetDistance, ray.direction));
 	const bool fired = missilePresetManager_->FirePlayerMissile(MissileType::Normal, nullptr, 0.0f, false, &targetPoint);
 	if (uiManager_) {
 		uiManager_->SetBossTuningMessage(fired
@@ -289,23 +289,23 @@ void GamePlayScene::Initialize() {
 	boundaryShieldSettings_.Load(kBoundaryShieldSettingsPath, nullptr);
 	tutorialRequirements_.Load(kTutorialRequirementsPath);
 
-	camera = std::make_unique<Camera>();
+	camera = std::make_unique<CG2::Engine::Camera>();
 	ammoManager_ = std::make_unique<AmmoManager>();
 	uiManager_ = std::make_unique<GamePlayUIManager>(this);
 	environmentRenderer_ = std::make_unique<EnvironmentRenderer>();
 	environmentRenderer_->Initialize();
 	camera->SetRotate({ 0.0f,0.0f,0.0f });
 	camera->SetTranslate({ 0.0f,0.0f,-10.0f });
-	Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
+	CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
 
 
-	sprite = std::make_unique<Sprite>();
-	sprite->Initialize(SpriteCommon::GetInstance() , "resources/uvChecker.png");
+	sprite = std::make_unique<CG2::Engine::Sprite>();
+	sprite->Initialize(CG2::Engine::SpriteCommon::GetInstance() , "resources/uvChecker.png");
 	overlayCoordinator_.Initialize();
 	warpFadeInAlpha_ = 1.0f;
-	TextureManager::GetInstance()->LoadTexture("resources/gameplay_controls.png");
-	controlsGuideSprite_ = std::make_unique<Sprite>();
-	controlsGuideSprite_->Initialize(SpriteCommon::GetInstance(), "resources/gameplay_controls.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/gameplay_controls.png");
+	controlsGuideSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	controlsGuideSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/gameplay_controls.png");
 	specialAttackState_.Reset();
 	songState_.Reset();
 	playerWeaponController_.Reset();
@@ -373,7 +373,7 @@ void GamePlayScene::Initialize() {
 	});
 	lockOnManager_ = std::make_unique<LockOnManager>(LockOnSceneContext{
 		player_.get(),
-		[this] { return ObjectView<const Enemy>(enemies_); },
+		[this] { return CG2::Engine::ObjectView<const Enemy>(enemies_); },
 		[this](const Enemy* enemy) { NotifyEnemyLocked(enemy); },
 		&targetSelection_,
 		&multiLockChargeState_,
@@ -432,10 +432,10 @@ void GamePlayScene::SetDebugCameraActive(bool isActive) {
 	ResetCinematicLockOnCamera();
 	if (isDebugCameraActive_) {
 		ResetDebugCameraToStageOverview();
-		Object3dCommon::GetInstance()->SetDefaultCamera(debugFlyCamera_.get());
+		CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(debugFlyCamera_.get());
 		OutputDebugStringA("[DebugCamera] ON: FlyCamera\n");
 	} else {
-		Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
+		CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
 		OutputDebugStringA("[DebugCamera] OFF: Player Camera\n");
 	}
 }
@@ -449,8 +449,7 @@ void GamePlayScene::ResetDebugCameraToStageOverview() {
 }
 
 void GamePlayScene::ReloadSceneJson() {
-	enemyDefeatEffectController_.Clear();
-	stageReloadController_.Reload(
+	if (!stageReloadController_.Reload(
 		IsAutoFlightMode(),
 		player_.get(),
 		enemies_,
@@ -461,7 +460,10 @@ void GamePlayScene::ReloadSceneJson() {
 		enemyEventManager_,
 		titleBackgroundEnemyState_,
 		lockOnManager_.get(),
-		[this]() { ClearAllEnemyReferences(); });
+		[this]() { ClearAllEnemyReferences(); })) {
+		return;
+	}
+	enemyDefeatEffectController_.Clear();
 
 	// StageLoader はゲーム状態だけを更新する。描画モデルは古い座標・姿勢のまま
 	// 1 フレーム描かれ得るため、タイトル復帰・ゲーム開始を含めて即座に同期する。
@@ -524,8 +526,8 @@ MissileTuning GamePlayScene::MakeMissileTuning(MissileType type) const {
 void GamePlayScene::Finalize() {
 	audioController_.Finalize();
 
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetEffectType(0);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(0);
 	}
 
 	EditorReceiver::GetInstance()->Finalize();
@@ -563,9 +565,9 @@ void GamePlayScene::ApplyAudioSettings() {
 void GamePlayScene::Update() {
 	ApplyAudioSettings();
 	combatAlertState_.Update();
-	Camera* activeCamera = isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get();
+	CG2::Engine::Camera* activeCamera = isDebugCameraActive_ ? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get();
 	if (activeCamera) {
-		Object3dCommon::GetInstance()->SetDefaultCamera(activeCamera);
+		CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(activeCamera);
 	}
 
 	if (warpFadeInAlpha_ > 0.0f) {
@@ -589,10 +591,10 @@ void GamePlayScene::Update() {
 	const bool canUseKeyboardInput = inputPermissions.canUseKeyboardInput;
 	const bool canUsePlayerInput = inputPermissions.canUsePlayerInput;
 	// アトラクトデモは、演出中・撃破演出中を問わず TAB で即座にタイトルへ戻れる。
-	if (IsAttractDemoMode() && Input::GetInstance()->TriggerKey(DIK_TAB)) {
+	if (IsAttractDemoMode() && CG2::Engine::Input::GetInstance()->TriggerKey(DIK_TAB)) {
 		TitleScene::StopAttractDemo();
 		TitleScene::SetPendingFadeIn(true);
-		SceneManager::GetInstance()->ChangeScene("TITLE");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
 		return;
 	}
 	// ポーズメニューからの通信切断・システムシャットダウン演出進行中
@@ -605,12 +607,12 @@ void GamePlayScene::Update() {
 		return;
 	}
 
-	if (canUseKeyboardInput && Input::GetInstance()->TriggerKey(DIK_0)) {
+	if (canUseKeyboardInput && CG2::Engine::Input::GetInstance()->TriggerKey(DIK_0)) {
 		OutputDebugStringA("HIt 0\n");
 	}
 
-	if (!pauseMenuState_.IsPaused() && canUseKeyboardInput && Input::GetInstance()->TriggerKey(DIK_R)) {
-		SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+	if (!pauseMenuState_.IsPaused() && canUseKeyboardInput && CG2::Engine::Input::GetInstance()->TriggerKey(DIK_R)) {
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 		return;
 	}
 
@@ -627,7 +629,7 @@ void GamePlayScene::Update() {
 	if (isBossClearSequenceActive) {
 		// ボス撃破と ESC が同フレームでも、墜落・爆散シーケンスを必ず進行させる。
 		CancelPauseForCinematic();
-		ParticleManager* particles = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
+		CG2::Engine::ParticleManager* particles = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
 		if (bossClearSequence_.Update(
 				pauseMenuState_.IsPaused(),
 				enemies_,
@@ -636,9 +638,9 @@ void GamePlayScene::Update() {
 				explosionManager_.get(),
 				particles,
 				[this](Enemy* enemy) { ClearEnemyReferences(enemy); })) {
-			SceneManager::GetInstance()->SetMissionResult({ MissionResultOutcome::Clear, defeatedEnemyCount_, player_ ? player_->GetHP() : 0, gameplayElapsedFrames_,
+			CG2::Engine::SceneManager::GetInstance()->SetMissionResult({ MissionResultOutcome::Clear, defeatedEnemyCount_, player_ ? player_->GetHP() : 0, gameplayElapsedFrames_,
 				IsAttractDemoMode() });
-			SceneManager::GetInstance()->ChangeScene("CLEAR");
+			CG2::Engine::SceneManager::GetInstance()->ChangeScene("CLEAR");
 			return;
 		}
 	}
@@ -661,18 +663,18 @@ void GamePlayScene::Update() {
 			&damageFeedbackState_,
 			[this]() { CancelPauseForCinematic(); },
 		}, shouldUpdateGame)) {
-		SceneManager::GetInstance()->ChangeScene("GAMEOVER");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("GAMEOVER");
 	}
 
 	const bool isMouseLookActive = gameplayModeController_.ShouldClipMouseCursor(
 		runMode, gameOverSequence_.IsActive(), returnToTitleTransition_.IsActive(),
-		shouldUpdateGame, canUsePlayerInput, ImGuiManager::IsVisible());
+		shouldUpdateGame, canUsePlayerInput, CG2::Engine::ImGuiManager::IsVisible());
 	const GameplayBalanceSettings& cursorBalance = gameplayBalanceSettings_.Get();
-	Input::GetInstance()->SetCenteredAimCursorArea(
+	CG2::Engine::Input::GetInstance()->SetCenteredAimCursorArea(
 		runMode == GameplayRunMode::Gameplay && player_ && player_->GetCurrentMode() == PlayerMode::Fighter &&
 		player_->GetFighterMouseMode() == Player::FighterMouseMode::VirtualStick,
 		cursorBalance.fighterCursorWidthRatio, cursorBalance.fighterCursorHeightRatio);
-	Input::GetInstance()->SetMouseCursorClipEnabled(isMouseLookActive);
+	CG2::Engine::Input::GetInstance()->SetMouseCursorClipEnabled(isMouseLookActive);
 
 	// 上部ツールバーの「再生／編集に戻す」は、通常ゲーム画面と
 	// シミュレーション画面のどちらでも共通の停止スイッチとして扱う。
@@ -705,7 +707,7 @@ void GamePlayScene::Update() {
 	const bool allowLockOnBehavior = framePolicy.allowLockOnBehavior;
 	const bool updateAnimationPreview = framePolicy.updateAnimationPreview;
 
-	ParticleManager* particleManager = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
+	CG2::Engine::ParticleManager* particleManager = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
 
 	playerWeaponController_.UpdateSpecialAndSong({
 		shouldUpdateGame, canUsePlayerInput && allowWeaponInput, gameOverSequence_.IsActive(),
@@ -721,7 +723,7 @@ void GamePlayScene::Update() {
 		&skeleton, player_.get(), simulationManager_.get(),
 	});
 
-	activeCamera = isDebugCameraActive_ ? static_cast<Camera *>(debugFlyCamera_.get()) : camera.get();
+	activeCamera = isDebugCameraActive_ ? static_cast<CG2::Engine::Camera *>(debugFlyCamera_.get()) : camera.get();
 	lockOnManager_->UpdateLockOn(activeCamera, allowLockOnBehavior);
 
 	gameplayModeController_.UpdatePlayerForMode({
@@ -731,13 +733,13 @@ void GamePlayScene::Update() {
 	});
 
 	if (UpdateEnemyAndWavePhase(updateSelectedEnemies, particleManager)) {
-		SceneManager::GetInstance()->ChangeScene("CLEAR");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("CLEAR");
 		return;
 	}
 
 	if (!(IsDebugTestArenaMode() && debugTestEnableShieldCollisionProjectileTest_)) {
 		debugEditorController_.UpdateBossEditorPartSelection(
-			isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get(),
+			isDebugCameraActive_ ? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get(),
 			isEditorPreviewPlaying_, uiManager_.get(), enemies_);
 	}
 
@@ -751,7 +753,7 @@ void GamePlayScene::Update() {
 		uiManager_.get(), simulationManager_.get(),
 	});
 	TryFireShieldCollisionTestAtGameViewClick(
-		isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get());
+		isDebugCameraActive_ ? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get());
 
 	playerFlightEffectController_.UpdateAfterPlayerMovement({
 		shouldUpdateGame, gameOverSequence_.IsActive(), IsTitleBackgroundMode(), gameplayElapsedFrames_,
@@ -759,7 +761,7 @@ void GamePlayScene::Update() {
 		&songState_, &songFlightTrailRenderer_, &warpExitPresentation_, &obstacles_,
 	});
 
-	for (Object3d *object3d : objects) {
+	for (CG2::Engine::Object3d *object3d : objects) {
 		object3d->Update();
 	}
 
@@ -869,7 +871,7 @@ void GamePlayScene::Update() {
 }
 
 void GamePlayScene::Draw() {
-	Camera* renderCamera = isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get();
+	CG2::Engine::Camera* renderCamera = isDebugCameraActive_ ? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get();
 	if (!renderCamera) {
 		return;
 	}
@@ -891,7 +893,7 @@ void GamePlayScene::Draw() {
 		!IsDebugTestArenaMode() || debugTestShowParticles_,
 	});
 
-	SpriteCommon::GetInstance()->SetCommonPipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetCommonPipelineState();
 	if (showSprite) {
 		sprite->Draw();
 	}
@@ -913,7 +915,7 @@ void GamePlayScene::UpdateTutorial() {
 			[this]() { SpawnTutorialSongTargets(); },
 			[this]() { SpawnTutorialSpecialAttackTargets(); },
 		})) {
-		SceneManager::GetInstance()->ChangeScene("CLEAR");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("CLEAR");
 	}
 }
 
@@ -921,7 +923,7 @@ void GamePlayScene::DrawOverlay() {
 	if (isDebugCameraActive_ && !debugFlyCamera_) return;
 	if (!isDebugCameraActive_ && !camera) return;
 
-	Camera* activeCamera = isDebugCameraActive_ ? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get();
+	CG2::Engine::Camera* activeCamera = isDebugCameraActive_ ? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get();
 	if (!activeCamera) return;
 
 	overlayCoordinator_.Draw({
@@ -944,7 +946,7 @@ void GamePlayScene::StartReturnToTitleTransition() {
 
 void GamePlayScene::UpdateReturnToTitleTransition() {
 	if (sessionFlowController_.UpdateReturnToTitleTransition(returnToTitleTransition_)) {
-		SceneManager::GetInstance()->ChangeScene("TITLE");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
 	}
 }
 
@@ -1016,7 +1018,7 @@ bool GamePlayScene::UpdateWaveAndBossProgression(const Vector3& targetBossPos, c
 	return false;
 }
 
-bool GamePlayScene::UpdateEnemyAndWavePhase(bool updateSelectedEnemies, ParticleManager* particleManager) {
+bool GamePlayScene::UpdateEnemyAndWavePhase(bool updateSelectedEnemies, CG2::Engine::ParticleManager* particleManager) {
 	if (!updateSelectedEnemies) {
 		for (auto& enemy : enemies_) {
 			enemy->UpdateModel();
@@ -1044,7 +1046,7 @@ bool GamePlayScene::UpdateEnemyAndWavePhase(bool updateSelectedEnemies, Particle
 		},
 		[this](Boss& boss) {
 			bossMinionSpawner_.SpawnRequestedMinions(boss, gameplayBalanceSettings_.Get().bossMaxActiveMinions, enemies_);
-			return ObjectView<Enemy>(enemies_);
+			return CG2::Engine::ObjectView<Enemy>(enemies_);
 		},
 	}, playerPos);
 	ProcessDefeatedEnemies();
@@ -1177,8 +1179,8 @@ void GamePlayScene::AdvanceGameplayClock() {
 void GamePlayScene::UpdateDebugAnimationPose(bool advance) {
 	if (animationData.duration <= 0.0f) return;
 	if (advance) animationTime = std::fmod(animationTime + 1.0f / 60.0f, animationData.duration);
-	ApplyAnimation(skeleton, animationData, animationTime);
-	::Update(skeleton);
+	CG2::Engine::ApplyAnimation(skeleton, animationData, animationTime);
+	CG2::Engine::Update(skeleton);
 	if (enableSkinning && myModelObject) myModelObject->UpdateSkinCluster(skeleton);
 }
 

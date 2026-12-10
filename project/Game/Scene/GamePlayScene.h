@@ -7,7 +7,7 @@
 #include "engine/Particle/ParticleEmitter.h"
 #include "engine/Particle/ExplosionManager.h"
 #include "engine/Audio/AudioManager.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include "Game/base/BaseScene.h"
 #include "Game/Player/Player.h"
 #include "3D/Skybox.h"
@@ -134,9 +134,9 @@ public:
 	bool IsCinematicLockOnCameraEnabled() const;
 	void SetCinematicLockOnCameraEnabled(bool enabled);
 	void DrawDisplaySettings(const SimulationControlPanel& panel, const SystemSettingsPanel& settings);
-	Camera* GetEditorCamera() { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
-	const Camera* GetEditorCamera() const { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
-	FlyCamera* GetDebugFlyCamera() { return debugFlyCamera_.get(); }
+	CG2::Engine::Camera* GetEditorCamera() { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
+	const CG2::Engine::Camera* GetEditorCamera() const { return isDebugCameraActive_ ? debugFlyCamera_.get() : camera.get(); }
+	CG2::Engine::FlyCamera* GetDebugFlyCamera() { return debugFlyCamera_.get(); }
 	bool IsDebugCameraActive() const { return isDebugCameraActive_; }
 	bool IsEditorPreviewPlaying() const { return isEditorPreviewPlaying_; }
 	void SetEditorPreviewPlaying(bool playing) { isEditorPreviewPlaying_ = playing; }
@@ -146,8 +146,8 @@ public:
 	Boss* FindEditorBoss();
 	JammerEnemy* FindJammingTestEnemy();
 	const std::vector<EnemySpawnData>& GetEditorSpawns() const { return enemySpawns_; }
-	ParticleManager* GetEditorParticles() { return environmentRenderer_->GetParticleManager(); }
-	ExplosionManager* GetEditorExplosions() { return explosionManager_.get(); }
+	CG2::Engine::ParticleManager* GetEditorParticles() { return environmentRenderer_->GetParticleManager(); }
+	CG2::Engine::ExplosionManager* GetEditorExplosions() { return explosionManager_.get(); }
 	void DrawMissileSettings();
 	void StartShieldTestArena();
 	void StartJammingArena();
@@ -170,7 +170,7 @@ private:
 	void SpawnTutorialSongTargets();
 	void SpawnTutorialSpecialAttackTargets();
 	void ResetWarpSessionProgress();
-	bool UpdateEnemyAndWavePhase(bool updateSelectedEnemies, ParticleManager* particleManager);
+	bool UpdateEnemyAndWavePhase(bool updateSelectedEnemies, CG2::Engine::ParticleManager* particleManager);
 	void ProcessDefeatedEnemies();
 	bool UpdateWaveAndBossProgression(const Vector3& targetBossPos, const Boss::Tuning* bossTuning);
 	BossMinionSpawner bossMinionSpawner_;
@@ -198,7 +198,7 @@ private:
 	void ResetDebugCameraToPlayer();
 	void ReloadSceneJson();
 	// テストアリーナの Game View クリック位置へ、プレイヤー通常弾を狙って発射する。
-	bool TryFireShieldCollisionTestAtGameViewClick(Camera* activeCamera);
+	bool TryFireShieldCollisionTestAtGameViewClick(CG2::Engine::Camera* activeCamera);
 	MissileTuning MakeMissileTuning(MissileType type) const;
 	bool TryConsumeAmmo(MissileType type);
 	void UpdateAutoReload();
@@ -216,13 +216,13 @@ private:
 	AttractDemoController attractDemoController_;
 
 	// シーンリソース
-	std::unique_ptr<Camera> camera;
-	std::unique_ptr<Sprite> sprite;
-	std::unique_ptr<Object3d> groundModel;
-	std::unique_ptr<Primitive> myShere;
+	std::unique_ptr<CG2::Engine::Camera> camera;
+	std::unique_ptr<CG2::Engine::Sprite> sprite;
+	std::unique_ptr<CG2::Engine::Object3d> groundModel;
+	std::unique_ptr<CG2::Engine::Primitive> myShere;
 
 	GameplayOverlayCoordinator overlayCoordinator_;
-	std::unique_ptr<Sprite> controlsGuideSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> controlsGuideSprite_;
 	BoundaryShieldRenderer boundaryShieldRenderer_;
 	BoundaryShieldSettingsManager boundaryShieldSettings_;
 	static constexpr const char* kBoundaryShieldSettingsPath = "resources/boundary_shield_settings.json";
@@ -233,16 +233,16 @@ private:
 	// パーティクル
 
 	// モデル
-	std::vector<Object3d *> objects;
+	std::vector<CG2::Engine::Object3d *> objects;
 
 	GameplayAudioController audioController_;
 	GameplayUpdateCoordinator updateCoordinator_;
 	GameplaySessionFlowController sessionFlowController_;
 
 	// プリミティブ
-	std::unique_ptr<Primitive> myBox;
+	std::unique_ptr<CG2::Engine::Primitive> myBox;
 
-	std::unique_ptr<Object3d> myModelObject;
+	std::unique_ptr<CG2::Engine::Object3d> myModelObject;
 
 	// 表示切り替えフラグ
 
@@ -251,20 +251,20 @@ private:
 	// Cylinder用パラメータ
 
 	// アニメーション用
-	Animation animationData;
+	CG2::Engine::Animation animationData;
 	float animationTime = 0.0f;
 	bool playAnimation = true;
 
 	// スケルトン
-	Skeleton skeleton;
+	CG2::Engine::Skeleton skeleton;
 	bool showBones = false;
 	bool showPlane = false;
 	bool showSphere = false;
 	bool showBox = false;
 	bool showTrail = false;
 	bool showSprite = false;
-	std::unique_ptr<Model> skeletonLinesModel;
-	std::unique_ptr<Object3d> skeletonLinesObject;
+	std::unique_ptr<CG2::Engine::Model> skeletonLinesModel;
+	std::unique_ptr<CG2::Engine::Object3d> skeletonLinesObject;
 
 	// デバッグ用のコライダー描画
 	DebugColliderRenderer debugColliderRenderer_;
@@ -286,7 +286,7 @@ private:
 	// デバッグ用フリーカメラ
 	// フリーカメラ中は WASD: 移動, 矢印: 回転, Q/E: ロール
 	// =====================================================
-	std::unique_ptr<FlyCamera> debugFlyCamera_;
+	std::unique_ptr<CG2::Engine::FlyCamera> debugFlyCamera_;
 	bool isDebugCameraActive_ = false;
 	
 	SceneDebugEditorController debugEditorController_;
@@ -301,8 +301,8 @@ private:
 	int currentAnimationIndex = 0;
 
 
-	std::unique_ptr<Trail> missileTrail;        // 軌跡の計算を行うクラス
-	std::unique_ptr<Object3d> trailObject;      // 軌跡を描画する実体
+	std::unique_ptr<CG2::Engine::Trail> missileTrail;        // 軌跡の計算を行うクラス
+	std::unique_ptr<CG2::Engine::Object3d> trailObject;      // 軌跡を描画する実体
 
 	float missileNormalSpeed = 1.5f; // 通常弾の速度
 	float missileNormalScale = 0.3f;
@@ -356,7 +356,7 @@ private:
 
 
 	// 爆発エフェクト
-	std::unique_ptr<ExplosionManager> explosionManager_;
+	std::unique_ptr<CG2::Engine::ExplosionManager> explosionManager_;
 
 	GameOverSequence gameOverSequence_;
 	int defeatedEnemyCount_ = 0;

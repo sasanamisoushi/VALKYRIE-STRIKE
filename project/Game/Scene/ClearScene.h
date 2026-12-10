@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "engine/Camera/Camera.h"
 #include "2D/Sprite.h"
 #include "Game/base/BaseScene.h"
@@ -15,16 +15,16 @@ public:
 
 private:
 	MissionResultData missionResult_{};
-	std::unique_ptr<Camera> camera_;
-	std::unique_ptr<Sprite> resultBackgroundSprite_;
-	std::unique_ptr<Sprite> resultFlowingWorldPrimarySprite_;
-	std::unique_ptr<Sprite> resultFlowingWorldSecondarySprite_;
-	std::unique_ptr<Sprite> resultStaticAircraftSprite_;
-	std::unique_ptr<Sprite> resultCloudFlowNearSprite_;
-	std::unique_ptr<Sprite> resultCloudFlowFarSprite_;
-	std::unique_ptr<Sprite> resultHudRingTopRightSprite_;
-	std::unique_ptr<Sprite> resultHudRingBottomLeftSprite_;
-	std::unique_ptr<Sprite> transitionFadeSprite_;
+	std::unique_ptr<CG2::Engine::Camera> camera_;
+	std::unique_ptr<CG2::Engine::Sprite> resultBackgroundSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultFlowingWorldPrimarySprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultFlowingWorldSecondarySprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultStaticAircraftSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultCloudFlowNearSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultCloudFlowFarSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultHudRingTopRightSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> resultHudRingBottomLeftSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> transitionFadeSprite_;
 	int resultAnimationFrame_ = 0;
 	float transitionFadeAlpha_ = 1.0f;
 	bool isReturningToTitle_ = false;

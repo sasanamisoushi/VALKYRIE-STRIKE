@@ -29,11 +29,12 @@ GamePlayUIManager::GamePlayUIManager(GamePlayScene* scene) : scene_(scene) {
 void GamePlayUIManager::Initialize() {
 }
 
-void GamePlayUIManager::UpdateUI(EditorPanels panels) {
+void GamePlayUIManager::UpdateUI(const EditorPanels& initialPanels) {
     if (!scene_) return;
 	effectTuningPanel_.UpdatePreviewTimer(ImGui::GetIO().DeltaTime);
 #ifdef ENABLE_IMGUI
-	if (ImGuiManager::IsVisible()) {
+	if (CG2::Engine::ImGuiManager::IsVisible()) {
+		EditorPanels panels = initialPanels;
 		simulationControlPanel_.DrawEditorToolbar(panels.toolbar);
 
 		ImGui::Begin("ゲーム設定");
@@ -149,7 +150,7 @@ void GamePlayUIManager::UpdateUI(EditorPanels panels) {
 				ImGui::Separator();
 				ImGui::Text("遠景フォグ（湖面・山並みのみ）");
 				ImGui::TextDisabled("通常の地形・プレイヤー・敵には適用されません。");
-				Object3dCommon::FogSettings fogSettings = Object3dCommon::GetInstance()->GetFogSettings();
+				CG2::Engine::Object3dCommon::FogSettings fogSettings = CG2::Engine::Object3dCommon::GetInstance()->GetFogSettings();
 				bool fogChanged = false;
 				fogChanged |= ImGui::Checkbox("距離フォグを有効化", &fogSettings.enabled);
 				fogChanged |= ImGui::SliderFloat("フォグ開始距離", &fogSettings.start, 0.0f, 1500.0f, "%.0f m");
@@ -160,7 +161,7 @@ void GamePlayUIManager::UpdateUI(EditorPanels panels) {
 				fogChanged |= ImGui::SliderFloat("高さフォグの消える高さ", &fogSettings.heightTop, fogSettings.heightBottom + 1.0f, 500.0f, "%.0f m");
 				fogChanged |= ImGui::SliderFloat("高さフォグの濃さ", &fogSettings.heightStrength, 0.0f, 1.0f, "%.2f");
 				if (fogChanged) {
-					Object3dCommon::GetInstance()->SetFogSettings(fogSettings);
+					CG2::Engine::Object3dCommon::GetInstance()->SetFogSettings(fogSettings);
 				}
 				ImGui::TreePop();
 			}
@@ -171,7 +172,7 @@ void GamePlayUIManager::UpdateUI(EditorPanels panels) {
 		}
 
 		{
-			Camera* validationCamera = scene_->GetEditorCamera();
+			CG2::Engine::Camera* validationCamera = scene_->GetEditorCamera();
 			stageEditorPanel_.DrawStageValidationOverlays(validationCamera);
 		}
 
@@ -215,6 +216,8 @@ void GamePlayUIManager::UpdateUI(EditorPanels panels) {
 
 		ImGui::End();
 	}
+#else
+	(void)initialPanels;
 #endif
 }
 
@@ -238,17 +241,20 @@ void GamePlayUIManager::BindBossSettings(SimulationBossEditorContext& context) {
 	context.setStatus = [this](const std::string& message) { SetBossTuningMessage(message); };
 }
 
-bool GamePlayUIManager::SaveBossSettings(const std::string& path, SimulationBossEditorContext context) {
-	BindBossSettings(context);
-	return SimulationBossEditor::SaveSettings(path, context);
+bool GamePlayUIManager::SaveBossSettings(const std::string& path, const SimulationBossEditorContext& context) {
+	SimulationBossEditorContext boundContext = context;
+	BindBossSettings(boundContext);
+	return SimulationBossEditor::SaveSettings(path, boundContext);
 }
 
-bool GamePlayUIManager::LoadBossSettings(const std::string& path, bool verbose, SimulationBossEditorContext context) {
-	BindBossSettings(context);
-	return SimulationBossEditor::LoadSettings(path, verbose, context);
+bool GamePlayUIManager::LoadBossSettings(const std::string& path, bool verbose, const SimulationBossEditorContext& context) {
+	SimulationBossEditorContext boundContext = context;
+	BindBossSettings(boundContext);
+	return SimulationBossEditor::LoadSettings(path, verbose, boundContext);
 }
 
-void GamePlayUIManager::DrawBossControls(SimulationBossEditorContext context) {
-	BindBossSettings(context);
-	SimulationBossEditor::DrawControls(context);
+void GamePlayUIManager::DrawBossControls(const SimulationBossEditorContext& context) {
+	SimulationBossEditorContext boundContext = context;
+	BindBossSettings(boundContext);
+	SimulationBossEditor::DrawControls(boundContext);
 }

@@ -19,6 +19,8 @@
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 
+namespace CG2::Engine {
+
 namespace {
 
 std::wstring Utf8ToWide(const std::string& text) {
@@ -566,3 +568,5 @@ Node ModelFileLoader::LoadNodeHierarchy(const std::string& directoryPath, const 
 	assert(scene && scene->mRootNode);
 	return ReadNode(scene->mRootNode);
 }
+
+} // namespace CG2::Engine

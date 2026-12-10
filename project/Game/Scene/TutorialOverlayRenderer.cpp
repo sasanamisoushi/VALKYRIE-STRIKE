@@ -25,7 +25,7 @@ Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& value, const Vector3& fallback) {
-	const float length = MyMath::Length(value);
+	const float length = CG2::Engine::MyMath::Length(value);
 	if (length <= 0.0001f) {
 		return fallback;
 	}
@@ -35,7 +35,7 @@ Vector3 NormalizeOrVector3(const Vector3& value, const Vector3& fallback) {
 
 void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, const TutorialProgressTracker& progress,
 	const TutorialRequirements& requirements, const TutorialGoalMarker& goalMarker,
-	const Player* player, Camera* navigationCamera, std::size_t remainingEnemyCount,
+	const Player* player, CG2::Engine::Camera* navigationCamera, std::size_t remainingEnemyCount,
 	float screenWidth, float screenHeight) const {
 #ifdef CG2_ENABLE_GAME_UI
 	if (controller.GetPhase() == TutorialPhase::Disabled || !ImGui::GetCurrentContext()) {
@@ -46,8 +46,8 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 	float gameViewMinY = 0.0f;
 	float gameViewMaxX = screenWidth;
 	float gameViewMaxY = screenHeight;
-	if (ImGuiManager::IsVisible() &&
-		!FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
+	if (CG2::Engine::ImGuiManager::IsVisible() &&
+		!CG2::Engine::FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
 		return;
 	}
 	const float viewScaleX = (gameViewMaxX - gameViewMinX) / (std::max)(screenWidth, 1.0f);
@@ -71,20 +71,20 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		progressRatio = static_cast<float>(count) / static_cast<float>(requiredCount);
 		return std::string(label) + "  " + std::to_string(count) + " / " + std::to_string(requiredCount);
 	};
-	const bool useControllerGuide = Input::GetInstance()->IsControllerConnected();
-	const auto inputForAction = [useControllerGuide](PlayerAction action) {
-		const PlayerActionBinding& binding = Input::GetInstance()->GetActionBinding(action);
-		if (useControllerGuide && binding.controllerInput != ControllerInput::None) {
-			return std::string(Input::GetControllerInputName(binding.controllerInput));
+	const bool useControllerGuide = CG2::Engine::Input::GetInstance()->IsControllerConnected();
+	const auto inputForAction = [useControllerGuide](CG2::Engine::PlayerAction action) {
+		const CG2::Engine::PlayerActionBinding& binding = CG2::Engine::Input::GetInstance()->GetActionBinding(action);
+		if (useControllerGuide && binding.controllerInput != CG2::Engine::ControllerInput::None) {
+			return std::string(CG2::Engine::Input::GetControllerInputName(binding.controllerInput));
 		}
 		if (binding.keyboardKey != 0) {
-			return Input::GetKeyboardKeyName(binding.keyboardKey);
+			return CG2::Engine::Input::GetKeyboardKeyName(binding.keyboardKey);
 		}
-		if (binding.mouseInput != MouseInput::None) {
-			return std::string(Input::GetMouseInputName(binding.mouseInput));
+		if (binding.mouseInput != CG2::Engine::MouseInput::None) {
+			return std::string(CG2::Engine::Input::GetMouseInputName(binding.mouseInput));
 		}
-		if (binding.controllerInput != ControllerInput::None) {
-			return std::string(Input::GetControllerInputName(binding.controllerInput));
+		if (binding.controllerInput != CG2::Engine::ControllerInput::None) {
+			return std::string(CG2::Engine::Input::GetControllerInputName(binding.controllerInput));
 		}
 		return std::string("未設定");
 	};
@@ -104,21 +104,21 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 			message = "前方の緑リングをくぐるように、加速してください。";
 			supportText = "FIGHTER // accelerate forward";
 			progressText = actionProgress("加速", progress.GetForwardCount(), requirements.forward);
-			inputHint = "加速: " + inputForAction(PlayerAction::MoveForward);
+			inputHint = "加速: " + inputForAction(CG2::Engine::PlayerAction::MoveForward);
 		} else if (progress.GetAltitudeCount() < requirements.altitude) {
 			message = "上空の緑リングへ向けて、高度を調整してください。";
 			supportText = "FIGHTER // adjust pitch";
 			progressText = actionProgress("高度調整", progress.GetAltitudeCount(), requirements.altitude);
 			inputHint = useControllerGuide
-				? "機首上下: " + inputForAction(PlayerAction::PitchUp) + "・" + inputForAction(PlayerAction::PitchDown)
-				: "機首上下: マウス上下 または " + inputForAction(PlayerAction::PitchUp) + "・" + inputForAction(PlayerAction::PitchDown);
+				? "機首上下: " + inputForAction(CG2::Engine::PlayerAction::PitchUp) + "・" + inputForAction(CG2::Engine::PlayerAction::PitchDown)
+				: "機首上下: マウス上下 または " + inputForAction(CG2::Engine::PlayerAction::PitchUp) + "・" + inputForAction(CG2::Engine::PlayerAction::PitchDown);
 		} else {
 			message = "右側の緑リングへ向けて、旋回してください。";
 			supportText = "FIGHTER // turn left or right";
 			progressText = actionProgress("旋回", progress.GetTurnCount(), requirements.turn);
 			inputHint = useControllerGuide
-				? "旋回: " + inputForAction(PlayerAction::TurnLeft) + "・" + inputForAction(PlayerAction::TurnRight)
-				: "旋回: マウス左右 または " + inputForAction(PlayerAction::TurnLeft) + "・" + inputForAction(PlayerAction::TurnRight);
+				? "旋回: " + inputForAction(CG2::Engine::PlayerAction::TurnLeft) + "・" + inputForAction(CG2::Engine::PlayerAction::TurnRight)
+				: "旋回: マウス左右 または " + inputForAction(CG2::Engine::PlayerAction::TurnLeft) + "・" + inputForAction(CG2::Engine::PlayerAction::TurnRight);
 		}
 		highlightX = 18.0f; highlightY = 18.0f; highlightWidth = 412.0f; highlightHeight = guideHeight + 12.0f;
 		break;
@@ -129,17 +129,17 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 			message = "ガウォーク形態へ変形してください。";
 			supportText = "GERWALK // transform for hover control";
 			progressText = actionProgress("形態", 0, 1);
-			inputHint = "ガウォークへ変形: " + inputForAction(PlayerAction::TransformGerwalk);
+			inputHint = "ガウォークへ変形: " + inputForAction(CG2::Engine::PlayerAction::TransformGerwalk);
 		} else if (progress.GetGerwalkHoverCount() < requirements.gerwalkHover) {
 			message = "頭上の緑リングまで上昇し、ホバリングを練習してください。";
 			supportText = "GERWALK // rise and descend";
 			progressText = actionProgress("滞空移動", progress.GetGerwalkHoverCount(), requirements.gerwalkHover);
-			inputHint = "上昇・下降: " + inputForAction(PlayerAction::MoveUp) + "・" + inputForAction(PlayerAction::MoveDown);
+			inputHint = "上昇・下降: " + inputForAction(CG2::Engine::PlayerAction::MoveUp) + "・" + inputForAction(CG2::Engine::PlayerAction::MoveDown);
 		} else {
 			message = "横の緑リングへ移動して、ストレイフを練習してください。";
 			supportText = "GERWALK // strafe left and right";
 			progressText = actionProgress("横移動", progress.GetGerwalkStrafeCount(), requirements.gerwalkStrafe);
-			inputHint = "横移動: " + inputForAction(PlayerAction::DodgeLeft) + "・" + inputForAction(PlayerAction::DodgeRight);
+			inputHint = "横移動: " + inputForAction(CG2::Engine::PlayerAction::DodgeLeft) + "・" + inputForAction(CG2::Engine::PlayerAction::DodgeRight);
 		}
 		highlightX = 18.0f; highlightY = 18.0f; highlightWidth = 412.0f; highlightHeight = guideHeight + 12.0f;
 		break;
@@ -149,8 +149,8 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		message = "照準内の訓練標的を、規定回数ロックしてください。";
 		supportText = "Press lock once to select a target. Press release to cancel it.";
 		progressText = actionProgress("ロック", progress.GetLockCount(), requirements.lockOn);
-		inputHint = "自動ロック: " + inputForAction(PlayerAction::LockToggle) +
-			"  /  対象変更: " + inputForAction(PlayerAction::LockRelease);
+		inputHint = "自動ロック: " + inputForAction(CG2::Engine::PlayerAction::LockToggle) +
+			"  /  対象変更: " + inputForAction(CG2::Engine::PlayerAction::LockRelease);
 		break;
 	case TutorialPhase::NormalFire:
 		step = 3;
@@ -158,7 +158,7 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		message = "ガウォークのまま、ロックした訓練標的へ主砲を撃ってください。";
 		supportText = "";
 		progressText = actionProgress("主砲発射", progress.GetNormalShotsFired(), requirements.normalShots);
-		inputHint = "主砲発射: " + inputForAction(PlayerAction::NormalFire);
+		inputHint = "主砲発射: " + inputForAction(CG2::Engine::PlayerAction::NormalFire);
 		highlightX = screenWidth - 445.0f; highlightY = screenHeight - 355.0f; highlightWidth = 430.0f; highlightHeight = 160.0f;
 		break;
 	case TutorialPhase::MultiLock:
@@ -168,12 +168,12 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 			message = "ファイター形態へ変形してください。";
 			supportText = "FIGHTER // enable multi-lock missiles";
 			progressText = actionProgress("ファイターへ変形", progress.GetFighterTransformCount(), requirements.fighterTransform);
-			inputHint = "ファイターへ変形: " + inputForAction(PlayerAction::TransformFighter);
+			inputHint = "ファイターへ変形: " + inputForAction(CG2::Engine::PlayerAction::TransformFighter);
 		} else {
 			message = "標的を複数ロックし、ホーミングミサイルを発射してください。";
 			supportText = "FIGHTER // hold to lock, release to fire";
 			progressText = actionProgress("ミサイル発射", progress.GetHomingLaunches(), requirements.homingLaunches);
-			inputHint = "ホーミング: " + inputForAction(PlayerAction::HomingFire) + " を長押し→離す";
+			inputHint = "ホーミング: " + inputForAction(CG2::Engine::PlayerAction::HomingFire) + " を長押し→離す";
 		}
 		highlightX = screenWidth - 445.0f; highlightY = screenHeight - 190.0f; highlightWidth = 430.0f; highlightHeight = 160.0f;
 		break;
@@ -183,7 +183,7 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		message = "歌で弾薬を補給し、戦闘能力を高めてください。";
 		supportText = "SONG // refill ammunition and empower flight";
 		progressText = actionProgress("ソング発動", progress.GetSongActivations(), requirements.songActivations);
-		inputHint = "ソング発動: " + inputForAction(PlayerAction::Song);
+		inputHint = "ソング発動: " + inputForAction(CG2::Engine::PlayerAction::Song);
 		break;
 	case TutorialPhase::SongDuration:
 		step = 3;
@@ -199,7 +199,7 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		message = "訓練標的へ必殺技を発動してください。";
 		supportText = "SPECIAL // launch a focused multi-target barrage";
 		progressText = actionProgress("必殺技発動", progress.GetSpecialAttackActivations(), requirements.specialAttackActivations);
-		inputHint = "必殺技: " + inputForAction(PlayerAction::SpecialAttack);
+		inputHint = "必殺技: " + inputForAction(CG2::Engine::PlayerAction::SpecialAttack);
 		break;
 	case TutorialPhase::SpecialAttackDuration:
 		step = 3;
@@ -223,7 +223,7 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		message = "矢印をたどり、マップ中央の青いリングの中へ飛び込んでください。";
 		supportText = "Follow the GOAL arrow and fly through the blue ring at the map centre";
 		if (goalMarker.IsActive() && player) {
-			const int distance = static_cast<int>(MyMath::Length(SubtractVector3(goalMarker.GetPosition(), player->GetPosition())));
+			const int distance = static_cast<int>(CG2::Engine::MyMath::Length(SubtractVector3(goalMarker.GetPosition(), player->GetPosition())));
 			progressText = "中央の青いリングまで  " + std::to_string(distance) + " m";
 		} else {
 			progressText = "目標地点  到達";
@@ -320,8 +320,8 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		const Vector3 toGoal = SubtractVector3(goalMarker.GetPosition(), player->GetPosition());
 		const Vector3 forward = NormalizeOrVector3(player->GetForwardVector(), { 0.0f, 0.0f, 1.0f });
 		const Vector3 right = NormalizeOrVector3({ forward.z, 0.0f, -forward.x }, { 1.0f, 0.0f, 0.0f });
-		float directionX = MyMath::Dot(toGoal, right);
-		float directionY = -MyMath::Dot(toGoal, forward);
+		float directionX = CG2::Engine::MyMath::Dot(toGoal, right);
+		float directionY = -CG2::Engine::MyMath::Dot(toGoal, forward);
 		const float directionLength = std::sqrt(directionX * directionX + directionY * directionY);
 		if (directionLength > 0.001f) {
 			directionX /= directionLength;
@@ -335,7 +335,7 @@ void TutorialOverlayRenderer::Draw(const TutorialPhaseController& controller, co
 		float indicatorY = screenHeight * 0.5f + directionY * screenHeight * 0.32f;
 		bool goalIsOnScreen = false;
 		if (navigationCamera) {
-			const Vector3 goalScreen = MyMath::WorldToScreen(
+			const Vector3 goalScreen = CG2::Engine::MyMath::WorldToScreen(
 				goalMarker.GetPosition(), navigationCamera->GetViewProjectionMatrix(), screenWidth, screenHeight);
 			goalIsOnScreen = goalScreen.z >= 0.0f && goalScreen.z <= 1.0f &&
 				goalScreen.x >= 42.0f && goalScreen.x <= screenWidth - 42.0f &&

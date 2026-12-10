@@ -11,12 +11,12 @@
 #include <cmath>
 
 namespace {
-void FocusDebugCamera(FlyCamera* camera, const Vector3& target, float distance) {
+void FocusDebugCamera(CG2::Engine::FlyCamera* camera, const Vector3& target, float distance) {
 	if (!camera) return;
 	const Vector3 position = { target.x, target.y + distance * 0.24f, target.z - distance };
 	camera->SetTranslate(position);
 	camera->SetQuaternion(MakeLookQuaternion(SubtractVector3(target, position)));
-	camera->Camera::Update();
+	camera->CG2::Engine::Camera::Update();
 }
 }
 
@@ -133,7 +133,7 @@ void GamePlayScene::StartJammingArena() {
 	ClearAllEnemyReferences();
 	enemies_.clear();
 	enemySpawnManager_.Clear();
-	ParticleManager* particles = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
+	CG2::Engine::ParticleManager* particles = environmentRenderer_ ? environmentRenderer_->GetParticleManager() : nullptr;
 	if (missileManager_) missileManager_->Initialize(particles);
 	if (enemyBulletManager_) enemyBulletManager_->Initialize();
 	if (explosionManager_) explosionManager_->ClearEffects();
@@ -258,15 +258,15 @@ void GamePlayScene::DrawDisplaySettings(const SimulationControlPanel& panel, con
 		std::string dir, file, loadFile;
 		if (currentAnimationIndex == 0) { dir = "resources/AnimatedCube"; file = "AnimatedCube.gltf"; loadFile = "AnimatedCube/AnimatedCube.gltf"; } else if (currentAnimationIndex == 1) { dir = "resources/simpleSkin"; file = "simpleSkin.gltf"; loadFile = "simpleSkin/simpleSkin.gltf"; } else if (currentAnimationIndex == 2) { dir = "resources/human"; file = "sneakWalk.gltf"; loadFile = "human/sneakWalk.gltf"; } else if (currentAnimationIndex == 3) { dir = "resources/human"; file = "walk.gltf"; loadFile = "human/walk.gltf"; }
 
-		animationData = LoadAnimationFile(dir, file);
-		Node rootNode = Model::LoadNodeHierarchy(dir, file);
-		skeleton = CreateSkeleton(rootNode);
+		animationData = CG2::Engine::LoadAnimationFile(dir, file);
+		CG2::Engine::Node rootNode = CG2::Engine::Model::LoadNodeHierarchy(dir, file);
+		skeleton = CG2::Engine::CreateSkeleton(rootNode);
 		if (!skeleton.joints.empty()) {
 			skeleton.joints[skeleton.root].transform.translate = { 0.0f, 0.0f, 0.0f };
 		}
 		animationTime = 0.0f;
 
-		ModelManager::GetInstance()->LoadModel(loadFile);
+		CG2::Engine::ModelManager::GetInstance()->LoadModel(loadFile);
 		myModelObject->SetModel(loadFile);
 		if (myModelObject->GetModel()) {
 			myModelObject->CreateSkinCluster(skeleton);
@@ -485,11 +485,11 @@ bool GamePlayScene::ApplySimulationActionData(const json& data) {
 		player_->UpdateCamera(camera.get(), targetPos);
 		camera->Update();
 	} else if (debugFlyCamera_) {
-		debugFlyCamera_->Camera::Update();
+		debugFlyCamera_->CG2::Engine::Camera::Update();
 	}
 
-	Camera* activeCamera = isDebugCameraActive_
-		? static_cast<Camera*>(debugFlyCamera_.get()) : camera.get();
+	CG2::Engine::Camera* activeCamera = isDebugCameraActive_
+		? static_cast<CG2::Engine::Camera*>(debugFlyCamera_.get()) : camera.get();
 	if (player_) {
 		player_->UpdateModel();
 	}

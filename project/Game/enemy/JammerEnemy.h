@@ -11,7 +11,7 @@ public:
     ~JammerEnemy() override = default;
 
     void Initialize(const Vector3 &position) override;
-    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) override;
+    void Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) override;
     void Draw() override;
     void DrawTransparent() override;
     void UpdateModel() override;
@@ -38,10 +38,10 @@ private:
     bool stationaryTestMode_ = false;
     float fieldAnimationTime_ = 0.0f;
     // 個体ごとのマテリアルを持ち、予兆・発動の色や時間が他の敵へ混ざらないようにする。
-    std::unique_ptr<Model> fieldModel_;
-    std::array<std::unique_ptr<Model>, 3> waveModels_;
-    std::unique_ptr<Model> ringModel_;
-    std::unique_ptr<Object3d> jammingSphere_;
-    std::array<std::unique_ptr<Object3d>, 3> waveShells_;
-    std::array<std::unique_ptr<Object3d>, 3> fieldRings_;
+    std::unique_ptr<CG2::Engine::Model> fieldModel_;
+    std::array<std::unique_ptr<CG2::Engine::Model>, 3> waveModels_;
+    std::unique_ptr<CG2::Engine::Model> ringModel_;
+    std::unique_ptr<CG2::Engine::Object3d> jammingSphere_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 3> waveShells_;
+    std::array<std::unique_ptr<CG2::Engine::Object3d>, 3> fieldRings_;
 };

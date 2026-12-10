@@ -25,7 +25,7 @@ void AttractDemoOverlayRenderer::Draw(bool enabled, const AttractDemoState& demo
 	const float width = displaySize.x > 1.0f ? displaySize.x : screenWidth;
 	const float height = displaySize.y > 1.0f ? displaySize.y : screenHeight;
 	const char* guide = "[ TAB ]  RETURN TO TITLE";
-	ImFont* guideFont = ImGuiManager::GetGameOverFont();
+	ImFont* guideFont = CG2::Engine::ImGuiManager::GetGameOverFont();
 	if (!guideFont) {
 		guideFont = ImGui::GetFont();
 	}

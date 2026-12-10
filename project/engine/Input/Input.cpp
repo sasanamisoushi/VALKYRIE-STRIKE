@@ -1,12 +1,82 @@
 #include "Input.h"
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <sstream>
 #include <externals/imgui/imgui.h>
 
+namespace CG2::Engine {
 namespace {
 	constexpr SHORT kControllerStickDeadZone = 12000;
 	constexpr BYTE kControllerTriggerThreshold = 50;
+	constexpr float kThumbStickMaxAxis = 32767.0f;
+	constexpr float kTriggerMaxValue = 255.0f;
+
+	struct DefaultActionBindingEntry {
+		PlayerAction action;
+		BYTE keyboardKey;
+		ControllerInput controllerInput;
+		MouseInput mouseInput = MouseInput::None;
+	};
+
+	struct KeyboardKeyNameEntry {
+		BYTE keyNumber;
+		const char* name;
+	};
+
+	constexpr std::array<DefaultActionBindingEntry, 23> kDefaultActionBindings = {{
+		// 基本移動・推進
+		{ PlayerAction::MoveForward, DIK_W, ControllerInput::RightTrigger },
+		{ PlayerAction::MoveBackward, DIK_S, ControllerInput::LeftTrigger },
+		{ PlayerAction::MoveUp, DIK_SPACE, ControllerInput::A },
+		{ PlayerAction::MoveDown, DIK_LSHIFT, ControllerInput::LeftThumb },
+		// 姿勢・カメラ・視点移動
+		{ PlayerAction::TurnLeft, DIK_LEFT, ControllerInput::RightStickLeft },
+		{ PlayerAction::TurnRight, DIK_RIGHT, ControllerInput::RightStickRight },
+		{ PlayerAction::PitchUp, DIK_UP, ControllerInput::LeftStickUp },
+		{ PlayerAction::PitchDown, DIK_DOWN, ControllerInput::LeftStickDown },
+		{ PlayerAction::RollLeft, DIK_TAB, ControllerInput::LeftStickLeft },
+		{ PlayerAction::RollRight, DIK_X, ControllerInput::LeftStickRight },
+		// ガウォーク/バトロイド時のストレイフ（横移動） / ファイター時のロール・旋回
+		{ PlayerAction::DodgeLeft, DIK_A, ControllerInput::LeftStickLeft },
+		{ PlayerAction::DodgeRight, DIK_D, ControllerInput::LeftStickRight },
+		// 戦闘・ロックオン
+		{ PlayerAction::NormalFire, 0, ControllerInput::RightBumper, MouseInput::LeftButton },
+		{ PlayerAction::HomingFire, 0, ControllerInput::LeftBumper, MouseInput::RightButton },
+		{ PlayerAction::LockToggle, DIK_Q, ControllerInput::RightThumb },
+		{ PlayerAction::LockRelease, DIK_E, ControllerInput::None },
+		// ガード・歌・必殺技
+		{ PlayerAction::Guard, DIK_B, ControllerInput::B },
+		{ PlayerAction::Song, DIK_V, ControllerInput::X },
+		{ PlayerAction::SpecialAttack, DIK_F, ControllerInput::Back },
+		{ PlayerAction::Melee, DIK_C, ControllerInput::None },
+		// 変形（十字キー）
+		{ PlayerAction::TransformFighter, DIK_1, ControllerInput::DPadUp },
+		{ PlayerAction::TransformGerwalk, DIK_2, ControllerInput::DPadRight },
+		{ PlayerAction::TransformBattroid, DIK_3, ControllerInput::DPadDown },
+	}};
+
+	constexpr std::array<KeyboardKeyNameEntry, 23> kKeyboardKeyNames = {{
+		{ 0, "なし" },
+		{ DIK_W, "W" }, { DIK_A, "A" }, { DIK_S, "S" }, { DIK_D, "D" },
+		{ DIK_Q, "Q" }, { DIK_E, "E" }, { DIK_B, "B" }, { DIK_C, "C" },
+		{ DIK_F, "F" }, { DIK_G, "G" }, { DIK_V, "V" }, { DIK_X, "X" },
+		{ DIK_1, "1" }, { DIK_2, "2" }, { DIK_3, "3" },
+		{ DIK_SPACE, "Space" }, { DIK_LSHIFT, "Left Shift" },
+		{ DIK_UP, "上キー" }, { DIK_DOWN, "下キー" }, { DIK_LEFT, "左キー" }, { DIK_RIGHT, "右キー" },
+		{ DIK_TAB, "Tab" },
+	}};
+
+	StickState NormalizeThumbStick(SHORT rawX, SHORT rawY, float deadzone) {
+		const float x = static_cast<float>(rawX);
+		const float y = static_cast<float>(rawY);
+		const float magnitude = std::sqrt(x * x + y * y);
+		if (magnitude <= deadzone) {
+			return {};
+		}
+		const float normalizedMagnitude = (std::min)(1.0f, (magnitude - deadzone) / (kThumbStickMaxAxis - deadzone));
+		return { (x / magnitude) * normalizedMagnitude, (y / magnitude) * normalizedMagnitude };
+	}
 
 	size_t ToIndex(PlayerAction action) {
 		return static_cast<size_t>(action);
@@ -19,7 +89,7 @@ Input *Input::GetInstance() {
 	return &instance;
 }
 
-void Input::Initialize(WinApp* winApp) {
+void Input::Initialize(CG2::Engine::WinApp* winApp) {
 
 	//WinAppのインスタンスを記録
 	winApp_ = winApp;
@@ -85,12 +155,12 @@ void Input::Update() {
 	// ===========================
 	// 前フレームの状態を保存
 	mouseStatePre_ = mouseState_;
-	if (WinApp::IsCodexDemoInputEnabled()) {
+	if (CG2::Engine::WinApp::IsCodexDemoInputEnabled()) {
 		// Codex デモ版は DirectInput ではなく、WinApp が受け取った Windows
 		// メッセージを使う。これにより自動操作環境と実機の入力経路を分離できる。
 		uint8_t buttons[4] = {};
 		ZeroMemory(&mouseState_, sizeof(mouseState_));
-		WinApp::ConsumeCodexDemoMouseState(mouseState_.lX, mouseState_.lY, buttons);
+		CG2::Engine::WinApp::ConsumeCodexDemoMouseState(mouseState_.lX, mouseState_.lY, buttons);
 		for (size_t index = 0; index < 4; ++index) {
 			mouseState_.rgbButtons[index] = buttons[index];
 		}
@@ -132,31 +202,21 @@ bool Input::TriggerKey(BYTE keyNumber) {
 
 StickState Input::GetControllerLeftStick() const {
 	if (!isControllerConnected_) return {};
-	float x = static_cast<float>(controllerState_.Gamepad.sThumbLX);
-	float y = static_cast<float>(controllerState_.Gamepad.sThumbLY);
-	constexpr float deadzone = static_cast<float>(XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-	float magnitude = std::sqrt(x * x + y * y);
-	if (magnitude <= deadzone) return {};
-	float normalizedMagnitude = (std::min)(1.0f, (magnitude - deadzone) / (32767.0f - deadzone));
-	return { (x / magnitude) * normalizedMagnitude, (y / magnitude) * normalizedMagnitude };
+	constexpr float kDeadzone = static_cast<float>(XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+	return NormalizeThumbStick(controllerState_.Gamepad.sThumbLX, controllerState_.Gamepad.sThumbLY, kDeadzone);
 }
 
 StickState Input::GetControllerRightStick() const {
 	if (!isControllerConnected_) return {};
-	float x = static_cast<float>(controllerState_.Gamepad.sThumbRX);
-	float y = static_cast<float>(controllerState_.Gamepad.sThumbRY);
-	constexpr float deadzone = static_cast<float>(XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-	float magnitude = std::sqrt(x * x + y * y);
-	if (magnitude <= deadzone) return {};
-	float normalizedMagnitude = (std::min)(1.0f, (magnitude - deadzone) / (32767.0f - deadzone));
-	return { (x / magnitude) * normalizedMagnitude, (y / magnitude) * normalizedMagnitude };
+	constexpr float kDeadzone = static_cast<float>(XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+	return NormalizeThumbStick(controllerState_.Gamepad.sThumbRX, controllerState_.Gamepad.sThumbRY, kDeadzone);
 }
 
 float Input::GetControllerLeftTrigger() const {
 	if (!isControllerConnected_) return 0.0f;
 	BYTE val = controllerState_.Gamepad.bLeftTrigger;
 	if (val <= XINPUT_GAMEPAD_TRIGGER_THRESHOLD) return 0.0f;
-	return static_cast<float>(val - XINPUT_GAMEPAD_TRIGGER_THRESHOLD) / (255.0f - XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
+	return static_cast<float>(val - XINPUT_GAMEPAD_TRIGGER_THRESHOLD) / (kTriggerMaxValue - XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
 }
 
 float Input::GetControllerRightTrigger() const {
@@ -223,44 +283,11 @@ void Input::ResetPlayerActionBindings() {
 	for (PlayerActionBinding &binding : playerActionBindings_) {
 		binding = {};
 	}
-	auto bind = [this](PlayerAction action, BYTE keyNumber, ControllerInput controllerInput,
-		MouseInput mouseInput = MouseInput::None) {
-		playerActionBindings_[ToIndex(action)] = { keyNumber, controllerInput, mouseInput };
-	};
-	// 基本移動・推進
-	bind(PlayerAction::MoveForward, DIK_W, ControllerInput::RightTrigger);      // RT: 前進 / 加速（ブースト）
-	bind(PlayerAction::MoveBackward, DIK_S, ControllerInput::LeftTrigger);       // LT: 後退 / 減速（ブレーキ）
-	bind(PlayerAction::MoveUp, DIK_SPACE, ControllerInput::A);                   // A: 上昇
-	bind(PlayerAction::MoveDown, DIK_LSHIFT, ControllerInput::LeftThumb);        // L3 (LeftThumb): 下降
-	
-	// 姿勢・カメラ・視点移動
-	bind(PlayerAction::TurnLeft, DIK_LEFT, ControllerInput::RightStickLeft);     // 右スティック←: 視点/旋回左
-	bind(PlayerAction::TurnRight, DIK_RIGHT, ControllerInput::RightStickRight);  // 右スティック→: 視点/旋回右
-	bind(PlayerAction::PitchUp, DIK_UP, ControllerInput::LeftStickUp);           // 左スティック↑: ピッチUp
-	bind(PlayerAction::PitchDown, DIK_DOWN, ControllerInput::LeftStickDown);     // 左スティック↓: ピッチDown
-	bind(PlayerAction::RollLeft, DIK_TAB, ControllerInput::LeftStickLeft);       // 左スティック←: ロール左
-	bind(PlayerAction::RollRight, DIK_X, ControllerInput::LeftStickRight);       // 左スティック→: ロール右
-	
-	// ガウォーク/バトロイド時のストレイフ（横移動） / ファイター時のロール・旋回
-	bind(PlayerAction::DodgeLeft, DIK_A, ControllerInput::LeftStickLeft);        // 左スティック←: ガウォーク時左移動
-	bind(PlayerAction::DodgeRight, DIK_D, ControllerInput::LeftStickRight);      // 左スティック→: ガウォーク時右移動
-	
-	// 戦闘・ロックオン
-	bind(PlayerAction::NormalFire, 0, ControllerInput::RightBumper, MouseInput::LeftButton);  // RB: メイン射撃
-	bind(PlayerAction::HomingFire, 0, ControllerInput::LeftBumper, MouseInput::RightButton);  // LB: ホーミングミサイル
-	bind(PlayerAction::LockToggle, DIK_Q, ControllerInput::RightThumb);                       // Q/R3: 自動ロックオン ON/OFF
-	bind(PlayerAction::LockRelease, DIK_E, ControllerInput::None);                            // E: ロックオン対象変更
-	
-	// ガード・歌・必殺技
-	bind(PlayerAction::Guard, DIK_B, ControllerInput::B);                                     // B: ガード
-	bind(PlayerAction::Song, DIK_V, ControllerInput::X);                                      // X: 歌システム発動
-	bind(PlayerAction::SpecialAttack, DIK_F, ControllerInput::Back);                          // Back: SP必殺技
-	bind(PlayerAction::Melee, DIK_C, ControllerInput::None);
-	
-	// 変形（十字キー）
-	bind(PlayerAction::TransformFighter, DIK_1, ControllerInput::DPadUp);                     // 十字↑: ファイター
-	bind(PlayerAction::TransformGerwalk, DIK_2, ControllerInput::DPadRight);                  // 十字→: ガウォーク
-	bind(PlayerAction::TransformBattroid, DIK_3, ControllerInput::DPadDown);                  // 十字↓: バトロイド
+	for (const DefaultActionBindingEntry &entry : kDefaultActionBindings) {
+		playerActionBindings_[ToIndex(entry.action)] = {
+			entry.keyboardKey, entry.controllerInput, entry.mouseInput
+		};
+	}
 }
 
 void Input::SavePlayerActionBindings() const {
@@ -391,17 +418,12 @@ const char* Input::GetMouseInputName(MouseInput input) {
 }
 
 std::string Input::GetKeyboardKeyName(BYTE keyNumber) {
-	switch (keyNumber) {
-	case 0: return "なし";
-	case DIK_W: return "W"; case DIK_A: return "A"; case DIK_S: return "S"; case DIK_D: return "D";
-	case DIK_Q: return "Q"; case DIK_E: return "E"; case DIK_B: return "B"; case DIK_C: return "C";
-	case DIK_F: return "F"; case DIK_G: return "G"; case DIK_V: return "V"; case DIK_X: return "X";
-	case DIK_1: return "1"; case DIK_2: return "2"; case DIK_3: return "3";
-	case DIK_SPACE: return "Space"; case DIK_LSHIFT: return "Left Shift";
-	case DIK_UP: return "上キー"; case DIK_DOWN: return "下キー"; case DIK_LEFT: return "左キー"; case DIK_RIGHT: return "右キー";
-	case DIK_TAB: return "Tab";
-	default: return "Key " + std::to_string(static_cast<int>(keyNumber));
+	for (const KeyboardKeyNameEntry &entry : kKeyboardKeyNames) {
+		if (entry.keyNumber == keyNumber) {
+			return entry.name;
+		}
 	}
+	return "Key " + std::to_string(static_cast<int>(keyNumber));
 }
 
 bool Input::PushMouseButton(int button) const {
@@ -598,4 +620,5 @@ bool Input::GetClientMouseCursorClipRect(RECT& rect) const {
 
 	rect = { leftTop.x, leftTop.y, rightBottom.x, rightBottom.y };
 	return rect.right > rect.left && rect.bottom > rect.top;
+}
 }

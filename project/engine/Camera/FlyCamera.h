@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/Camera/Camera.h"
 
+namespace CG2::Engine {
+
 class FlyCamera : public Camera {
 public:
     FlyCamera();
@@ -69,4 +71,6 @@ private:
 
     bool canUseKeyboard_ = true;
 };
+
+} // namespace CG2::Engine
 

@@ -12,19 +12,21 @@
 #include <cmath>
 #include "engine/base/Logger.h"
 
+namespace CG2::Engine {
+
 using Microsoft::WRL::ComPtr;
 
 void SkinCluster::ReleaseDescriptorIndices() noexcept {
-	SrvManager* srvManager = SrvManager::GetInstance();
+	CG2::Engine::SrvManager* srvManager = CG2::Engine::SrvManager::GetInstance();
 	auto release = [srvManager](uint32_t& index) {
 		if (index != UINT32_MAX) {
 			srvManager->Release(index);
 			index = UINT32_MAX;
 		}
 	};
-	release(srvIndexInputVertex);
-	release(srvIndexPalette);
-	release(uavIndexOutputVertex);
+	release(srvIndexInputVertex_);
+	release(srvIndexPalette_);
+	release(uavIndexOutputVertex_);
 }
 
 SkinCluster::~SkinCluster() {
@@ -44,27 +46,27 @@ SkinCluster& SkinCluster::operator=(SkinCluster&& other) noexcept {
 	modelCommon_ = std::exchange(other.modelCommon_, nullptr);
 	outputVertexResource_ = std::move(other.outputVertexResource_);
 	vertexCount_ = std::exchange(other.vertexCount_, 0);
-	inverseBindMatrices = std::move(other.inverseBindMatrices);
-	paletteResource = std::move(other.paletteResource);
-	mappedPalette = other.mappedPalette;
-	paletteAddress = other.paletteAddress;
-	skinningInfoResource = std::move(other.skinningInfoResource);
-	mappedSkinningInfo = other.mappedSkinningInfo;
-	srvIndexInputVertex = other.srvIndexInputVertex;
-	srvIndexPalette = other.srvIndexPalette;
-	uavIndexOutputVertex = other.uavIndexOutputVertex;
-	boneIndexToJointIndex = std::move(other.boneIndexToJointIndex);
-	isValid = other.isValid;
-	isUpdated = other.isUpdated;
+	inverseBindMatrices_ = std::move(other.inverseBindMatrices_);
+	paletteResource_ = std::move(other.paletteResource_);
+	mappedPalette_ = other.mappedPalette_;
+	paletteAddress_ = other.paletteAddress_;
+	skinningInfoResource_ = std::move(other.skinningInfoResource_);
+	mappedSkinningInfo_ = other.mappedSkinningInfo_;
+	srvIndexInputVertex_ = other.srvIndexInputVertex_;
+	srvIndexPalette_ = other.srvIndexPalette_;
+	uavIndexOutputVertex_ = other.uavIndexOutputVertex_;
+	boneIndexToJointIndex_ = std::move(other.boneIndexToJointIndex_);
+	isValid_ = other.isValid_;
+	isUpdated_ = other.isUpdated_;
 
-	other.mappedPalette = nullptr;
-	other.paletteAddress = 0;
-	other.mappedSkinningInfo = nullptr;
-	other.srvIndexInputVertex = UINT32_MAX;
-	other.srvIndexPalette = UINT32_MAX;
-	other.uavIndexOutputVertex = UINT32_MAX;
-	other.isValid = false;
-	other.isUpdated = false;
+	other.mappedPalette_ = nullptr;
+	other.paletteAddress_ = 0;
+	other.mappedSkinningInfo_ = nullptr;
+	other.srvIndexInputVertex_ = UINT32_MAX;
+	other.srvIndexPalette_ = UINT32_MAX;
+	other.uavIndexOutputVertex_ = UINT32_MAX;
+	other.isValid_ = false;
+	other.isUpdated_ = false;
 	return *this;
 }
 
@@ -124,17 +126,17 @@ void Model::Initialize(ModelCommon *modelCommon, const std::string &directorypat
 
 
 	//.objの参照しているテクスチャファイル読み込み
-	TextureManager::GetInstance()->LoadTexture(modelData.material.textureFilePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(modelData.material.textureFilePath);
 	//読み込んだテクスチャの番号を取得
 	modelData.material.textureIndex =
-		TextureManager::GetInstance()->GetTextureIndexByFilePath(modelData.material.textureFilePath);
+		CG2::Engine::TextureManager::GetInstance()->GetTextureIndexByFilePath(modelData.material.textureFilePath);
 
 	// テクスチャファイルパス
 	//textureFilePath_= filename;
 
 	textureFilePath_ = modelData.material.textureFilePath;
 	RecalculateBounds();
-	GetLogger().Log(" [Model] Loaded: " + filename + " | isSkinned: " + (modelData.isSkinned ? "true" : "false") + " | vertices: " + std::to_string(modelData.vertices.size()) + " | center: (" + std::to_string(cachedBoundsCenter_.x) + ", " + std::to_string(cachedBoundsCenter_.y) + ", " + std::to_string(cachedBoundsCenter_.z) + ") | extents: (" + std::to_string(cachedHalfExtents_.x) + ", " + std::to_string(cachedHalfExtents_.y) + ", " + std::to_string(cachedHalfExtents_.z) + ")");
+	CG2::Engine::GetLogger().Log(" [Model] Loaded: " + filename + " | isSkinned: " + (modelData.isSkinned ? "true" : "false") + " | vertices: " + std::to_string(modelData.vertices.size()) + " | center: (" + std::to_string(cachedBoundsCenter_.x) + ", " + std::to_string(cachedBoundsCenter_.y) + ", " + std::to_string(cachedBoundsCenter_.z) + ") | extents: (" + std::to_string(cachedHalfExtents_.x) + ", " + std::to_string(cachedHalfExtents_.y) + ", " + std::to_string(cachedHalfExtents_.z) + ")");
 }
 
 
@@ -163,7 +165,7 @@ void Model::Draw() {
 	modelCommon_->GetDxCommon()->GetCommandList()->SetGraphicsRootConstantBufferView(0, matetialResource->GetGPUVirtualAddress());
 
 	//SRVのDescriptorの先頭を設定
-	modelCommon_->GetDxCommon()->GetCommandList()->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+	modelCommon_->GetDxCommon()->GetCommandList()->SetGraphicsRootDescriptorTable(2, CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 	
 	if (!modelData.indices.empty()) {
 		modelCommon_->GetDxCommon()->GetCommandList()->DrawIndexedInstanced(UINT(modelData.indices.size()), 1, 0, 0, 0);
@@ -440,8 +442,8 @@ void Model::InitializeLine(ModelCommon *modelCommon) {
 
 	textureFilePath_ = "resources/white1x1.png";
 	modelData.material.textureFilePath = textureFilePath_;
-	TextureManager::GetInstance()->LoadTexture(textureFilePath_);
-	modelData.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath_);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(textureFilePath_);
+	modelData.material.textureIndex = CG2::Engine::TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath_);
 	RecalculateBounds();
 }
 
@@ -474,7 +476,7 @@ SkinCluster SkinCluster::Create(const ModelData& modelData, const Skeleton& skel
 	MyMath mathStorage;
 	MyMath* math = &mathStorage;
 	SkinCluster skinCluster;
-	skinCluster.isValid = false;
+	skinCluster.isValid_ = false;
 	if (!modelCommon_ || !inputVertexResource || !vertexResource || !modelData.isSkinned || modelData.boneNames.empty()) return skinCluster;
 	skinCluster.modelCommon_ = modelCommon_;
 	skinCluster.outputVertexResource_ = vertexResource;
@@ -493,68 +495,68 @@ SkinCluster SkinCluster::Create(const ModelData& modelData, const Skeleton& skel
 	uint32_t paletteSize = (std::max)((uint32_t)modelData.boneNames.size(), maxBoneIndex + 1);
 
 	// パレットリソースの作成
-	skinCluster.paletteResource = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(WellKnownPalette) * paletteSize);
-	skinCluster.paletteResource->Map(0, nullptr, reinterpret_cast<void**>(&skinCluster.mappedPalette));
-	skinCluster.paletteAddress = skinCluster.paletteResource->GetGPUVirtualAddress();
+	skinCluster.paletteResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(WellKnownPalette) * paletteSize);
+	skinCluster.paletteResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinCluster.mappedPalette_));
+	skinCluster.paletteAddress_ = skinCluster.paletteResource_->GetGPUVirtualAddress();
 
 	// スキニング情報定数バッファの作成
-	skinCluster.skinningInfoResource = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(SkinningInformation));
-	skinCluster.skinningInfoResource->Map(0, nullptr, reinterpret_cast<void**>(&skinCluster.mappedSkinningInfo));
-	skinCluster.mappedSkinningInfo->numVertices = static_cast<uint32_t>(modelData.vertices.size());
-	skinCluster.mappedSkinningInfo->numBones = paletteSize;
+	skinCluster.skinningInfoResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(SkinningInformation));
+	skinCluster.skinningInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinCluster.mappedSkinningInfo_));
+	skinCluster.mappedSkinningInfo_->numVertices = static_cast<uint32_t>(modelData.vertices.size());
+	skinCluster.mappedSkinningInfo_->numBones = paletteSize;
 
-	skinCluster.inverseBindMatrices.resize(paletteSize);
-	skinCluster.boneIndexToJointIndex.resize(paletteSize);
+	skinCluster.inverseBindMatrices_.resize(paletteSize);
+	skinCluster.boneIndexToJointIndex_.resize(paletteSize);
 
 	for (size_t i = 0; i < modelData.boneNames.size(); ++i) {
 		const std::string& jointName = modelData.boneNames[i];
 		auto it = skeleton.jointMap.find(jointName);
 		if (it != skeleton.jointMap.end()) {
-			skinCluster.boneIndexToJointIndex[i] = it->second;
+			skinCluster.boneIndexToJointIndex_[i] = it->second;
 		} else {
-			skinCluster.boneIndexToJointIndex[i] = -1;
+			skinCluster.boneIndexToJointIndex_[i] = -1;
 		}
 		
 		auto itSkin = modelData.skinClusterData.find(jointName);
 		if (itSkin != modelData.skinClusterData.end()) {
-			skinCluster.inverseBindMatrices[i] = itSkin->second.inverseBindMatrix;
+			skinCluster.inverseBindMatrices_[i] = itSkin->second.inverseBindMatrix;
 		} else {
-			skinCluster.inverseBindMatrices[i] = math->MakeIdentity4x4();
+			skinCluster.inverseBindMatrices_[i] = math->MakeIdentity4x4();
 		}
 	}
 
-	for (size_t i = 0; i < skinCluster.boneIndexToJointIndex.size(); ++i) {
-		const int32_t jointIndex = skinCluster.boneIndexToJointIndex[i];
+	for (size_t i = 0; i < skinCluster.boneIndexToJointIndex_.size(); ++i) {
+		const int32_t jointIndex = skinCluster.boneIndexToJointIndex_[i];
 		if (jointIndex >= 0 && jointIndex < static_cast<int32_t>(skeleton.joints.size())) {
 			Matrix4x4 paletteMatrix = math->Multiply(
-				skinCluster.inverseBindMatrices[i],
+				skinCluster.inverseBindMatrices_[i],
 				skeleton.joints[jointIndex].skeletonSpaceMatrix);
 
 			if (std::isnan(paletteMatrix.m[0][0])) {
 				paletteMatrix = math->MakeIdentity4x4();
 			}
-			skinCluster.mappedPalette[i].skeletonSpaceMatrix = paletteMatrix;
+			skinCluster.mappedPalette_[i].skeletonSpaceMatrix = paletteMatrix;
 		} else {
-			skinCluster.mappedPalette[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
+			skinCluster.mappedPalette_[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
 		}
 	}
 
 	// ビューの生成 (SrvManager への登録)
-	SrvManager* srvManager = SrvManager::GetInstance();
+	CG2::Engine::SrvManager* srvManager = CG2::Engine::SrvManager::GetInstance();
 	
 	// 入力頂点SRV (t1)
-	skinCluster.srvIndexInputVertex = srvManager->Allocate();
-	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexInputVertex, inputVertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
+	skinCluster.srvIndexInputVertex_ = srvManager->Allocate();
+	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexInputVertex_, inputVertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
 
 	// 出力頂点UAV (u0)
-	skinCluster.uavIndexOutputVertex = srvManager->Allocate();
-	srvManager->CreateUAVforStructuredBuffer(skinCluster.uavIndexOutputVertex, vertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
+	skinCluster.uavIndexOutputVertex_ = srvManager->Allocate();
+	srvManager->CreateUAVforStructuredBuffer(skinCluster.uavIndexOutputVertex_, vertexResource, static_cast<UINT>(modelData.vertices.size()), sizeof(VertexData));
 
 	// パレットSRV (t0)
-	skinCluster.srvIndexPalette = srvManager->Allocate();
-	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexPalette, skinCluster.paletteResource.Get(), static_cast<UINT>(paletteSize), sizeof(WellKnownPalette));
+	skinCluster.srvIndexPalette_ = srvManager->Allocate();
+	srvManager->CreateSRVforStructuredBuffer(skinCluster.srvIndexPalette_, skinCluster.paletteResource_.Get(), static_cast<UINT>(paletteSize), sizeof(WellKnownPalette));
 	
-	skinCluster.isValid = true;
+	skinCluster.isValid_ = true;
 	return skinCluster;
 }
 
@@ -565,27 +567,27 @@ void Model::UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton
 void SkinCluster::UpdatePose(const Skeleton& skeleton) {
 	MyMath mathStorage;
 	MyMath* math = &mathStorage;
-	if (!isValid || !mappedPalette) return;
+	if (!isValid_ || !mappedPalette_) return;
 
-	for (size_t i = 0; i < boneIndexToJointIndex.size(); ++i) {
-		int32_t jointIndex = boneIndexToJointIndex[i];
+	for (size_t i = 0; i < boneIndexToJointIndex_.size(); ++i) {
+		int32_t jointIndex = boneIndexToJointIndex_[i];
 		if (jointIndex >= 0 && jointIndex < static_cast<int32_t>(skeleton.joints.size())) {
 			Matrix4x4 skeletonSpaceMatrix = skeleton.joints[jointIndex].skeletonSpaceMatrix;
 			// InverseBind * SkeletonSpace
-			Matrix4x4 paletteMatrix = math->Multiply(inverseBindMatrices[i], skeletonSpaceMatrix);
+			Matrix4x4 paletteMatrix = math->Multiply(inverseBindMatrices_[i], skeletonSpaceMatrix);
 			
 			// NaNチェック
 			if (std::isnan(paletteMatrix.m[0][0])) {
 				paletteMatrix = math->MakeIdentity4x4();
 			}
 			
-			mappedPalette[i].skeletonSpaceMatrix = paletteMatrix;
+			mappedPalette_[i].skeletonSpaceMatrix = paletteMatrix;
 		} else {
-			mappedPalette[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
+			mappedPalette_[i].skeletonSpaceMatrix = math->MakeIdentity4x4();
 		}
 	}
 	// 更新されたのでスキニングが必要
-	isUpdated = false;
+	isUpdated_ = false;
 }
 
 bool Model::Skinning(SkinCluster& skinCluster) {
@@ -595,14 +597,14 @@ bool Model::Skinning(SkinCluster& skinCluster) {
 bool SkinCluster::Dispatch() {
 	ID3D12Resource* vertexResource = outputVertexResource_.Get();
 	const uint32_t vertexCount = vertexCount_;
-	if (!isValid) return false;
+	if (!isValid_) return false;
 	// すでにこのフレームでスキニング済みならスキップ
-	if (isUpdated) return false;
+	if (isUpdated_) return false;
 
 	if (vertexCount == 0 || vertexCount > 1000000) return false; // 異常な頂点数はスキップ
 
 	ID3D12GraphicsCommandList* commandList = modelCommon_->GetDxCommon()->GetCommandList();
-	SrvManager* srvManager = SrvManager::GetInstance();
+	CG2::Engine::SrvManager* srvManager = CG2::Engine::SrvManager::GetInstance();
 
 	// --- Compute Shader 実行前のバリア (Vertex -> UAV) ---
 	D3D12_RESOURCE_BARRIER barrier = {};
@@ -619,14 +621,14 @@ bool SkinCluster::Dispatch() {
 	commandList->SetPipelineState(modelCommon_->GetSkinningPipelineState());
 
 	// 記述子テーブルのセット
-	srvManager->SetComputeRootDescriptorTable(0, srvIndexPalette);
-	srvManager->SetComputeRootDescriptorTable(1, srvIndexInputVertex);
-	srvManager->SetComputeRootDescriptorTable(2, uavIndexOutputVertex);
-	commandList->SetComputeRootConstantBufferView(3, skinningInfoResource->GetGPUVirtualAddress());
+	srvManager->SetComputeRootDescriptorTable(0, srvIndexPalette_);
+	srvManager->SetComputeRootDescriptorTable(1, srvIndexInputVertex_);
+	srvManager->SetComputeRootDescriptorTable(2, uavIndexOutputVertex_);
+	commandList->SetComputeRootConstantBufferView(3, skinningInfoResource_->GetGPUVirtualAddress());
 
 	// ボーン数が0の場合はスキップ (skinningInfo はこの関数の冒頭で定義すべき)
 	if (vertexCount == 0) {
-		isUpdated = true;
+		isUpdated_ = true;
 		return true; 
 	}
 
@@ -649,7 +651,7 @@ bool SkinCluster::Dispatch() {
 	commandList->ResourceBarrier(1, &transBarrier);
 
 	// 実行済みフラグを立てる
-	isUpdated = true;
+	isUpdated_ = true;
 	return true;
 }
 
@@ -677,8 +679,8 @@ void Model::InitializeTrail(ModelCommon *modelCommon) {
 	// とりあえず既存の画像を割り当てておく（後で煙の画像に変えられます）
 	textureFilePath_ = "resources/white1x1.png";
 	modelData.material.textureFilePath = textureFilePath_;
-	TextureManager::GetInstance()->LoadTexture(textureFilePath_);
-	modelData.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath_);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(textureFilePath_);
+	modelData.material.textureIndex = CG2::Engine::TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath_);
 	RecalculateBounds();
 }
 
@@ -737,3 +739,4 @@ void Model::RecalculateBounds() {
 	};
 }
 
+} // namespace CG2::Engine

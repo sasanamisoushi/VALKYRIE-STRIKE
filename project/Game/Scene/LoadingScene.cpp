@@ -25,72 +25,72 @@ Vector4 LoadingScene::GetWarpThemeColor(float alpha) const {
 }
 
 void LoadingScene::Initialize() {
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetEffectType(0);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(0);
 	}
 
-	Object3dCommon* obj3dCommon = Object3dCommon::GetInstance();
+	CG2::Engine::Object3dCommon* obj3dCommon = CG2::Engine::Object3dCommon::GetInstance();
 
 	// 画面全体のホワイトアウト用スプライト（フェーズ1/2およびフェーズ4の移行演出）
-	whiteoutSprite_ = std::make_unique<Sprite>();
-	whiteoutSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	whiteoutSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	whiteoutSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	whiteoutSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 	whiteoutSprite_->SetPosition({ 0.0f, 0.0f });
 	whiteoutAlpha_ = 1.0f; // ホワイトアウト状態から開始
 
 	// 1. ワープ用3Dシーン（ローディングシーン）の構築
 	// 内側を向いた巨大シリンダーモデルのロード
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	modelManager->LoadModel("warp_tunnel.obj");
 	modelManager->LoadModel("warp_tunnel_inner.obj");
 	modelManager->CreatePlaneModel("warp_speedline_quad");
 	modelManager->CreatePlaneModel("warp_plasma_quad");
 	modelManager->CreatePlaneModel("warp_core_quad");
 
-	if (Model* speedlineModel = modelManager->FindModel("warp_speedline_quad")) {
+	if (CG2::Engine::Model* speedlineModel = modelManager->FindModel("warp_speedline_quad")) {
 		speedlineModel->SetTextureFilePath("resources/warp_speedline_particle.png");
 		speedlineModel->SetEnableLighting(false);
 	}
-	if (Model* plasmaModel = modelManager->FindModel("warp_plasma_quad")) {
+	if (CG2::Engine::Model* plasmaModel = modelManager->FindModel("warp_plasma_quad")) {
 		plasmaModel->SetTextureFilePath("resources/warp_speedline_particle.png");
 		plasmaModel->SetEnableLighting(false);
 	}
-	if (Model* coreModel = modelManager->FindModel("warp_core_quad")) {
+	if (CG2::Engine::Model* coreModel = modelManager->FindModel("warp_core_quad")) {
 		coreModel->SetTextureFilePath("resources/warp_flare_core.png");
 		coreModel->SetEnableLighting(false);
 	}
 
 	// 外側シリンダー（ネビュラ＋星屑）
-	tunnelObject_ = std::make_unique<Object3d>();
+	tunnelObject_ = std::make_unique<CG2::Engine::Object3d>();
 	tunnelObject_->Initialize(obj3dCommon);
 	tunnelObject_->SetModel("warp_tunnel.obj");
 	tunnelObject_->SetTranslate({ 0.0f, 0.0f, 0.0f });
 	tunnelObject_->SetScale({ 1.0f, 1.0f, 1.0f });
 	tunnelObject_->SetRotate({ 0.0f, 0.0f, 0.0f });
-	if (Model* tunnelModel = tunnelObject_->GetModel()) {
+	if (CG2::Engine::Model* tunnelModel = tunnelObject_->GetModel()) {
 		tunnelModel->SetEnableLighting(false);
 	}
 
 	// 内側シリンダー（高速ストリームライン・加算半透明）
-	innerTunnelObject_ = std::make_unique<Object3d>();
+	innerTunnelObject_ = std::make_unique<CG2::Engine::Object3d>();
 	innerTunnelObject_->Initialize(obj3dCommon);
 	innerTunnelObject_->SetModel("warp_tunnel_inner.obj");
 	innerTunnelObject_->SetTranslate({ 0.0f, 0.0f, 0.0f });
 	innerTunnelObject_->SetScale({ 1.0f, 1.0f, 1.0f });
 	innerTunnelObject_->SetRotate({ 0.0f, 0.0f, 0.0f });
-	if (Model* innerModel = innerTunnelObject_->GetModel()) {
+	if (CG2::Engine::Model* innerModel = innerTunnelObject_->GetModel()) {
 		innerModel->SetEnableLighting(false);
 	}
 
 	// 奥の中心光源（ワープゲートコア・特異点）
-	warpCoreObject_ = std::make_unique<Object3d>();
+	warpCoreObject_ = std::make_unique<CG2::Engine::Object3d>();
 	warpCoreObject_->Initialize(obj3dCommon);
 	warpCoreObject_->SetModel("warp_core_quad");
 	warpCoreObject_->SetTranslate({ 0.0f, 0.0f, 170.0f });
 	warpCoreObject_->SetScale({ warpCoreScale_, warpCoreScale_, 1.0f });
 
 	// 2. 自機モデルとカメラのセットアップ
-	warpCamera_ = std::make_unique<Camera>();
+	warpCamera_ = std::make_unique<CG2::Engine::Camera>();
 	warpCamera_->SetTranslate({ 0.0f, 1.15f, -5.4f });
 	obj3dCommon->SetDefaultCamera(warpCamera_.get());
 
@@ -136,7 +136,7 @@ void LoadingScene::Initialize() {
 		const float t = static_cast<float>(i % 3) / 2.0f;
 		line.color = { 0.35f + t * 0.45f, 0.80f + t * 0.20f, 1.0f, line.alpha };
 
-		speedLineObjects_[i] = std::make_unique<Object3d>();
+		speedLineObjects_[i] = std::make_unique<CG2::Engine::Object3d>();
 		speedLineObjects_[i]->Initialize(obj3dCommon);
 		speedLineObjects_[i]->SetModel("warp_speedline_quad");
 		speedLineObjects_[i]->SetTranslate(line.position);
@@ -153,14 +153,14 @@ void LoadingScene::Initialize() {
 		p.size = 0.12f + (i % 4) * 0.05f;
 		p.color = { 0.3f, 0.75f, 1.0f, 0.85f };
 
-		plasmaObjects_[i] = std::make_unique<Object3d>();
+		plasmaObjects_[i] = std::make_unique<CG2::Engine::Object3d>();
 		plasmaObjects_[i]->Initialize(obj3dCommon);
 		plasmaObjects_[i]->SetModel("warp_plasma_quad");
 		plasmaObjects_[i]->SetTranslate(p.position);
 	}
 
 	// 4. 非同期ロード（Async Load）の制御
-	preparedScene_ = SceneManager::GetInstance()->TakePreparedScene();
+	preparedScene_ = CG2::Engine::SceneManager::GetInstance()->TakePreparedScene();
 	// DirectX12の描画コンテキスト競合を防ぐため、バックグラウンドスレッドでの
 	// GPUリソース/デスクリプタヒープ初期化は行わず、演出完了後にメインスレッドで安全に初期化・遷移する。
 	isAsyncLoadCompleted_.store(true);
@@ -197,7 +197,7 @@ void LoadingScene::Finalize() {
 	}
 
 	// 解放されたwarpCamera_のポインタがObject3dCommonに残存するのを確実に防ぐ
-	Object3dCommon::GetInstance()->SetDefaultCamera(nullptr);
+	CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(nullptr);
 }
 
 void LoadingScene::Update() {
@@ -252,7 +252,7 @@ void LoadingScene::Update() {
 					preparedScene_->Finalize();
 					preparedScene_.reset();
 				}
-				SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+				CG2::Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 				return;
 			}
 		}
@@ -272,7 +272,7 @@ void LoadingScene::Update() {
 		warpCoreObject_->SetTranslate({ 0.0f, 0.0f, 170.0f });
 		warpCoreObject_->SetScale({ warpCoreScale_, warpCoreScale_, 1.0f });
 		warpCoreObject_->SetRotate({ 0.0f, 0.0f, warpCoreRotation_ });
-		if (Model* coreModel = warpCoreObject_->GetModel()) {
+		if (CG2::Engine::Model* coreModel = warpCoreObject_->GetModel()) {
 			coreModel->SetColor(GetWarpThemeColor());
 		}
 		warpCoreObject_->Update(warpCamera_.get());
@@ -280,8 +280,8 @@ void LoadingScene::Update() {
 
 	// ホワイトアウトスプライトの更新
 	if (whiteoutSprite_) {
-		const float width = static_cast<float>(WinApp::GetClientWidth());
-		const float height = static_cast<float>(WinApp::GetClientHeight());
+		const float width = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		const float height = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 		whiteoutSprite_->SetSize({ width, height });
 		whiteoutSprite_->SetColor({ 1.0f, 1.0f, 1.0f, whiteoutAlpha_ });
 		whiteoutSprite_->Update();
@@ -293,19 +293,19 @@ void LoadingScene::UpdateStageSelectionInput() {
 		return;
 	}
 
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	if (!input) {
 		return;
 	}
 	if (input->TriggerKey(DIK_ESCAPE) || input->TriggerControllerButton(XINPUT_GAMEPAD_B)) {
 		TitleScene::SetPendingFadeIn(true);
-		SceneManager::GetInstance()->ChangeScene("TITLE");
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
 		return;
 	}
 	const bool selectLeft = input->TriggerKey(DIK_LEFT) || input->TriggerKey(DIK_A) ||
-		input->TriggerControllerInput(ControllerInput::DPadLeft) || input->TriggerControllerInput(ControllerInput::LeftStickLeft);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadLeft) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickLeft);
 	const bool selectRight = input->TriggerKey(DIK_RIGHT) || input->TriggerKey(DIK_D) ||
-		input->TriggerControllerInput(ControllerInput::DPadRight) || input->TriggerControllerInput(ControllerInput::LeftStickRight);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadRight) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickRight);
 
 	if (selectLeft) {
 		selectedStage_ = GameStartStage::Tutorial;
@@ -328,8 +328,8 @@ void LoadingScene::DrawStageSelectOverlay() {
 		return;
 	}
 
-	const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float screenWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float screenHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	ImDrawList* drawList = ImGui::GetForegroundDrawList(ImGui::GetMainViewport());
 	const float pulse = 0.70f + 0.30f * std::sin(static_cast<float>(warpFrames_) * 0.12f);
 	const bool isTutorial = selectedStage_ == GameStartStage::Tutorial;
@@ -339,16 +339,16 @@ void LoadingScene::DrawStageSelectOverlay() {
 
 	// 枠やカードを使わず、選択中のステージ名だけをワープ空間の上へ大きく表示する。
 	const char* stageName = isTutorial ? "チュートリアル" : "ステージ 1";
-	constexpr float stageFontSize = 58.0f;
-	ImFont* stageFont = ImGuiManager::GetJapaneseDisplayFont();
+	constexpr float kStageFontSize = 58.0f;
+	ImFont* stageFont = CG2::Engine::ImGuiManager::GetJapaneseDisplayFont();
 	if (!stageFont) {
 		stageFont = ImGui::GetFont();
 	}
-	const ImVec2 stageSize = stageFont->CalcTextSizeA(stageFontSize, 1000.0f, 0.0f, stageName);
+	const ImVec2 stageSize = stageFont->CalcTextSizeA(kStageFontSize, 1000.0f, 0.0f, stageName);
 	const float stageX = (screenWidth - stageSize.x) * 0.5f;
 	const float stageY = (std::max)(76.0f, screenHeight * 0.22f - stageSize.y * 0.5f);
-	drawList->AddText(stageFont, stageFontSize, ImVec2(stageX + 3.0f, stageY + 4.0f), IM_COL32(0, 8, 16, 220), stageName);
-	drawList->AddText(stageFont, stageFontSize, ImVec2(stageX, stageY), theme, stageName);
+	drawList->AddText(stageFont, kStageFontSize, ImVec2(stageX + 3.0f, stageY + 4.0f), IM_COL32(0, 8, 16, 220), stageName);
+	drawList->AddText(stageFont, kStageFontSize, ImVec2(stageX, stageY), theme, stageName);
 
 	// ステージ名には枠を付けない一方、右下の操作案内は背景と行間を持たせて
 	// ワープ演出の明るい光の上でも読めるようにする。
@@ -371,7 +371,7 @@ void LoadingScene::DrawStageSelectOverlay() {
 		ImVec2(guideX + 16.0f, guideY + 31.0f), ImVec2(guideX + kGuideWidth - 16.0f, guideY + 31.0f),
 		guideLine, guideScale);
 
-	const bool isPad = Input::GetInstance()->IsControllerConnected();
+	const bool isPad = CG2::Engine::Input::GetInstance()->IsControllerConnected();
 	const char* guideTitle = "操作ガイド";
 	const char* selectGuide = isPad ? "D-PAD / L-STICK : 選択" : "A / ← : 前へ       D / → : 次へ";
 	const char* deployGuide = isPad ? "A / START : 出撃" : "SPACE / ENTER : 出撃";
@@ -394,15 +394,15 @@ void LoadingScene::UpdateWarpFlight(float elapsedSeconds, float dt) {
 	innerTunnelRotation_ += dt * 0.40f;
 
 	if (tunnelObject_) {
-		if (Model* tunnelModel = tunnelObject_->GetModel()) {
-			tunnelModel->SetUvTransform(MyMath::MakeTranslateMatrix({ 0.0f, uvScrollOffsetOuter_, 0.0f }));
+		if (CG2::Engine::Model* tunnelModel = tunnelObject_->GetModel()) {
+			tunnelModel->SetUvTransform(CG2::Engine::MyMath::MakeTranslateMatrix({ 0.0f, uvScrollOffsetOuter_, 0.0f }));
 			tunnelModel->SetColor(GetWarpThemeColor());
 		}
 		tunnelObject_->Update(warpCamera_.get());
 	}
 	if (innerTunnelObject_) {
-		if (Model* innerModel = innerTunnelObject_->GetModel()) {
-			innerModel->SetUvTransform(MyMath::MakeTranslateMatrix({ 0.0f, uvScrollOffsetInner_, 0.0f }));
+		if (CG2::Engine::Model* innerModel = innerTunnelObject_->GetModel()) {
+			innerModel->SetUvTransform(CG2::Engine::MyMath::MakeTranslateMatrix({ 0.0f, uvScrollOffsetInner_, 0.0f }));
 			innerModel->SetColor(GetWarpThemeColor());
 		}
 		innerTunnelObject_->SetRotate({ 0.0f, 0.0f, innerTunnelRotation_ });
@@ -445,10 +445,10 @@ void LoadingScene::UpdateWarpFlight(float elapsedSeconds, float dt) {
 	const float length = std::sqrt(toTarget.x * toTarget.x + toTarget.y * toTarget.y + toTarget.z * toTarget.z);
 	if (length > 0.0001f) {
 		const Vector3 direction = { toTarget.x / length, toTarget.y / length, toTarget.z / length };
-		const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
-		const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(direction.x, direction.z));
-		const Quaternion roll = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, shakeRoll);
-		warpCamera_->SetQuaternion(MyMath::Normalize(MyMath::Multiply(roll, MyMath::Multiply(yaw, pitch))));
+		const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
+		const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(direction.x, direction.z));
+		const Quaternion roll = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, shakeRoll);
+		warpCamera_->SetQuaternion(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(roll, CG2::Engine::MyMath::Multiply(yaw, pitch))));
 	}
 	warpCamera_->SetTranslate(cameraPosition);
 	warpCamera_->Update();
@@ -482,7 +482,7 @@ void LoadingScene::UpdateSpeedLines(float dt) {
 			speedLineObjects_[i]->SetScale({ line.width, line.length, 1.0f });
 			// 進行方向（Z軸）に沿って細長く見えるようにX軸回転90度
 			speedLineObjects_[i]->SetRotate({ 1.5707963f, 0.0f, line.angle });
-			if (Model* m = speedLineObjects_[i]->GetModel()) {
+			if (CG2::Engine::Model* m = speedLineObjects_[i]->GetModel()) {
 				if (selectedStage_ == GameStartStage::Tutorial) {
 					const float brightness = 0.72f + static_cast<float>(i % 3) * 0.14f;
 					m->SetColor({ 0.22f * brightness, 1.0f * brightness, 0.40f * brightness, line.alpha });
@@ -531,7 +531,7 @@ void LoadingScene::UpdatePlasmaParticles(float dt) {
 			plasmaObjects_[i]->SetTranslate(p.position);
 			plasmaObjects_[i]->SetScale({ p.size * lifeRatio, p.size * 2.0f, 1.0f });
 			plasmaObjects_[i]->SetRotate({ 1.5707963f, 0.0f, 0.0f });
-			if (Model* m = plasmaObjects_[i]->GetModel()) {
+			if (CG2::Engine::Model* m = plasmaObjects_[i]->GetModel()) {
 				m->SetColor(GetWarpThemeColor(alpha));
 			}
 			plasmaObjects_[i]->Update(warpCamera_.get());
@@ -544,7 +544,7 @@ void LoadingScene::Draw() {
 		return;
 	}
 
-	Object3dCommon* obj3dCommon = Object3dCommon::GetInstance();
+	CG2::Engine::Object3dCommon* obj3dCommon = CG2::Engine::Object3dCommon::GetInstance();
 	obj3dCommon->SetDefaultCamera(warpCamera_.get());
 
 	// 1. ワープトンネル（外側シリンダー: 不透明・星屑とネビュラ）
@@ -588,7 +588,7 @@ void LoadingScene::Draw() {
 
 	// 7. 画面全体の強い発光エフェクト（ホワイトアウト / フェードイン・フェードアウト）
 	if (whiteoutSprite_ && whiteoutAlpha_ > 0.001f) {
-		SpriteCommon::GetInstance()->SetCommonPipelineState();
+		CG2::Engine::SpriteCommon::GetInstance()->SetCommonPipelineState();
 		whiteoutSprite_->Draw();
 	}
 }

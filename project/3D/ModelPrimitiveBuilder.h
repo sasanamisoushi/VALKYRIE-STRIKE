@@ -2,6 +2,8 @@
 #include "Model.h"
 #include <vector>
 
+namespace CG2::Engine {
+
 class ModelPrimitiveBuilder {
 public:
 	static std::vector<VertexData> BuildSphereVertices(int subdivision);
@@ -24,3 +26,5 @@ public:
 		float radius, float height, float thickness,
 		float startAngleDegree, float endAngleDegree);
 };
+
+} // namespace CG2::Engine

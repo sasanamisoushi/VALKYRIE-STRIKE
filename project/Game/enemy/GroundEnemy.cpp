@@ -62,7 +62,7 @@ namespace {
         return { v.x / len, v.y / len, v.z / len };
     }
 
-    void AddRigJointRotation(Skeleton& skeleton, const char* jointName, const Vector3& axis, float angle) {
+    void AddRigJointRotation(CG2::Engine::Skeleton& skeleton, const char* jointName, const Vector3& axis, float angle) {
         const auto jointIt = skeleton.jointMap.find(jointName);
         if (jointIt == skeleton.jointMap.end()) {
             return;
@@ -71,21 +71,21 @@ namespace {
         if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
             return;
         }
-        Joint& joint = skeleton.joints[jointIndex];
-        const Quaternion rotation = MyMath::MakeAxisAngle(axis, angle);
-        joint.transform.rotate = MyMath::Normalize(MyMath::Multiply(joint.transform.rotate, rotation));
+        CG2::Engine::Joint& joint = skeleton.joints[jointIndex];
+        const Quaternion rotation = CG2::Engine::MyMath::MakeAxisAngle(axis, angle);
+        joint.transform.rotate = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(joint.transform.rotate, rotation));
     }
 }
 
 void GroundEnemy::Initialize(const Vector3 &position) {
     if (!GetObject3d()) {
-        auto obj = std::make_unique<Object3d>();
-        obj->Initialize(Object3dCommon::GetInstance());
+        auto obj = std::make_unique<CG2::Engine::Object3d>();
+        obj->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         ResetObject3d(std::move(obj));
     }
-    Object3d* obj = GetObject3d();
+    CG2::Engine::Object3d* obj = GetObject3d();
 
-    ModelManager* modelMgr = ModelManager::GetInstance();
+    CG2::Engine::ModelManager* modelMgr = CG2::Engine::ModelManager::GetInstance();
     if (modelMgr) {
         // PDFの手順で作成したアーマチュア付きglTFを優先する。読み込みに失敗した
         // 環境だけは従来OBJへ戻せるよう、既存の部位分割モデルをフォールバックに残す。
@@ -125,8 +125,8 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     visualScale_ = initialScale;
 
     if (!usesRiggedModel_ && modelMgr && modelMgr->FindModel(kGroundEnemyTurretModel)) {
-        turret_ = std::make_unique<Object3d>();
-        turret_->Initialize(Object3dCommon::GetInstance());
+        turret_ = std::make_unique<CG2::Engine::Object3d>();
+        turret_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         turret_->SetModel(kGroundEnemyTurretModel);
         if (turret_->GetModel()) {
             // 砲塔は装甲と区別できる青灰色にする。
@@ -136,8 +136,8 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     }
     if (!usesRiggedModel_ && modelMgr) {
         for (size_t i = 0; i < legs_.size(); ++i) {
-            legs_[i] = std::make_unique<Object3d>();
-            legs_[i]->Initialize(Object3dCommon::GetInstance());
+            legs_[i] = std::make_unique<CG2::Engine::Object3d>();
+            legs_[i]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
             legs_[i]->SetModel(kGroundEnemyLegModels[i]);
             if (legs_[i]->GetModel()) {
                 legs_[i]->GetModel()->SetColor({ 0.92f, 0.38f, 0.08f, 1.0f });
@@ -183,8 +183,8 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     SetChasingPlayer(true);
 
     // 近接攻撃判定用ブロックの初期化
-    meleeBox_ = std::make_unique<Object3d>();
-    meleeBox_->Initialize(Object3dCommon::GetInstance());
+    meleeBox_ = std::make_unique<CG2::Engine::Object3d>();
+    meleeBox_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     meleeBox_->SetModel("EnemyBox");
     if (meleeBox_->GetModel()) {
         // 赤く光る攻撃ブロック
@@ -200,9 +200,9 @@ void GroundEnemy::Initialize(const Vector3 &position) {
 
     rigBindPose_.clear();
     if (usesRiggedModel_ && obj->GetModel()) {
-        rigSkeleton_ = CreateSkeleton(obj->GetModel()->GetModelData().rootNode);
+        rigSkeleton_ = CG2::Engine::CreateSkeleton(obj->GetModel()->GetModelData().rootNode);
         rigBindPose_.reserve(rigSkeleton_.joints.size());
-        for (const Joint& joint : rigSkeleton_.joints) {
+        for (const CG2::Engine::Joint& joint : rigSkeleton_.joints) {
             rigBindPose_.push_back(joint.transform);
         }
         obj->CreateSkinCluster(rigSkeleton_);
@@ -217,11 +217,11 @@ void GroundEnemy::Initialize(const Vector3 &position) {
     SyncModelTransform();
 }
 
-void GroundEnemy::OnSpawned(ObjectView<const Obstacle> obstacles) {
+void GroundEnemy::OnSpawned(CG2::Engine::ObjectView<const Obstacle> obstacles) {
     SnapToGround(obstacles);
 }
 
-void GroundEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
+void GroundEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) {
     if (IsDead()) return;
 
     // 撃破後も即座に削除せず、慣性滑走と誘爆が完了するまで表示し続ける。
@@ -493,8 +493,8 @@ void GroundEnemy::UpdateLocomotionPose() {
         visualScale_.z *= 1.0f + trackBlend_ * 0.05f;
         visualHeightOffset_ -= trackBlend_ * 0.11f;
         trackUvOffset_ += horizontalSpeed * (0.20f + trackBlend_ * 0.80f);
-        if (Object3d* obj = GetObject3d(); obj && obj->GetModel()) {
-            obj->GetModel()->SetUvTransform(MyMath::MakeTranslateMatrix({ trackUvOffset_, 0.0f, 0.0f }));
+        if (CG2::Engine::Object3d* obj = GetObject3d(); obj && obj->GetModel()) {
+            obj->GetModel()->SetUvTransform(CG2::Engine::MyMath::MakeTranslateMatrix({ trackUvOffset_, 0.0f, 0.0f }));
         }
     }
 
@@ -512,7 +512,7 @@ void GroundEnemy::UpdateLocomotionPose() {
 }
 
 void GroundEnemy::UpdateRiggedPose() {
-    Object3d* obj = GetObject3d();
+    CG2::Engine::Object3d* obj = GetObject3d();
     if (!usesRiggedModel_ || !obj || !obj->GetModel() ||
         !obj->HasValidSkinCluster() || rigBindPose_.size() != rigSkeleton_.joints.size()) {
         return;
@@ -587,7 +587,7 @@ void GroundEnemy::UpdateRiggedPose() {
         AddRigJointRotation(rigSkeleton_, "Turret", { 0.0f, 0.0f, 1.0f }, turretPitch_);
     }
 
-    ::Update(rigSkeleton_);
+    CG2::Engine::Update(rigSkeleton_);
     obj->UpdateSkinCluster(rigSkeleton_);
 }
 
@@ -670,7 +670,7 @@ void GroundEnemy::UpdateModel() {
     UpdateLocomotionPose();
     UpdateRiggedPose();
     const Vector3 pos = GetPosition();
-    if (Object3d* obj = GetObject3d()) {
+    if (CG2::Engine::Object3d* obj = GetObject3d()) {
         obj->SetTranslate({ pos.x, pos.y + terrainClearance_ + visualHeightOffset_, pos.z });
         obj->SetRotate(visualRotation_);
         obj->SetScale(visualScale_);
@@ -698,7 +698,7 @@ void GroundEnemy::UpdateModel() {
 }
 
 void GroundEnemy::Draw() {
-    if (Object3d* obj = GetObject3d()) {
+    if (CG2::Engine::Object3d* obj = GetObject3d()) {
         obj->Draw();
     }
     if (turret_) {
@@ -722,13 +722,13 @@ OBB GroundEnemy::GetMeleeBoxOBB() const {
     obb.size = { meleeBoxScale_.x * 0.5f, meleeBoxScale_.y * 0.5f, meleeBoxScale_.z * 0.5f };
 
     const Vector3 rot = GetRotation();
-    Matrix4x4 rotationMatrix = MyMath::Multiply(
-        MyMath::Multiply(MyMath::MakeRoteXMatrix(rot.x), MyMath::MakeRotateYMatrix(rot.y)),
-        MyMath::MakeRotateZMatrix(rot.z));
+    Matrix4x4 rotationMatrix = CG2::Engine::MyMath::Multiply(
+        CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rot.x), CG2::Engine::MyMath::MakeRotateYMatrix(rot.y)),
+        CG2::Engine::MyMath::MakeRotateZMatrix(rot.z));
 
-    obb.orientations[0] = MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
-    obb.orientations[1] = MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
-    obb.orientations[2] = MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
+    obb.orientations[0] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
+    obb.orientations[1] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
+    obb.orientations[2] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
 
     return obb;
 }

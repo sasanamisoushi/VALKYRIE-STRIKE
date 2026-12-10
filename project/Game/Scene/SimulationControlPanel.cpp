@@ -50,7 +50,7 @@ void SimulationControlPanel::DrawEditorToolbar(const EditorToolbarContext& conte
 	ImGui::Combo("##切替先シーン", &selectedSceneIndex_, sceneLabels, IM_ARRAYSIZE(sceneLabels));
 	ImGui::SameLine();
 	if (ImGui::Button("シーン切替")) {
-		SceneManager::GetInstance()->ChangeScene(sceneNames[selectedSceneIndex_]);
+		CG2::Engine::SceneManager::GetInstance()->ChangeScene(sceneNames[selectedSceneIndex_]);
 	}
 
 	ImGui::SameLine();
@@ -85,8 +85,9 @@ void SimulationControlPanel::DrawCategorySidebar(const char* const* categories, 
 #endif
 }
 
-void SimulationControlPanel::DrawDebugDisplayControls(DebugDisplayControlsContext context) const {
+void SimulationControlPanel::DrawDebugDisplayControls(const DebugDisplayControlsContext& initialContext) const {
 #ifdef ENABLE_IMGUI
+	DebugDisplayControlsContext context = initialContext;
 	ImGui::Text("表示設定");
 	ImGui::Checkbox("スカイボックスを表示", &context.showSkybox);
 	ImGui::Checkbox("平面を表示", &context.showPlane);
@@ -116,6 +117,6 @@ void SimulationControlPanel::DrawDebugDisplayControls(DebugDisplayControlsContex
 	ImGui::Text("%s", context.isDebugCameraActive ? "Active: Debug Camera" : "Active: Player Camera");
 	if (context.apply) context.apply(context);
 #else
-	(void)context;
+	(void)initialContext;
 #endif
 }

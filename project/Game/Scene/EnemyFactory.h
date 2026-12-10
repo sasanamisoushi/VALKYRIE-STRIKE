@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/Utility/ObjectView.h"
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <cstddef>
 #include <list>
@@ -14,12 +14,12 @@ class Obstacle;
 class EnemyFactory {
 public:
 	std::unique_ptr<Enemy> Create(const EnemySpawnData& spawnData, size_t spawnPointIndex,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 	std::unique_ptr<Enemy> CreateGroundEnemy(const Vector3& position,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 
 private:
 	std::unique_ptr<Enemy> CreateByType(const EnemySpawnData& spawnData) const;
 	void InitializeFromSpawnData(Enemy& enemy, const EnemySpawnData& spawnData, size_t spawnPointIndex,
-		ObjectView<const Obstacle> obstacles) const;
+		CG2::Engine::ObjectView<const Obstacle> obstacles) const;
 };

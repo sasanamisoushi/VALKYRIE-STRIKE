@@ -13,7 +13,7 @@ namespace {
 	}
 }
 
-void MissionStartOverlayRenderer::Draw(Sprite* sprite,
+void MissionStartOverlayRenderer::Draw(CG2::Engine::Sprite* sprite,
 	const WarpExitPresentationState& presentation) const {
 	if (!sprite || !presentation.ShouldDrawMissionStartOverlay()) {
 		return;
@@ -27,8 +27,8 @@ void MissionStartOverlayRenderer::Draw(Sprite* sprite,
 		return;
 	}
 
-	const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float screenWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float screenHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	const float width = (std::min)(screenWidth * 0.72f, 1120.0f);
 	const float height = width * 0.5625f;
 	sprite->SetPosition({ screenWidth * 0.5f, screenHeight * 0.49f });

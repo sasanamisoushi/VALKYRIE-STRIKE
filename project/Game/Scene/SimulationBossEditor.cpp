@@ -16,7 +16,8 @@
 
 using json = nlohmann::json;
 
-bool SimulationBossEditor::SaveSettings(const std::string& filePath, SimulationBossEditorContext context) {
+bool SimulationBossEditor::SaveSettings(const std::string& filePath, const SimulationBossEditorContext& initialContext) {
+	SimulationBossEditorContext context = initialContext;
 
 	auto setStatus = [&context](const std::string& msg) {
 		if (context.setStatus) {
@@ -98,7 +99,8 @@ bool SimulationBossEditor::SaveSettings(const std::string& filePath, SimulationB
 }
 
 bool SimulationBossEditor::LoadSettings(
-	const std::string& filePath, bool verbose, SimulationBossEditorContext context) {
+	const std::string& filePath, bool verbose, const SimulationBossEditorContext& initialContext) {
+	SimulationBossEditorContext context = initialContext;
 
 	auto setStatus = [&context, verbose](const std::string& msg) {
 		if (verbose && context.setStatus) {
@@ -196,8 +198,9 @@ bool SimulationBossEditor::LoadSettings(
 	return true;
 }
 
-void SimulationBossEditor::DrawControls(SimulationBossEditorContext context) {
+void SimulationBossEditor::DrawControls(const SimulationBossEditorContext& initialContext) {
 #ifdef ENABLE_IMGUI
+	SimulationBossEditorContext context = initialContext;
 
 	auto setStatus = [&context](const std::string& msg) {
 		if (context.setStatus) {
@@ -427,6 +430,6 @@ void SimulationBossEditor::DrawControls(SimulationBossEditorContext context) {
 		ImGui::TextWrapped("%s", context.statusMessage.c_str());
 	}
 #else
-	(void)context;
+	(void)initialContext;
 #endif
 }

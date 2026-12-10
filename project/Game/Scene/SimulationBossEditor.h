@@ -50,7 +50,7 @@ struct SimulationBossEditorContext {
 // ボス戦テスト開始、砲台・スラスター・シールド調整UI、および設定JSONの保存・読込を担う。
 class SimulationBossEditor {
 public:
-	static bool SaveSettings(const std::string& filePath, SimulationBossEditorContext context);
-	static bool LoadSettings(const std::string& filePath, bool verbose, SimulationBossEditorContext context);
-	static void DrawControls(SimulationBossEditorContext context);
+	static bool SaveSettings(const std::string& filePath, const SimulationBossEditorContext& context);
+	static bool LoadSettings(const std::string& filePath, bool verbose, const SimulationBossEditorContext& context);
+	static void DrawControls(const SimulationBossEditorContext& context);
 };

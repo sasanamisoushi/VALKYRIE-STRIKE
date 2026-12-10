@@ -21,7 +21,7 @@ class TutorialProgressTracker;
 
 struct LockOnSceneContext {
 	Player* player = nullptr;
-	std::function<ObjectView<const Enemy>()> readEnemies;
+	std::function<CG2::Engine::ObjectView<const Enemy>()> readEnemies;
 	std::function<void(const Enemy*)> notifyEnemyLocked;
 	TargetSelectionState* targetSelection = nullptr;
 	MultiLockChargeState* multiLockChargeState = nullptr;
@@ -35,17 +35,17 @@ struct LockOnSceneContext {
 class LockOnManager {
 public:
 	explicit LockOnManager(LockOnSceneContext context);
-	void UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame);
-	void SwitchLockOnTarget(Camera *activeCamera);
-	const Enemy*FindLockOnTarget(Camera *activeCamera);
+	void UpdateLockOn(CG2::Engine::Camera *activeCamera, bool shouldUpdateGame);
+	void SwitchLockOnTarget(CG2::Engine::Camera *activeCamera);
+	const Enemy*FindLockOnTarget(CG2::Engine::Camera *activeCamera);
 	bool IsLockedEnemyAlive() const;
-	const Enemy*FindAimAssistTarget(Camera *activeCamera);
-	bool IsPlayerJammed(Camera *activeCamera) const;
-	bool FindNextMultiLockTarget(Camera *activeCamera, MultiLockTarget &outTarget) const;
+	const Enemy*FindAimAssistTarget(CG2::Engine::Camera *activeCamera);
+	bool IsPlayerJammed(CG2::Engine::Camera *activeCamera) const;
+	bool FindNextMultiLockTarget(CG2::Engine::Camera *activeCamera, MultiLockTarget &outTarget) const;
 	bool IsFighterLockDanger() const { return isFighterLockDanger_; }
 	void BeginMultiLock();
 	void PruneMultiLockTargets();
-	void UpdateMultiLock(Camera *activeCamera);
+	void UpdateMultiLock(CG2::Engine::Camera *activeCamera);
 	void FireMultiLockMissiles();
 	void CancelMultiLock();
 	bool HasLockedBossTurret() const;
@@ -54,9 +54,9 @@ public:
 	int GetLockedBossTurretIndex() const;
 
 private:
-	bool ShouldKeepCurrentLock(Camera *activeCamera, bool &outTooClose);
+	bool ShouldKeepCurrentLock(CG2::Engine::Camera *activeCamera, bool &outTooClose);
 	void SwitchSpecialAttackTarget();
-	void SelectBossTurretForLock(Camera *activeCamera);
+	void SelectBossTurretForLock(CG2::Engine::Camera *activeCamera);
 	bool IsFighterReacquireBlocked(const Enemy *enemy) const;
 	void ReleaseCurrentLock(bool preventImmediateReacquire);
 

@@ -11,6 +11,7 @@ size_t Align256(size_t size) {
 }
 }
 
+namespace CG2::Engine {
 Microsoft::WRL::ComPtr<IDxcBlob> DirectXResourceHelper::CompileShader(
 	IDxcUtils* dxcUtils,
 	IDxcCompiler3* dxcCompiler,
@@ -144,7 +145,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXResourceHelper::UploadTextureData(
 
 DirectX::ScratchImage DirectXResourceHelper::LoadTexture(const std::string& filePath) {
 	DirectX::ScratchImage image{};
-	std::wstring filePathW = StringUtility::ConvertString(filePath);
+	std::wstring filePathW = CG2::Engine::StringUtility::ConvertString(filePath);
 	HRESULT hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
 	assert(SUCCEEDED(hr));
 
@@ -153,4 +154,5 @@ DirectX::ScratchImage DirectXResourceHelper::LoadTexture(const std::string& file
 	assert(SUCCEEDED(hr));
 
 	return mipImages;
+}
 }

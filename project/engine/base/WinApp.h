@@ -2,6 +2,7 @@
 #include <Windows.h>
 #include <cstdint>
 
+namespace CG2::Engine {
 class WinApp {
 public: //静的メンバ関数
 
@@ -64,4 +65,5 @@ private:
 	
 
 };
+}
 

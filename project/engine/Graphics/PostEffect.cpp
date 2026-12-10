@@ -2,12 +2,13 @@
 #include <cassert>
 #include <externals/imgui/imgui.h>
 
+namespace CG2::Engine {
 PostEffect* PostEffect::instance_ = nullptr;
 
 void PostEffect::Initialize() {
     instance_ = this;
 
-    auto dxCommon = DirectXCommon::GetInstance();
+    auto dxCommon = CG2::Engine::DirectXCommon::GetInstance();
     auto device = dxCommon->GetDevice();
 
     // 1. ルートシグネチャの作成 (テクスチャを1枚受け取るだけ)
@@ -126,7 +127,7 @@ void PostEffect::Update() {
 }
 
 void PostEffect::Draw(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle, D3D12_GPU_DESCRIPTOR_HANDLE depthSrvHandle, D3D12_GPU_DESCRIPTOR_HANDLE noise0Handle, D3D12_GPU_DESCRIPTOR_HANDLE noise1Handle) {
-    auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+    auto commandList = CG2::Engine::DirectXCommon::GetInstance()->GetCommandList();
 
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
     commandList->SetPipelineState(pipelineState_.Get());
@@ -205,4 +206,5 @@ void PostEffect::DrawImGui() {
     }
     ImGui::End();
 #endif
+}
 }

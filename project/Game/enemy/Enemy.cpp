@@ -88,10 +88,10 @@ namespace {
     }
 
     Vector3 ForwardFromRotation(const Vector3 &rotation) {
-        Matrix4x4 rotMat = MyMath::Multiply(
-            MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation.x), MyMath::MakeRotateYMatrix(rotation.y)),
-            MyMath::MakeRotateZMatrix(rotation.z));
-        return NormalizeOr(MyMath::Transform({ 0.0f, 0.0f, 1.0f }, rotMat), { 0.0f, 0.0f, 1.0f });
+        Matrix4x4 rotMat = CG2::Engine::MyMath::Multiply(
+            CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation.x), CG2::Engine::MyMath::MakeRotateYMatrix(rotation.y)),
+            CG2::Engine::MyMath::MakeRotateZMatrix(rotation.z));
+        return NormalizeOr(CG2::Engine::MyMath::Transform({ 0.0f, 0.0f, 1.0f }, rotMat), { 0.0f, 0.0f, 1.0f });
     }
 
     Vector3 ToEulerRotation(const Vector3 &forward, float bankAngle) {
@@ -182,7 +182,7 @@ namespace {
             Scale(direction, (std::min)(kEnemyMuzzleOffset, Length(toTarget) * 0.5f)));
         if (patternIndex == 1) {
             // 進行方向に対して左右へ扇状に広がる三連射。
-            const Vector3 right = NormalizeOr(MyMath::Cross({ 0.0f, 1.0f, 0.0f }, direction), { 1.0f, 0.0f, 0.0f });
+            const Vector3 right = NormalizeOr(CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, direction), { 1.0f, 0.0f, 0.0f });
             for (int side = -1; side <= 1; ++side) {
                 const Vector3 shotDirection = NormalizeOr(Add(direction, Scale(right, side * 0.22f)), direction);
                 bulletManager->Shoot(muzzlePosition, Scale(shotDirection, kEnemyBulletSpeed));
@@ -210,8 +210,8 @@ namespace {
 void Enemy::Initialize(const Vector3 &position) {
     // 再初期化時は既存のGPUバッファを再利用する。
     if (!object_) {
-        object_ = std::make_unique<Object3d>();
-        object_->Initialize(Object3dCommon::GetInstance());
+        object_ = std::make_unique<CG2::Engine::Object3d>();
+        object_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     }
 
     // 自機と同じBoxモデルを使い回し
@@ -268,7 +268,7 @@ void Enemy::SetIsBossMinion(bool isBossMinion) {
     }
 }
 
-void Enemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
+void Enemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) {
 
     if (isDead_) return; // 死んでいたら何もしない
 
@@ -319,12 +319,12 @@ void Enemy::Draw() {
     }
 }
 
-std::unique_ptr<Object3d> Enemy::CreatePresentationObject() {
+std::unique_ptr<CG2::Engine::Object3d> Enemy::CreatePresentationObject() {
     if (!object_ || !object_->GetModel()) {
         return nullptr;
     }
-    auto presentationObject = std::make_unique<Object3d>();
-    presentationObject->Initialize(Object3dCommon::GetInstance());
+    auto presentationObject = std::make_unique<CG2::Engine::Object3d>();
+    presentationObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     presentationObject->SetModelPointer(object_->GetModel());
     return presentationObject;
 }
@@ -352,17 +352,17 @@ OBB Enemy::GetOBB() const {
     obb.center = position_;
     obb.size = GetWorldHalfExtents();
 
-    const Matrix4x4 rotationMatrix = MyMath::Multiply(
-        MyMath::Multiply(MyMath::MakeRoteXMatrix(rotation_.x), MyMath::MakeRotateYMatrix(rotation_.y)),
-        MyMath::MakeRotateZMatrix(rotation_.z));
-    obb.orientations[0] = MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
-    obb.orientations[1] = MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
-    obb.orientations[2] = MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
+    const Matrix4x4 rotationMatrix = CG2::Engine::MyMath::Multiply(
+        CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rotation_.x), CG2::Engine::MyMath::MakeRotateYMatrix(rotation_.y)),
+        CG2::Engine::MyMath::MakeRotateZMatrix(rotation_.z));
+    obb.orientations[0] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
+    obb.orientations[1] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
+    obb.orientations[2] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
 
     if (object_ && object_->GetModel()) {
         const Vector3 localCenter = object_->GetModel()->GetBoundsCenter();
         const Vector3 scaledCenter = { localCenter.x * scale_.x, localCenter.y * scale_.y, localCenter.z * scale_.z };
-        const Vector3 rotatedCenter = MyMath::Transform(scaledCenter, rotationMatrix);
+        const Vector3 rotatedCenter = CG2::Engine::MyMath::Transform(scaledCenter, rotationMatrix);
         obb.center = Add(position_, rotatedCenter);
     }
 
@@ -370,7 +370,7 @@ OBB Enemy::GetOBB() const {
 }
 
 bool Enemy::IsHitBy(const Sphere& attackSphere) const {
-    return MyMath::IsCollision(attackSphere, GetOBB());
+    return CG2::Engine::MyMath::IsCollision(attackSphere, GetOBB());
 }
 
 // 当たった時の処理
@@ -469,15 +469,15 @@ void Enemy::BuildPathVisualizers() {
         ? flightPathPoints_.size()
         : flightPathPoints_.size() - 1;
     if (segmentCount > 0) {
-        constexpr int dotsPerSegment = 10;
-        pathVisualizers_.reserve(segmentCount * dotsPerSegment);
+        constexpr int kDotsPerSegment = 10;
+        pathVisualizers_.reserve(segmentCount * kDotsPerSegment);
         for (size_t i = 0; i < segmentCount; ++i) {
-            for (int j = 0; j < dotsPerSegment; ++j) {
-                float t = static_cast<float>(j) / static_cast<float>(dotsPerSegment);
+            for (int j = 0; j < kDotsPerSegment; ++j) {
+                float t = static_cast<float>(j) / static_cast<float>(kDotsPerSegment);
                 Vector3 pt = EvaluateFlightPath(flightPathPoints_, i, t, flightPathLoop_);
                 
-                auto sphere = std::make_unique<Primitive>();
-                sphere->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Sphere);
+                auto sphere = std::make_unique<CG2::Engine::Primitive>();
+                sphere->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Sphere);
                 sphere->SetScale({ 0.15f, 0.15f, 0.15f });
                 if (sphere->GetModel()) {
                     sphere->GetModel()->SetColor({ 1.0f, 0.5f, 0.0f, 0.6f }); // オレンジ系の半透明
@@ -523,7 +523,7 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
 
     int flightSide = GetFlightSide(spawnPointIndex_, position_);
     Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
-    Vector3 sideDirection = MyMath::Cross(worldUp, directionToPlayer);
+    Vector3 sideDirection = CG2::Engine::MyMath::Cross(worldUp, directionToPlayer);
     if (LengthSq(sideDirection) <= 0.001f) {
         sideDirection = { static_cast<float>(flightSide), 0.0f, 0.0f };
     } else {
@@ -593,7 +593,7 @@ void Enemy::UpdateAI(const Vector3 &playerPos, EnemyBulletManager *bulletManager
     position_.y += velocity_.y;
     position_.z += velocity_.z;
 
-    float yawTurn = MyMath::Dot(MyMath::Cross(oldForward, forward_), worldUp);
+    float yawTurn = CG2::Engine::MyMath::Dot(CG2::Engine::MyMath::Cross(oldForward, forward_), worldUp);
     float targetBankAngle = std::clamp(-yawTurn * 18.0f, -kEnemyMaxBankAngle, kEnemyMaxBankAngle);
     bankAngle_ += (targetBankAngle - bankAngle_) * kEnemyBankResponse;
     rotation_ = ToEulerRotation(forward_, bankAngle_);
@@ -668,7 +668,7 @@ void Enemy::UpdateFlightPathAI(const Vector3 &playerPos, EnemyBulletManager *bul
     velocity_ = Scale(forward_, currentSpeed_);
 
     Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
-    float yawTurn = MyMath::Dot(MyMath::Cross(oldForward, forward_), worldUp);
+    float yawTurn = CG2::Engine::MyMath::Dot(CG2::Engine::MyMath::Cross(oldForward, forward_), worldUp);
     float targetBankAngle = std::clamp(-yawTurn * 18.0f, -kEnemyMaxBankAngle, kEnemyMaxBankAngle);
     bankAngle_ += (targetBankAngle - bankAngle_) * kEnemyBankResponse;
     rotation_ = ToEulerRotation(forward_, bankAngle_);
@@ -687,7 +687,7 @@ void Enemy::UpdateFlightPathAI(const Vector3 &playerPos, EnemyBulletManager *bul
     }
 }
 
-void Enemy::CheckCollision(ObjectView<const Obstacle> obstacles) {
+void Enemy::CheckCollision(CG2::Engine::ObjectView<const Obstacle> obstacles) {
     // =========================================================
     //    敵と障害物の当たり判定
     // =========================================================
@@ -747,7 +747,7 @@ void Enemy::CheckCollision(ObjectView<const Obstacle> obstacles) {
             continue;
         }
 
-        if (!MyMath::IsCollision(enemyOBB, obsOBB)) {
+        if (!CG2::Engine::MyMath::IsCollision(enemyOBB, obsOBB)) {
             continue;
         }
 

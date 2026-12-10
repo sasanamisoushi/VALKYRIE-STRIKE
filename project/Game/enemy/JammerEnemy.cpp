@@ -9,7 +9,7 @@
 namespace {
 constexpr float kTwoPi = 6.28318530718f;
 
-void PrepareDigitalMaterial(Model& model) {
+void PrepareDigitalMaterial(CG2::Engine::Model& model) {
     model.SetTextureFilePath("resources/white1x1.png");
     model.SetEnableLighting(false);
     model.SetAlphaReference(0.0f);
@@ -20,52 +20,52 @@ void JammerEnemy::Initialize(const Vector3 &position) {
     Enemy::Initialize(position);
     weaponState_.Reset();
     fieldAnimationTime_ = 0.0f;
-    ModelCommon* modelCommon = ModelManager::GetInstance()->GetModelCommon();
-    fieldModel_ = std::make_unique<Model>();
+    CG2::Engine::ModelCommon* modelCommon = CG2::Engine::ModelManager::GetInstance()->GetModelCommon();
+    fieldModel_ = std::make_unique<CG2::Engine::Model>();
     fieldModel_->InitializeSphere(modelCommon, 32);
     for (auto& model : waveModels_) {
-        model = std::make_unique<Model>();
+        model = std::make_unique<CG2::Engine::Model>();
         model->InitializeSphere(modelCommon, 32);
         PrepareDigitalMaterial(*model);
     }
-    ringModel_ = std::make_unique<Model>();
+    ringModel_ = std::make_unique<CG2::Engine::Model>();
     ringModel_->InitializeRing(modelCommon, 128, 1.0f, 0.992f);
     PrepareDigitalMaterial(*fieldModel_);
     PrepareDigitalMaterial(*ringModel_);
 
     // 見た目を少し変える（黄色にするなど）
-    if (Object3d* obj = GetObject3d(); obj && obj->GetModel()) {
+    if (CG2::Engine::Object3d* obj = GetObject3d(); obj && obj->GetModel()) {
         obj->GetModel()->SetColor({ 0.8f, 0.8f, 0.1f, 1.0f });
     }
 
     // 外周のデジタル格子と、中心から広がる3層の電磁波。
-    jammingSphere_ = std::make_unique<Object3d>();
-    jammingSphere_->Initialize(Object3dCommon::GetInstance());
+    jammingSphere_ = std::make_unique<CG2::Engine::Object3d>();
+    jammingSphere_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     jammingSphere_->SetModelPointer(fieldModel_.get());
     for (size_t i = 0; i < waveShells_.size(); ++i) {
         auto& wave = waveShells_[i];
-        wave = std::make_unique<Object3d>();
-        wave->Initialize(Object3dCommon::GetInstance());
+        wave = std::make_unique<CG2::Engine::Object3d>();
+        wave->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         wave->SetModelPointer(waveModels_[i].get());
     }
     for (auto& ring : fieldRings_) {
-        ring = std::make_unique<Object3d>();
-        ring->Initialize(Object3dCommon::GetInstance());
+        ring = std::make_unique<CG2::Engine::Object3d>();
+        ring->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         ring->SetModelPointer(ringModel_.get());
     }
     UpdateModel();
 }
 
-void JammerEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
+void JammerEnemy::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) {
     // 移動AIは共有するが、通常弾ではなく磁場を武器として使う。
     if (!stationaryTestMode_) Enemy::Update(playerPos, nullptr, obstacles);
     if (IsDead()) return;
     // ゲーム更新時だけ進める。ImGuiで停止したプレビューは完全に静止する。
     fieldAnimationTime_ = std::fmod(fieldAnimationTime_ + 1.0f / 60.0f, 60.0f);
     ResetAttackTimer(0);
-    const Vector3 offset = MyMath::Subtract(playerPos, GetPosition());
+    const Vector3 offset = CG2::Engine::MyMath::Subtract(playerPos, GetPosition());
     const float triggerRadius = fieldRadius_ * 1.5f;
-    weaponState_.Advance(MyMath::Dot(offset, offset) <= triggerRadius * triggerRadius);
+    weaponState_.Advance(CG2::Engine::MyMath::Dot(offset, offset) <= triggerRadius * triggerRadius);
     UpdateModel();
 }
 
@@ -83,7 +83,7 @@ float JammerEnemy::GetJammingVisualRadius() const {
 void JammerEnemy::DrawTransparent() {
     if (IsDead() || weaponState_.GetPhase() == JammingWeaponState::Phase::Cooldown) return;
     UpdateModel(); // 停止中のImGui調整も、同じフレームの見た目へ反映する。
-    Object3dCommon* common = Object3dCommon::GetInstance();
+    CG2::Engine::Object3dCommon* common = CG2::Engine::Object3dCommon::GetInstance();
     common->SetAdditiveFieldDrawSettings();
     // 面を塗らず、格子・信号片・波面だけを加算発光させる。
     if (jammingSphere_) jammingSphere_->Draw();

@@ -6,6 +6,7 @@
 #include "externals/imgui/imgui_impl_win32.h"
 #include "externals/imgui/imgui_impl_dx12.h"
 
+namespace CG2::Engine {
 class ImGuiManager {
 public:
 	//初期化
@@ -40,4 +41,5 @@ private:
 	static ImFont* sGameOverFont_;
 	static ImFont* sJapaneseDisplayFont_;
 };
+}
 

@@ -1,9 +1,10 @@
-﻿#include "Framework.h"
+#include "Framework.h"
 #include "engine/Graphics/SrvManager.h"
 #include "engine/Resource/TextureManager.h"
 #include "3D/ModelManager.h"
 #include "engine/Audio/AudioManager.h"
 
+namespace CG2::Engine {
 void Framework::Initialize() {
 
 #ifdef _DEBUG
@@ -17,68 +18,68 @@ void Framework::Initialize() {
 #endif 
 
 	//誰も捕捉しなかった場合に補足する関数の登録
-	SetUnhandledExceptionFilter(WinApp::ExportDump);
+	SetUnhandledExceptionFilter(CG2::Engine::WinApp::ExportDump);
 
 	//---------基盤システムの初期化---------
 	// windowsAppの初期化
-	winApp = std::make_unique<WinApp>();
-	winApp->Initialize();
+	winApp_ = std::make_unique<CG2::Engine::WinApp>();
+	winApp_->Initialize();
 
 	// DirectXCommon の生成と初期化
 	
-	DirectXCommon::GetInstance()->Initialize(winApp.get());
-	DirectXCommon::GetInstance()->GetCommandList();
+	CG2::Engine::DirectXCommon::GetInstance()->Initialize(winApp_.get());
+	CG2::Engine::DirectXCommon::GetInstance()->GetCommandList();
 
 	// SRVマネージャの初期化
-	SrvManager::GetInstance()->Initialize(DirectXCommon::GetInstance());
+	CG2::Engine::SrvManager::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
 	// ImGuiManagerの生成と初期化
-	imGuiManager = std::make_unique<ImGuiManager>();
-	HWND hwnd = winApp->GetHwnd();
-	ID3D12Device *device = DirectXCommon::GetInstance()->GetDevice();
+	imGuiManager_ = std::make_unique<CG2::Engine::ImGuiManager>();
+	HWND hwnd = winApp_->GetHwnd();
+	ID3D12Device *device = CG2::Engine::DirectXCommon::GetInstance()->GetDevice();
 	int numFramesInFlight = 2; //バックバッファの数
 	DXGI_FORMAT rtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-	ID3D12DescriptorHeap *srvHeap = SrvManager::GetInstance()->GetDescriptorHeap();
+	ID3D12DescriptorHeap *srvHeap = CG2::Engine::SrvManager::GetInstance()->GetDescriptorHeap();
 
-	imGuiManager->Initialize(hwnd, device, numFramesInFlight, rtvFormat, srvHeap);
+	imGuiManager_->Initialize(hwnd, device, numFramesInFlight, rtvFormat, srvHeap);
 
 	// テクスチャマネージャの初期化
-	TextureManager::GetInstance()->Initialize(DirectXCommon::GetInstance(), SrvManager::GetInstance());
+	CG2::Engine::TextureManager::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance(), CG2::Engine::SrvManager::GetInstance());
 
 	// 3Dモデルマネージャーの初期化
-	ModelManager::GetInstance()->Initialize(DirectXCommon::GetInstance());
+	ModelManager::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
 	// オーディオマネージャーの初期化
-	AudioManager::GetInstance()->Initialize();
+	CG2::Engine::AudioManager::GetInstance()->Initialize();
 
 	// 入力デバイス
-	Input::GetInstance()->Initialize(winApp.get());
+	CG2::Engine::Input::GetInstance()->Initialize(winApp_.get());
 
 	//---------共通部の初期化---------
 	//スプライト共通部の初期化
-	SpriteCommon::GetInstance()->Initialize(DirectXCommon::GetInstance());
+	SpriteCommon::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
 	//3Dオブジェクト共通部の初期化
-	Object3dCommon::GetInstance()->Initialize(DirectXCommon::GetInstance());
+	Object3dCommon::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
 	//Skybox共通部の初期化
-	SkyboxCommon::GetInstance()->Initialize(DirectXCommon::GetInstance());
+	SkyboxCommon::GetInstance()->Initialize(CG2::Engine::DirectXCommon::GetInstance());
 
 }
 
 void Framework::Update() {
 	// 毎フレーム必ず行う基盤の更新処理
-	if (winApp->ProcessMessage()) {
+	if (winApp_->ProcessMessage()) {
 		endRequest_ = true;
 	}
-	Input::GetInstance()->Update();
+	CG2::Engine::Input::GetInstance()->Update();
 }
 
 void Framework::Finalize() {
-	AudioManager::GetInstance()->Finalize();
+	CG2::Engine::AudioManager::GetInstance()->Finalize();
 
 	//テクスチャマネージャの終了
-	TextureManager::GetInstance()->Finalize();
+	CG2::Engine::TextureManager::GetInstance()->Finalize();
 }
 
 void Framework::Run() {
@@ -101,4 +102,5 @@ void Framework::Run() {
 	}
 	//ゲームの終了
 	Finalize();
+}
 }

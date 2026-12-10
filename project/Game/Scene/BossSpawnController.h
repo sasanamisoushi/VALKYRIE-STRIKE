@@ -13,6 +13,6 @@ class Obstacle;
 class BossSpawnController {
 public:
 	void Spawn(const Vector3& requestedPosition, const Boss::Tuning* tuning,
-		ObjectView<const Obstacle> obstacles,
+		CG2::Engine::ObjectView<const Obstacle> obstacles,
 		std::list<std::unique_ptr<Enemy>>& enemies) const;
 };

@@ -51,7 +51,7 @@ bool GetTriangleY(const Vector3& p0, const Vector3& p1, const Vector3& p2, float
 	return false;
 }
 
-bool SampleTerrainHeight(ObjectView<const Obstacle> obstacles, const Vector3& probePosition, float& outHeight) {
+bool SampleTerrainHeight(CG2::Engine::ObjectView<const Obstacle> obstacles, const Vector3& probePosition, float& outHeight) {
 	Sphere probe{};
 	probe.center = probePosition;
 	probe.radius = 1.5f;
@@ -83,7 +83,7 @@ bool SampleTerrainHeight(ObjectView<const Obstacle> obstacles, const Vector3& pr
 
 void GroundEnemy::UpdateGroundMovement(
 	const Vector3& playerPos,
-	ObjectView<const Obstacle> obstacles) {
+	CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	const Vector3 scale = GetScale();
 	Vector3 pos = GetPosition();
 	playerVelocity_ = hasPlayerSample_
@@ -148,7 +148,7 @@ void GroundEnemy::UpdateGroundMovement(
 					continue;
 				}
 				Vector3 pushVector;
-				if (MyMath::IsCollision(enemySphere, tri, pushVector)) {
+				if (CG2::Engine::MyMath::IsCollision(enemySphere, tri, pushVector)) {
 					pos.x += pushVector.x;
 					pos.y += pushVector.y;
 					pos.z += pushVector.z;
@@ -302,7 +302,7 @@ void GroundEnemy::UpdateGroundMovement(
 	UpdateTerrainPose(obstacles);
 }
 
-void GroundEnemy::UpdateTerrainPose(ObjectView<const Obstacle> obstacles) {
+void GroundEnemy::UpdateTerrainPose(CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	const Vector3 pos = GetPosition();
 	const Vector3 fwd = GetForward();
 	const Vector3 rot = GetRotation();
@@ -325,12 +325,12 @@ void GroundEnemy::UpdateTerrainPose(ObjectView<const Obstacle> obstacles) {
 	const bool hasTerrain = hasFront || hasBack || hasLeft || hasRight;
 	if (hasTerrain) {
 		const Vector3 terrainRotation = { terrainRoll_, rot.y + kModelForwardYaw, terrainPitch_ };
-		const Matrix4x4 terrainMatrix = MyMath::MakeAffineMatrix(
+		const Matrix4x4 terrainMatrix = CG2::Engine::MyMath::MakeAffineMatrix(
 			{ 1.0f, 1.0f, 1.0f }, terrainRotation, { 0.0f, 0.0f, 0.0f });
 		const float footOffset = GetFootOffset();
 		float lowestSupportY = 0.0f;
 		for (const Vector3& foot : kFootPositions) {
-			const Vector3 rotatedFoot = MyMath::Transform({
+			const Vector3 rotatedFoot = CG2::Engine::MyMath::Transform({
 				foot.x * scale.x,
 				-footOffset,
 				foot.z * scale.z,
@@ -348,7 +348,7 @@ void GroundEnemy::UpdateTerrainPose(ObjectView<const Obstacle> obstacles) {
 	}
 }
 
-void GroundEnemy::SnapToGround(ObjectView<const Obstacle> obstacles) {
+void GroundEnemy::SnapToGround(CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	Vector3 pos = GetPosition();
 	float maxGroundY = -99999.0f;
 	bool foundGround = false;
@@ -443,7 +443,7 @@ void GroundEnemy::SnapToGround(ObjectView<const Obstacle> obstacles) {
 }
 
 float GroundEnemy::GetFootOffset() const {
-	const Object3d* obj = GetObject3d();
+	const CG2::Engine::Object3d* obj = GetObject3d();
 	const Vector3 scale = GetScale();
 	if (!obj || !obj->GetModel()) {
 		return scale.y;

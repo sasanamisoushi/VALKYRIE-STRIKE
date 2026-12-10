@@ -5,6 +5,7 @@
 #include <string>
 
 
+namespace CG2::Engine {
 class RenderTexture {
 public:
     // 初期化：テクスチャの幅と高さを指定
@@ -31,4 +32,5 @@ private:
     D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU_{};
 };
+}
 

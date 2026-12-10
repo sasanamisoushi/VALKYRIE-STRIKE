@@ -2,12 +2,14 @@
 #include <externals/DirectXTex/d3dx12.h>
 #include <cassert>
 
+namespace CG2::Engine {
+
 Object3dCommon *Object3dCommon::GetInstance() {
 	static Object3dCommon instance;
 	return &instance;
 }
 
-void Object3dCommon::Initialize(DirectXCommon *dxCommon) {
+void Object3dCommon::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
 	//引数で受け取ってメンバ変数に記録する
 	dxCommon_ = dxCommon;
 
@@ -342,3 +344,5 @@ void Object3dCommon::CreateGraphicsPipeline() {
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&graphicsPipelineStateDesc, IID_PPV_ARGS(&alphaBlendPipelineState_));
 	assert(SUCCEEDED(hr) && "アルファブレンド用パイプラインの作成に失敗しました。");
 }
+
+} // namespace CG2::Engine

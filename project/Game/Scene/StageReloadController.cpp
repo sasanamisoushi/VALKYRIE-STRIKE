@@ -10,8 +10,10 @@
 #include "TitleBackgroundEnemyState.h"
 
 #include <algorithm>
+#include <exception>
+#include <Windows.h>
 
-void StageReloadController::Reload(
+bool StageReloadController::Reload(
 	bool isAutoFlightMode,
 	Player* player,
 	std::list<std::unique_ptr<Enemy>>& enemies,
@@ -23,6 +25,35 @@ void StageReloadController::Reload(
 	TitleBackgroundEnemyState& titleBackgroundEnemyState,
 	LockOnManager* lockOnManager,
 	const std::function<void()>& clearAllEnemyReferences) {
+	std::list<std::unique_ptr<Enemy>> stagedEnemies;
+	std::list<std::unique_ptr<Obstacle>> stagedObstacles;
+	std::vector<EnemySpawnData> stagedEnemySpawns;
+	std::optional<StagePlayerSpawn> stagedPlayerSpawn;
+	try {
+		if (!StageLoader::LoadSceneJson(kSceneJsonPath, stagedEnemies, stagedObstacles,
+			nullptr, &stagedEnemySpawns, &stagedPlayerSpawn)) {
+			return false;
+		}
+	} catch (const std::exception& e) {
+		OutputDebugStringA((std::string("[StageReloadController] Failed to load scene: ") + e.what() + "\n").c_str());
+		return false;
+	}
+
+	if (isAutoFlightMode) {
+		// タイトル背景には VF1 だけを初期配置する。
+		stagedEnemySpawns.erase(
+			std::remove_if(stagedEnemySpawns.begin(), stagedEnemySpawns.end(), [](const EnemySpawnData& spawn) {
+				return spawn.enemyType != "VF1";
+			}),
+			stagedEnemySpawns.end());
+		for (EnemySpawnData& spawn : stagedEnemySpawns) {
+			spawn.isInitialSpawn = true;
+			spawn.hasSpawned = false;
+			spawn.reinforcementTriggerNames.clear();
+			spawn.remainingReinforcementTriggers.clear();
+		}
+	}
+
 	bossEncounterState.Reset();
 	if (clearAllEnemyReferences) {
 		clearAllEnemyReferences();
@@ -30,25 +61,14 @@ void StageReloadController::Reload(
 	if (lockOnManager) {
 		lockOnManager->CancelMultiLock();
 	}
-	enemies.clear();
-	obstacles.clear();
-	enemySpawns.clear();
-
-	StageLoader::LoadSceneJson(kSceneJsonPath, enemies, obstacles, player, &enemySpawns);
+	enemies.swap(stagedEnemies);
+	obstacles.swap(stagedObstacles);
+	enemySpawns.swap(stagedEnemySpawns);
+	if (player && stagedPlayerSpawn) {
+		player->SetPosition(stagedPlayerSpawn->position);
+		player->SetRotation(stagedPlayerSpawn->rotation);
+	}
 	if (isAutoFlightMode) {
-		// タイトル背景は戦闘の見せ場用なので、VF1 以外や増援条件付きの敵を持ち込まない。
-		// VF1 は最初から出しておき、タイトルを開いた瞬間からロックオン対象を作る。
-		enemySpawns.erase(
-			std::remove_if(enemySpawns.begin(), enemySpawns.end(), [](const EnemySpawnData& spawn) {
-				return spawn.enemyType != "VF1";
-			}),
-			enemySpawns.end());
-		for (EnemySpawnData& spawn : enemySpawns) {
-			spawn.isInitialSpawn = true;
-			spawn.hasSpawned = false;
-			spawn.reinforcementTriggerNames.clear();
-			spawn.remainingReinforcementTriggers.clear();
-		}
 		titleBackgroundEnemyState.Reset();
 	}
 	enemySpawnManager.Reset(enemySpawns);
@@ -70,6 +90,7 @@ void StageReloadController::Reload(
 	}
 
 	SyncWriteTime(kSceneJsonPath);
+	return true;
 }
 
 bool StageReloadController::CheckHotReload(bool enabled) {

@@ -4,16 +4,20 @@
 #include "engine/Camera/Camera.h"
 #include "3D/Model.h"
 
+namespace CG2::Engine {
+
 class ThrusterTrailMeshBuilder {
 public:
-    static std::vector<VertexData> GenerateCurvedThrusterVertices(Camera* camera, float thickness,
+    static std::vector<VertexData> GenerateCurvedThrusterVertices(CG2::Engine::Camera* camera, float thickness,
         const std::vector<Vector3>& curvePositions, const Vector3& exhaustDirection, float plumeLength,
         float phase, float intensity, float coreLengthRatio, float glowScale);
 
-    static std::vector<VertexData> GenerateThrusterFlareVertices(Camera* camera,
+    static std::vector<VertexData> GenerateThrusterFlareVertices(CG2::Engine::Camera* camera,
         const Vector3& center, float radius, float intensity);
 
-    static std::vector<VertexData> GenerateThrusterVertices(Camera* camera, const Vector3& origin,
+    static std::vector<VertexData> GenerateThrusterVertices(CG2::Engine::Camera* camera, const Vector3& origin,
         float thickness, const Vector3& exhaustDirection, float plumeLength, float phase,
         float intensity, float coreLengthRatio, float glowScale);
 };
+
+} // namespace CG2::Engine

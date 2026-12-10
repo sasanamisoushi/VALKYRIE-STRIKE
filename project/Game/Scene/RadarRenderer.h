@@ -22,7 +22,7 @@ public:
 	void Initialize();
 	void Draw(
 		const Player* player,
-		ObjectView<const Enemy> enemies,
+		CG2::Engine::ObjectView<const Enemy> enemies,
 		const Enemy* lockedEnemy,
 		const MultiLockChargeState& multiLockChargeState,
 		const MissileManager* missileManager);
@@ -30,8 +30,8 @@ public:
 private:
 	void DrawAltitudeSpriteElement(const Vector2& position, const Vector2& size, const Vector4& color) const;
 
-	std::unique_ptr<Sprite> frameSprite_;
-	std::unique_ptr<Sprite> sweepSprite_;
-	std::array<std::unique_ptr<Sprite>, kMaxBlips> blipSprites_;
+	std::unique_ptr<CG2::Engine::Sprite> frameSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> sweepSprite_;
+	std::array<std::unique_ptr<CG2::Engine::Sprite>, kMaxBlips> blipSprites_;
 	float sweepAngle_ = 0.0f;
 };

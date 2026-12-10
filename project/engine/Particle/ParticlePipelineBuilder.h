@@ -3,6 +3,7 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace CG2::Engine {
 // パーティクル描画・Compute シミュレーション用の RootSignature / PSO 生成を担当する。
 class ParticlePipelineBuilder {
 public:
@@ -25,3 +26,4 @@ public:
 		Microsoft::WRL::ComPtr<ID3D12PipelineState>& outEmitPipelineState,
 		Microsoft::WRL::ComPtr<ID3D12PipelineState>& outUpdatePipelineState);
 };
+}

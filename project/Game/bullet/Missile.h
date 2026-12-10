@@ -7,7 +7,7 @@
 
 
 class Enemy;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 
 // 弾の種類を定義
 enum class MissileType {
@@ -31,18 +31,18 @@ class Missile {
 public:
     // 初期化（発生位置と飛んでいく方向を渡す）
     void Initialize(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-        ParticleManager* pManager = nullptr, const Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
+        CG2::Engine::ParticleManager* pManager = nullptr, const Enemy* target = nullptr, const Vector3* targetPoint = nullptr);
 
     // 毎フレームの更新
-    void Update(Camera *camera);
+    void Update(CG2::Engine::Camera *camera);
 
     // 更新だけしてロジックを動かさない処理（シミュレーション時など用）
-    void UpdateModel(Camera *camera = nullptr);
+    void UpdateModel(CG2::Engine::Camera *camera = nullptr);
 
     // 描画
-    void Draw(Camera* camera = nullptr);
+    void Draw(CG2::Engine::Camera* camera = nullptr);
     // 地形などの不透明描画が完了してから重ねる、ビームの発光層。
-    void DrawEffects(Camera* camera);
+    void DrawEffects(CG2::Engine::Camera* camera);
 
     // 寿命が尽きたかどうか（外部から削除タイミングを判定するため）
     bool IsDead() const { return isDead_; }
@@ -73,15 +73,15 @@ public:
     }
 
 private:
-    std::unique_ptr<Object3d> object_;
-    std::unique_ptr<Object3d> beamSheath_;
-    std::unique_ptr<Object3d> beamGlow_;
+    std::unique_ptr<CG2::Engine::Object3d> object_;
+    std::unique_ptr<CG2::Engine::Object3d> beamSheath_;
+    std::unique_ptr<CG2::Engine::Object3d> beamGlow_;
     float travelledDistance_ = 0.0f;
     MissileType type_;     // 自分のタイプを保持
     MissileTuning tuning_;
 
     // このミサイルが煙を出すためのパーティクルマネージャ
-    ParticleManager* particleManager_ = nullptr;
+    CG2::Engine::ParticleManager* particleManager_ = nullptr;
     const Enemy* target_ = nullptr;
     const Enemy* dodgedTarget_ = nullptr;
     // ボス砲台など、敵本体とは異なるロックオン位置。発射時の座標を保持する。

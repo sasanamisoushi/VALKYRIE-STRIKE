@@ -4,6 +4,7 @@
 #include <cmath>
 #include <random>
 
+namespace CG2::Engine {
 namespace {
 uint32_t ClampEmitCountToCapacity(const ParticleManager::ParticleGroup& group, uint32_t requestedCount) {
 	const size_t maxCount = static_cast<size_t>(group.kNumMaxInstance);
@@ -410,4 +411,5 @@ void ParticleBurstEmitter::EmitCustom(ParticleManager::ParticleGroup& group, con
 	particle.lifeTime = (std::max)(0.01f, params.lifeTime);
 	particle.currentTime = 0.0f;
 	group.particle.push_back(particle);
+}
 }

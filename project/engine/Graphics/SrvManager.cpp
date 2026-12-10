@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 
+namespace CG2::Engine {
 std::unique_ptr<SrvManager> SrvManager::instance = nullptr;
 
 SrvManager *SrvManager::GetInstance() {
@@ -17,7 +18,7 @@ void SrvManager::Finalize() {
 
 const uint32_t SrvManager::kMaxSRVCount = 512;
 
-void SrvManager::Initialize(DirectXCommon *dxCommon) {
+void SrvManager::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
 	//引数で受け取ってメンバ変数に記録する
 	this->directXCommon = dxCommon;
 
@@ -124,4 +125,5 @@ void SrvManager::SetGraphicsRootDescriptorTable(UINT RootParameterIndex, uint32_
 
 void SrvManager::SetComputeRootDescriptorTable(UINT RootParameterIndex, uint32_t srvIndex) {
 	directXCommon->GetCommandList()->SetComputeRootDescriptorTable(RootParameterIndex, GetGPUDescriptorHandle(srvIndex));
+}
 }

@@ -62,18 +62,18 @@ void TitleScene::Initialize() {
 	}
 
 	// ポストエフェクトを通常状態にクリアする
-	if (PostEffect::GetInstance()) {
-		PostEffect::GetInstance()->SetEffectType(0);
+	if (CG2::Engine::PostEffect::GetInstance()) {
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(0);
 	}
 
 	// カメラ・シーンリソース
-	camera = std::make_unique<Camera>();
+	camera = std::make_unique<CG2::Engine::Camera>();
 	camera->SetRotate({ 0.0f,0.0f,0.0f });
 	camera->SetTranslate({ 0.0f,0.0f,-10.0f });
-	Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
+	CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
 
-	titleSprite = std::make_unique<Sprite>();
-	titleSprite->Initialize(SpriteCommon::GetInstance(), "resources/title_logo.png");
+	titleSprite = std::make_unique<CG2::Engine::Sprite>();
+	titleSprite->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/title_logo.png");
 	titleSprite->SetPosition({ 640.0f, 360.0f });
 	titleSprite->SetAnchorPoint({ 0.5f, 0.5f });
 	// title_logo.png の透明余白を除き、文字だけを上部へ描く。
@@ -82,59 +82,59 @@ void TitleScene::Initialize() {
 	titleSprite->SetSize({ 920.0f, 203.0f });
 
 	// タイトルロゴの書体に合わせて作成したメニュー文字スプライト。
-	menuPanelSprite_ = std::make_unique<Sprite>();
-	menuPanelSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
-	menuRowSprite_ = std::make_unique<Sprite>();
-	menuRowSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
-	titleControlsGuideSprite_ = std::make_unique<Sprite>();
-	titleControlsGuideSprite_->Initialize(SpriteCommon::GetInstance(), "resources/title_controls_simple.png");
+	menuPanelSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	menuPanelSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
+	menuRowSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	menuRowSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
+	titleControlsGuideSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	titleControlsGuideSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/title_controls_simple.png");
 	for (auto& label : menuLabelSprites_) {
-		label = std::make_unique<Sprite>();
-		label->Initialize(SpriteCommon::GetInstance(), "resources/title_menu_labels_simple.png");
+		label = std::make_unique<CG2::Engine::Sprite>();
+		label->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/title_menu_labels_simple.png");
 	}
 	for (auto& segment : settingMeterSegments_) {
-		segment = std::make_unique<Sprite>();
-		segment->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+		segment = std::make_unique<CG2::Engine::Sprite>();
+		segment->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	}
 	for (auto& digitRow : settingValueDigitSprites_) {
 		for (auto& digit : digitRow) {
-			digit = std::make_unique<Sprite>();
-			digit->Initialize(SpriteCommon::GetInstance(), "resources/hud_digits.png");
+			digit = std::make_unique<CG2::Engine::Sprite>();
+			digit->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/hud_digits.png");
 		}
 	}
 	for (auto& streak : foldStreakSprites_) {
-		streak = std::make_unique<Sprite>();
+		streak = std::make_unique<CG2::Engine::Sprite>();
 		// 丸い発光球ではなく、透明な雲・霧ノイズの断片を重ねて空間のねじれを作る。
-		streak->Initialize(SpriteCommon::GetInstance(), "resources/fold_cloud_noise.png");
+		streak->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/fold_cloud_noise.png");
 		streak->SetAnchorPoint({ 0.5f, 0.5f });
 	}
-	foldVeilSprite_ = std::make_unique<Sprite>();
-	foldVeilSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
-	foldDepthSprite_ = std::make_unique<Sprite>();
-	foldDepthSprite_->Initialize(SpriteCommon::GetInstance(), "resources/circle2.png");
+	foldVeilSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldVeilSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
+	foldDepthSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldDepthSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/circle2.png");
 	foldDepthSprite_->SetAnchorPoint({ 0.5f, 0.5f });
-	foldPurpleCoreSprite_ = std::make_unique<Sprite>();
-	foldPurpleCoreSprite_->Initialize(SpriteCommon::GetInstance(), "resources/circle2.png");
+	foldPurpleCoreSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldPurpleCoreSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/circle2.png");
 	foldPurpleCoreSprite_->SetAnchorPoint({ 0.5f, 0.5f });
-	foldCoreSprite_ = std::make_unique<Sprite>();
-	foldCoreSprite_->Initialize(SpriteCommon::GetInstance(), "resources/fold_cloud_noise.png");
+	foldCoreSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldCoreSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/fold_cloud_noise.png");
 	foldCoreSprite_->SetAnchorPoint({ 0.5f, 0.5f });
-	foldBeamSprite_ = std::make_unique<Sprite>();
-	foldBeamSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	foldBeamSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldBeamSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	foldBeamSprite_->SetAnchorPoint({ 0.5f, 0.5f });
-	foldFlashSprite_ = std::make_unique<Sprite>();
-	foldFlashSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
-	warpCloudRearSprite_ = std::make_unique<Sprite>();
-	warpCloudRearSprite_->Initialize(SpriteCommon::GetInstance(), "resources/warp_cloud_ring.png");
+	foldFlashSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	foldFlashSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
+	warpCloudRearSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	warpCloudRearSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/warp_cloud_ring.png");
 	warpCloudRearSprite_->SetAnchorPoint({ 0.5f, 0.5f });
-	warpCloudFrontSprite_ = std::make_unique<Sprite>();
-	warpCloudFrontSprite_->Initialize(SpriteCommon::GetInstance(), "resources/warp_cloud_ring.png");
+	warpCloudFrontSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	warpCloudFrontSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/warp_cloud_ring.png");
 	warpCloudFrontSprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
 	// 本編と同じプレイヤー機を、タイトルでは入力なしの自動飛行として見せる。
 	titlePlayer_ = std::make_unique<Player>();
 	titlePlayer_->Initialize("vf-15c/scene.gltf");
-	launchSoundData_ = AudioManager::GetInstance()->LoadWave("resources/Alarm01.wav");
+	launchSoundData_ = CG2::Engine::AudioManager::GetInstance()->LoadWave("resources/Alarm01.wav");
 
 	selectedMenuItem_ = MenuItem::Start;
 	selectedSettingsItem_ = SettingsItem::MasterVolume;
@@ -154,7 +154,7 @@ void TitleScene::Initialize() {
 	backgroundMode_ = BackgroundMode::GameplayBackground;
 	gameplayBackground_ = std::make_unique<GamePlayScene>(GamePlayScene::Mode::TitleBackground);
 	gameplayBackground_->Initialize();
-	AudioManager::GetInstance()->SetMasterVolume(GameSettings::GetInstance().GetMasterVolume());
+	CG2::Engine::AudioManager::GetInstance()->SetMasterVolume(GameSettings::GetInstance().GetMasterVolume());
 }
 
 void TitleScene::Finalize() {
@@ -167,7 +167,7 @@ void TitleScene::Finalize() {
 		launchVoice_->DestroyVoice();
 		launchVoice_ = nullptr;
 	}
-	AudioManager::GetInstance()->UnloadWave(launchSoundData_);
+	CG2::Engine::AudioManager::GetInstance()->UnloadWave(launchSoundData_);
 }
 
 void TitleScene::Update() {
@@ -179,10 +179,10 @@ void TitleScene::Update() {
 				static_cast<float>(kLaunchDurationFrames);
 			// フォールド航法光が収束し始めるのに合わせ、中心から外へ流れる残像を強める。
 			// 最後の白フラッシュでシーンの作り直しを自然に隠す。
-			if (PostEffect::GetInstance() && GameSettings::GetInstance().IsFoldTransitionEnabled()) {
+			if (CG2::Engine::PostEffect::GetInstance() && GameSettings::GetInstance().IsFoldTransitionEnabled()) {
 				const float blurProgress = std::clamp((launchProgress - 0.18f) / 0.60f, 0.0f, 1.0f);
 				const float easedProgress = blurProgress * blurProgress * (3.0f - 2.0f * blurProgress);
-				PostEffect::GetInstance()->SetRadialBlur(1.5f + easedProgress * 12.5f);
+				CG2::Engine::PostEffect::GetInstance()->SetRadialBlur(1.5f + easedProgress * 12.5f);
 			}
 			// フォールド開始後だけ背景を少し沈め、航法光を読み取りやすくする。
 			launchFadeAlpha_ = GameSettings::GetInstance().IsFoldTransitionEnabled()
@@ -191,7 +191,7 @@ void TitleScene::Update() {
 			if (++launchFrame_ >= kLaunchDurationFrames) {
 				// ワープ演出（LOADING）へ移行。本編へはワープ後にクリーンな状態で新規初期化する。
 				GameStartTransition::Begin({ gameplayBackground_->GetTitleLaunchForward(), 0.0f, 0 });
-				SceneManager::GetInstance()->ChangeScene("LOADING");
+				CG2::Engine::SceneManager::GetInstance()->ChangeScene("LOADING");
 			}
 		} else {
 			UpdateTitleFlight();
@@ -207,7 +207,7 @@ void TitleScene::Update() {
 		}
 	}
 
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	const bool canAcceptInput = (titleFadeInAlpha_ <= 0.15f);
 	if (isSettingsOpen_) {
 		if (canAcceptInput) {
@@ -217,9 +217,9 @@ void TitleScene::Update() {
 		const int itemCount = static_cast<int>(MenuItem::Count);
 		int selection = static_cast<int>(selectedMenuItem_);
 		const bool navUp = input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_W) ||
-			input->TriggerControllerInput(ControllerInput::DPadUp) || input->TriggerControllerInput(ControllerInput::LeftStickUp);
+			input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadUp) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickUp);
 		const bool navDown = input->TriggerKey(DIK_DOWN) || input->TriggerKey(DIK_S) ||
-			input->TriggerControllerInput(ControllerInput::DPadDown) || input->TriggerControllerInput(ControllerInput::LeftStickDown);
+			input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadDown) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickDown);
 
 		if (navUp) {
 			selection = (selection + itemCount - 1) % itemCount;
@@ -251,13 +251,13 @@ void TitleScene::Update() {
 
 #if defined(CG2_RELEASE_BUILD)
 	if (isAttractDemoAvailable_ && !isSettingsOpen_ && canAcceptInput) {
-		if (Input::GetInstance()->TriggerKey(DIK_TAB)) {
+		if (CG2::Engine::Input::GetInstance()->TriggerKey(DIK_TAB)) {
 			// 通常タイトルでは開始、デモ周回中に表示されたタイトルでは終了する。
 			if (isAttractDemoEnabled_) {
 				StopAttractDemo();
 			} else {
 				StartAttractDemo();
-				SceneManager::GetInstance()->ChangeScene("ATTRACT_DEMO");
+				CG2::Engine::SceneManager::GetInstance()->ChangeScene("ATTRACT_DEMO");
 				return;
 			}
 		}
@@ -265,7 +265,7 @@ void TitleScene::Update() {
 		// リザルト後はタイトルを一瞬表示して、タイトル→ゲームプレイの順を保ったまま
 		// 次のデモ周回を開始する。最初のTAB開始時にはこの待機を通らない。
 		if (isAttractDemoEnabled_ && ++attractDemoTitleFrames_ >= 45) {
-			SceneManager::GetInstance()->ChangeScene("ATTRACT_DEMO");
+			CG2::Engine::SceneManager::GetInstance()->ChangeScene("ATTRACT_DEMO");
 			return;
 		}
 	}
@@ -273,8 +273,8 @@ void TitleScene::Update() {
 	DrawBackgroundModeImGui();
 
 	if (titleSprite) {
-		float width = static_cast<float>(WinApp::GetClientWidth());
-		float height = static_cast<float>(WinApp::GetClientHeight());
+		float width = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		float height = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 		// ロゴは画面上部へ固定し、中央の広い領域を機体の飛行演出に使う。
 		const float titleWidth = isSettingsOpen_ ? width * 0.72f : width * 0.78f;
 		const float titleHeight = titleWidth * (331.0f / 1503.0f);
@@ -302,7 +302,7 @@ void TitleScene::ToggleBackgroundMode() {
 			gameplayBackground_.reset();
 		}
 		backgroundMode_ = BackgroundMode::FlightDemo;
-		Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
+		CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
 		UpdateTitleFlight();
 	}
 }
@@ -315,7 +315,7 @@ void TitleScene::UpdateGameplayBackground() {
 
 void TitleScene::DrawBackgroundModeImGui() {
 #ifdef ENABLE_IMGUI
-	if (!ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
+	if (!CG2::Engine::ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
 		return;
 	}
 
@@ -342,11 +342,11 @@ void TitleScene::DrawBackgroundModeImGui() {
 		ImGui::Separator();
 		ImGui::Text("Scene switch (development)");
 		if (ImGui::Button("GAMEPLAY")) {
-			SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+			CG2::Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("SHIELD TEST ARENA")) {
-			SceneManager::GetInstance()->ChangeScene("SHIELD_TEST_ARENA");
+			CG2::Engine::SceneManager::GetInstance()->ChangeScene("SHIELD_TEST_ARENA");
 		}
 		ImGui::TextDisabled("Starts the boss, collision comparison, particles, and free camera test arena.");
 #endif
@@ -393,10 +393,11 @@ void TitleScene::BeginLaunchSequence() {
 	if (launchVoice_) {
 		launchVoice_->Stop();
 		launchVoice_->DestroyVoice();
+		launchVoice_ = nullptr;
 	}
 	// 手持ち素材は出撃警報として使う。SEが無効なら鳴らさない。
 	if (GameSettings::GetInstance().IsSoundEffectsEnabled()) {
-		launchVoice_ = AudioManager::GetInstance()->PlayWave(launchSoundData_);
+		launchVoice_ = CG2::Engine::AudioManager::GetInstance()->PlayWave(launchSoundData_);
 	}
 }
 
@@ -435,10 +436,10 @@ void TitleScene::UpdateTitleFlight() {
 	} else {
 		const float progress = std::clamp(
 			static_cast<float>(launchFrame_) / static_cast<float>(kLaunchDurationFrames), 0.0f, 1.0f);
-		if (PostEffect::GetInstance() && GameSettings::GetInstance().IsFoldTransitionEnabled()) {
+		if (CG2::Engine::PostEffect::GetInstance() && GameSettings::GetInstance().IsFoldTransitionEnabled()) {
 			const float blurProgress = std::clamp((progress - 0.18f) / 0.60f, 0.0f, 1.0f);
 			const float easedProgress = blurProgress * blurProgress * (3.0f - 2.0f * blurProgress);
-			PostEffect::GetInstance()->SetRadialBlur(1.5f + easedProgress * 12.5f);
+			CG2::Engine::PostEffect::GetInstance()->SetRadialBlur(1.5f + easedProgress * 12.5f);
 		}
 		const float acceleration = progress * progress;
 		speed = 0.18f + acceleration * 1.35f;
@@ -461,7 +462,7 @@ void TitleScene::UpdateTitleFlight() {
 		if (++launchFrame_ >= kLaunchDurationFrames) {
 			// 専用飛行デモから開始する場合も、自動ブーストで入力を奪わない。
 			GameStartTransition::Begin({ { 0.0f, 0.0f, 1.0f }, 0.0f, 0 });
-			SceneManager::GetInstance()->ChangeScene("LOADING");
+			CG2::Engine::SceneManager::GetInstance()->ChangeScene("LOADING");
 		}
 	}
 
@@ -478,16 +479,16 @@ void TitleScene::UpdateTitleFlight() {
 		const Vector3 direction = { toTarget.x / distance, toTarget.y / distance, toTarget.z / distance };
 		const float pitch = -std::asin(std::clamp(direction.y, -1.0f, 1.0f));
 		const float yaw = std::atan2(direction.x, direction.z);
-		const Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		const Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		camera->SetQuaternion(MyMath::Normalize(MyMath::Multiply(qYaw, qPitch)));
+		const Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+		const Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		camera->SetQuaternion(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch)));
 	}
 	camera->SetTranslate(cameraPosition);
 	camera->Update();
 }
 
 void TitleScene::UpdateSettingsInput() {
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	if (input->TriggerKey(DIK_ESCAPE) || input->TriggerControllerButton(XINPUT_GAMEPAD_B)) {
 		isSettingsOpen_ = false;
 		return;
@@ -496,9 +497,9 @@ void TitleScene::UpdateSettingsInput() {
 	const int itemCount = static_cast<int>(SettingsItem::Count);
 	int selection = static_cast<int>(selectedSettingsItem_);
 	const bool navUp = input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_W) ||
-		input->TriggerControllerInput(ControllerInput::DPadUp) || input->TriggerControllerInput(ControllerInput::LeftStickUp);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadUp) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickUp);
 	const bool navDown = input->TriggerKey(DIK_DOWN) || input->TriggerKey(DIK_S) ||
-		input->TriggerControllerInput(ControllerInput::DPadDown) || input->TriggerControllerInput(ControllerInput::LeftStickDown);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadDown) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickDown);
 
 	if (navUp) {
 		selection = (selection + itemCount - 1) % itemCount;
@@ -508,16 +509,16 @@ void TitleScene::UpdateSettingsInput() {
 	selectedSettingsItem_ = static_cast<SettingsItem>(selection);
 
 	const bool decrease = input->TriggerKey(DIK_LEFT) || input->TriggerKey(DIK_A) ||
-		input->TriggerControllerInput(ControllerInput::DPadLeft) || input->TriggerControllerInput(ControllerInput::LeftStickLeft);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadLeft) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickLeft);
 	const bool increase = input->TriggerKey(DIK_RIGHT) || input->TriggerKey(DIK_D) ||
-		input->TriggerControllerInput(ControllerInput::DPadRight) || input->TriggerControllerInput(ControllerInput::LeftStickRight);
+		input->TriggerControllerInput(CG2::Engine::ControllerInput::DPadRight) || input->TriggerControllerInput(CG2::Engine::ControllerInput::LeftStickRight);
 	const bool confirm = input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) ||
 		input->TriggerControllerButton(XINPUT_GAMEPAD_A);
 
 	GameSettings& settings = GameSettings::GetInstance();
 	if (selectedSettingsItem_ == SettingsItem::MasterVolume && (decrease || increase)) {
 		settings.SetMasterVolume(settings.GetMasterVolume() + (increase ? 0.05f : -0.05f));
-		AudioManager::GetInstance()->SetMasterVolume(settings.GetMasterVolume());
+		CG2::Engine::AudioManager::GetInstance()->SetMasterVolume(settings.GetMasterVolume());
 	} else if (selectedSettingsItem_ == SettingsItem::MouseSensitivity && (decrease || increase)) {
 		settings.SetMouseSensitivity(settings.GetMouseSensitivity() + (increase ? 0.0005f : -0.0005f));
 	} else if (selectedSettingsItem_ == SettingsItem::ControlGuide && (decrease || increase || confirm)) {
@@ -531,14 +532,14 @@ void TitleScene::UpdateSettingsInput() {
 
 void TitleScene::Draw() {
 	// 3Dオブジェクトの描画準備
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 	if (backgroundMode_ == BackgroundMode::GameplayBackground && gameplayBackground_) {
 		gameplayBackground_->Draw();
 	} else if (titlePlayer_) {
 		titlePlayer_->Draw(camera.get());
 	}
 
-	SpriteCommon::GetInstance()->SetCommonPipelineState();
+	CG2::Engine::SpriteCommon::GetInstance()->SetCommonPipelineState();
 	const float launchUiAlpha = flightState_ == TitleFlightState::Launching
 		? std::clamp(1.0f - static_cast<float>(launchFrame_) / static_cast<float>(kLaunchUiFadeFrames), 0.0f, 1.0f)
 		: 1.0f;
@@ -547,8 +548,8 @@ void TitleScene::Draw() {
 	if (menuPanelSprite_) {
 		menuPanelSprite_->SetPosition({ 0.0f, 0.0f });
 		menuPanelSprite_->SetSize({
-			static_cast<float>(WinApp::GetClientWidth()),
-			static_cast<float>(WinApp::GetClientHeight())
+			static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+			static_cast<float>(CG2::Engine::WinApp::GetClientHeight())
 		});
 		const float panelAlpha = flightState_ == TitleFlightState::Launching
 			? (std::max)(launchUiAlpha * 0.48f, launchFadeAlpha_)
@@ -565,26 +566,26 @@ void TitleScene::Draw() {
 	}
 	if (flightState_ == TitleFlightState::Launching && GameSettings::GetInstance().IsFoldTransitionEnabled()) {
 		DrawWarpCloudLayers(
-			static_cast<float>(WinApp::GetClientWidth()),
-			static_cast<float>(WinApp::GetClientHeight()));
+			static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+			static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 		DrawFoldTransition(
-			static_cast<float>(WinApp::GetClientWidth()),
-			static_cast<float>(WinApp::GetClientHeight()));
+			static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+			static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 	}
 
 	if (flightState_ == TitleFlightState::Cruising || isLaunchUiVisible) {
-		DrawMenuOverlay(static_cast<float>(WinApp::GetClientWidth()), static_cast<float>(WinApp::GetClientHeight()), launchUiAlpha);
+		DrawMenuOverlay(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()), static_cast<float>(CG2::Engine::WinApp::GetClientHeight()), launchUiAlpha);
 		DrawAttractDemoStartPrompt(
-			static_cast<float>(WinApp::GetClientWidth()),
-			static_cast<float>(WinApp::GetClientHeight()));
+			static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+			static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 		// タイトルメニュー専用の選択・決定操作を、選択肢と重ならない右下へ表示する。
 		if (!isSettingsOpen_ && titleControlsGuideSprite_) {
 			constexpr float kGuideWidth = 330.0f;
 			constexpr float kGuideHeight = 103.0f;
 			constexpr float kGuideMargin = 18.0f;
 			titleControlsGuideSprite_->SetPosition({
-				(static_cast<float>(WinApp::GetClientWidth()) - kGuideWidth - kGuideMargin),
-				(static_cast<float>(WinApp::GetClientHeight()) - kGuideHeight - kGuideMargin),
+				(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) - kGuideWidth - kGuideMargin),
+				(static_cast<float>(CG2::Engine::WinApp::GetClientHeight()) - kGuideHeight - kGuideMargin),
 			});
 			titleControlsGuideSprite_->SetSize({ kGuideWidth, kGuideHeight });
 			titleControlsGuideSprite_->SetColor({ 1.0f, 1.0f, 1.0f, 0.96f * launchUiAlpha });
@@ -597,8 +598,8 @@ void TitleScene::Draw() {
 	if (titleFadeInAlpha_ > 0.0f && menuPanelSprite_) {
 		menuPanelSprite_->SetPosition({ 0.0f, 0.0f });
 		menuPanelSprite_->SetSize({
-			static_cast<float>(WinApp::GetClientWidth()),
-			static_cast<float>(WinApp::GetClientHeight())
+			static_cast<float>(CG2::Engine::WinApp::GetClientWidth()),
+			static_cast<float>(CG2::Engine::WinApp::GetClientHeight())
 		});
 		menuPanelSprite_->SetColor({ 0.0f, 0.0f, 0.0f, titleFadeInAlpha_ });
 		menuPanelSprite_->Update();

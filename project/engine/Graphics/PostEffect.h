@@ -2,6 +2,7 @@
 #include "engine/Graphics/DirectXCommon.h"
 #include <wrl.h>
 
+namespace CG2::Engine {
 class PostEffect {
 public:
     static PostEffect* GetInstance() { return instance_; }
@@ -82,3 +83,4 @@ private:
 
     static PostEffect* instance_;
 };
+}

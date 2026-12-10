@@ -27,7 +27,7 @@ class TutorialGoalMarker {
 public:
 	void Reset();
 	void Deactivate();
-	bool Activate(Player* player, ObjectView<const Obstacle> obstacles);
+	bool Activate(Player* player, CG2::Engine::ObjectView<const Obstacle> obstacles);
 	bool EnsureTrainingCheckpoint(TutorialCheckpoint checkpoint, const Vector3& position);
 	bool UpdateTrainingCheckpoint(const Player& player);
 	bool IsTrainingCheckpointComplete(TutorialCheckpoint checkpoint) const;
@@ -45,5 +45,5 @@ private:
 	Vector3 position_{};
 	TutorialCheckpoint activeCheckpoint_ = TutorialCheckpoint::None;
 	std::array<bool, static_cast<size_t>(TutorialCheckpoint::Count)> completedCheckpoints_{};
-	std::unique_ptr<Primitive> ring_;
+	std::unique_ptr<CG2::Engine::Primitive> ring_;
 };

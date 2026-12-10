@@ -22,10 +22,10 @@ Vector3 NormalizeVector(const Vector3& value) {
 }
 
 Quaternion MakeEulerQuaternion(const Vector3& euler) {
-    const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
-    const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
-    const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
-    return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+    const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
+    const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
+    const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
+    return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 }
 
 // Boss1 の全長約8.5mを、プレイヤーを大きく上回る戦艦サイズまで拡大する。
@@ -141,11 +141,11 @@ void Boss::Initialize(const Vector3 &position) {
     cinematicSmallDebrisAngularVelocities_.fill({});
 
     // Boss1 の船体と可動砲塔を別モデルとして読み込む。
-    ModelManager *modelManager = ModelManager::GetInstance();
+    CG2::Engine::ModelManager *modelManager = CG2::Engine::ModelManager::GetInstance();
     if (!modelManager->FindModel(kBossBodyModel)) {
         modelManager->LoadModel(kBossBodyModel);
     }
-    if (Object3d* obj = GetObject3d()) {
+    if (CG2::Engine::Object3d* obj = GetObject3d()) {
         obj->SetModel(kBossBodyModel);
         if (obj->GetModel()) {
             obj->GetModel()->SetColor({ 0.20f, 0.33f, 0.39f, 1.0f });
@@ -155,13 +155,13 @@ void Boss::Initialize(const Vector3 &position) {
     if (!modelManager->FindModel("BossSmallDebris")) {
         modelManager->CreateBoxModel("BossSmallDebris");
     }
-    if (Model* smallDebrisModel = modelManager->FindModel("BossSmallDebris")) {
+    if (CG2::Engine::Model* smallDebrisModel = modelManager->FindModel("BossSmallDebris")) {
         smallDebrisModel->SetColor({ 0.08f, 0.08f, 0.09f, 1.0f });
         smallDebrisModel->SetShininess(64.0f);
     }
     for (size_t index = 0; index < cinematicSmallDebris_.size(); ++index) {
-        cinematicSmallDebris_[index] = std::make_unique<Object3d>();
-        cinematicSmallDebris_[index]->Initialize(Object3dCommon::GetInstance());
+        cinematicSmallDebris_[index] = std::make_unique<CG2::Engine::Object3d>();
+        cinematicSmallDebris_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         cinematicSmallDebris_[index]->SetModel("BossSmallDebris");
     }
     for (size_t index = 0; index < cinematicHullDebris_.size(); ++index) {
@@ -169,8 +169,8 @@ void Boss::Initialize(const Vector3 &position) {
         if (!modelManager->FindModel(hullModel)) {
             modelManager->LoadModel(hullModel);
         }
-        cinematicHullDebris_[index] = std::make_unique<Object3d>();
-        cinematicHullDebris_[index]->Initialize(Object3dCommon::GetInstance());
+        cinematicHullDebris_[index] = std::make_unique<CG2::Engine::Object3d>();
+        cinematicHullDebris_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         cinematicHullDebris_[index]->SetModel(hullModel);
         if (cinematicHullDebris_[index]->GetModel()) {
             cinematicHullDebris_[index]->GetModel()->SetColor({ 0.20f, 0.33f, 0.39f, 1.0f });
@@ -182,8 +182,8 @@ void Boss::Initialize(const Vector3 &position) {
         if (!modelManager->FindModel(turretModel)) {
             modelManager->LoadModel(turretModel);
         }
-        mainTurrets_[index] = std::make_unique<Object3d>();
-        mainTurrets_[index]->Initialize(Object3dCommon::GetInstance());
+        mainTurrets_[index] = std::make_unique<CG2::Engine::Object3d>();
+        mainTurrets_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         mainTurrets_[index]->SetModel(turretModel);
         if (mainTurrets_[index]->GetModel()) {
             mainTurrets_[index]->GetModel()->SetColor({ 0.29f, 0.43f, 0.48f, 1.0f });
@@ -195,8 +195,8 @@ void Boss::Initialize(const Vector3 &position) {
         if (!modelManager->FindModel(baseModel)) {
             modelManager->LoadModel(baseModel);
         }
-        miniTurretBases_[index] = std::make_unique<Object3d>();
-        miniTurretBases_[index]->Initialize(Object3dCommon::GetInstance());
+        miniTurretBases_[index] = std::make_unique<CG2::Engine::Object3d>();
+        miniTurretBases_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         miniTurretBases_[index]->SetModel(baseModel);
         if (miniTurretBases_[index]->GetModel()) {
             miniTurretBases_[index]->GetModel()->SetColor({ 0.29f, 0.43f, 0.48f, 1.0f });
@@ -208,8 +208,8 @@ void Boss::Initialize(const Vector3 &position) {
         if (!modelManager->FindModel(barrelModel)) {
             modelManager->LoadModel(barrelModel);
         }
-        miniTurretBarrels_[index] = std::make_unique<Object3d>();
-        miniTurretBarrels_[index]->Initialize(Object3dCommon::GetInstance());
+        miniTurretBarrels_[index] = std::make_unique<CG2::Engine::Object3d>();
+        miniTurretBarrels_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         miniTurretBarrels_[index]->SetModel(barrelModel);
         if (miniTurretBarrels_[index]->GetModel()) {
             miniTurretBarrels_[index]->GetModel()->SetColor({ 0.78f, 0.48f, 0.16f, 1.0f });
@@ -219,8 +219,8 @@ void Boss::Initialize(const Vector3 &position) {
     if (!modelManager->FindModel(kMachineGunTurretModel)) {
         modelManager->LoadModel(kMachineGunTurretModel);
     }
-    machineGunTurret_ = std::make_unique<Object3d>();
-    machineGunTurret_->Initialize(Object3dCommon::GetInstance());
+    machineGunTurret_ = std::make_unique<CG2::Engine::Object3d>();
+    machineGunTurret_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     machineGunTurret_->SetModel(kMachineGunTurretModel);
     if (machineGunTurret_->GetModel()) {
         machineGunTurret_->GetModel()->SetColor({ 0.68f, 0.36f, 0.10f, 1.0f });
@@ -231,8 +231,8 @@ void Boss::Initialize(const Vector3 &position) {
         if (!modelManager->FindModel(turretModel)) {
             modelManager->LoadModel(turretModel);
         }
-        forwardTurrets_[index] = std::make_unique<Object3d>();
-        forwardTurrets_[index]->Initialize(Object3dCommon::GetInstance());
+        forwardTurrets_[index] = std::make_unique<CG2::Engine::Object3d>();
+        forwardTurrets_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         forwardTurrets_[index]->SetModel(turretModel);
         if (forwardTurrets_[index]->GetModel()) {
             forwardTurrets_[index]->GetModel()->SetColor({ 0.84f, 0.42f, 0.12f, 1.0f });
@@ -269,7 +269,7 @@ void Boss::Initialize(const Vector3 &position) {
     UpdateModel();
 }
 
-void Boss::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, ObjectView<const Obstacle> obstacles) {
+void Boss::Update(const Vector3 &playerPos, EnemyBulletManager *bulletManager, CG2::Engine::ObjectView<const Obstacle> obstacles) {
     if (IsDead()) return;
 
     const Vector3 prevPos = GetPosition();
@@ -315,7 +315,7 @@ Vector3 Boss::LocalPointToWorld(const Vector3 &localPoint) const {
         localPoint.y * kBossScale.y,
         localPoint.z * kBossScale.z,
     };
-    return AddVector(GetPosition(), MyMath::RotateVector(scaled, MakeEulerQuaternion(GetRotation())));
+    return AddVector(GetPosition(), CG2::Engine::MyMath::RotateVector(scaled, MakeEulerQuaternion(GetRotation())));
 }
 
 void Boss::TakeDamageAt(int damage, const Vector3 &hitPosition, const Vector3 &hitDirection, float impactRadius) {
@@ -415,7 +415,7 @@ bool Boss::IsHitBy(const Sphere& attackSphere) const {
     }
 
     // 砲台以外は実際に描画している船体と同じスケールの OBB を使う。
-    return MyMath::IsCollision(attackSphere, GetOBB());
+    return CG2::Engine::MyMath::IsCollision(attackSphere, GetOBB());
 }
 
 OBB Boss::GetOBB() const {
@@ -425,12 +425,12 @@ OBB Boss::GetOBB() const {
     obb.size = GetWorldHalfExtents();
 
     const Vector3 rot = GetRotation();
-    const Matrix4x4 rotationMatrix = MyMath::Multiply(
-        MyMath::Multiply(MyMath::MakeRoteXMatrix(rot.x), MyMath::MakeRotateYMatrix(rot.y)),
-        MyMath::MakeRotateZMatrix(rot.z));
-    obb.orientations[0] = MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
-    obb.orientations[1] = MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
-    obb.orientations[2] = MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
+    const Matrix4x4 rotationMatrix = CG2::Engine::MyMath::Multiply(
+        CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeRoteXMatrix(rot.x), CG2::Engine::MyMath::MakeRotateYMatrix(rot.y)),
+        CG2::Engine::MyMath::MakeRotateZMatrix(rot.z));
+    obb.orientations[0] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
+    obb.orientations[1] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
+    obb.orientations[2] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
 
     return obb;
 }
@@ -475,7 +475,7 @@ int Boss::GetLockOnPartMaxHP(size_t partIndex) const {
 Vector3 Boss::GetBodyLockOnPosition() const {
     // ボス OBJ は原点が船体下側にあるため、そのまま position_ を使うと
     // ロックオンとカメラの注視点がモデルより下へずれる。
-    const Object3d* obj = GetObject3d();
+    const CG2::Engine::Object3d* obj = GetObject3d();
     if (!obj || !obj->GetModel()) return GetPosition();
     return LocalPointToWorld(obj->GetModel()->GetBoundsCenter());
 }
@@ -542,20 +542,20 @@ void Boss::UpdateCinematicDebris() {
 }
 
 void Boss::InitializeRearThrusters() {
-    ModelManager* modelManager = ModelManager::GetInstance();
+    CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
     for (size_t index = 0; index < rearThrusterTrails_.size(); ++index) {
         const std::string flameModel = "BossRearThrusterFlame_" + std::to_string(index);
         const std::string flareModel = "BossRearThrusterFlare_" + std::to_string(index);
         modelManager->CreateTrailModel(flameModel);
         modelManager->CreateTrailModel(flareModel);
 
-        rearThrusterTrails_[index] = std::make_unique<Trail>();
+        rearThrusterTrails_[index] = std::make_unique<CG2::Engine::Trail>();
         rearThrusterTrails_[index]->Initialize(2);
-        rearThrusterObjects_[index] = std::make_unique<Object3d>();
-        rearThrusterObjects_[index]->Initialize(Object3dCommon::GetInstance());
+        rearThrusterObjects_[index] = std::make_unique<CG2::Engine::Object3d>();
+        rearThrusterObjects_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         rearThrusterObjects_[index]->SetModel(flameModel);
-        rearThrusterFlareObjects_[index] = std::make_unique<Object3d>();
-        rearThrusterFlareObjects_[index]->Initialize(Object3dCommon::GetInstance());
+        rearThrusterFlareObjects_[index] = std::make_unique<CG2::Engine::Object3d>();
+        rearThrusterFlareObjects_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         rearThrusterFlareObjects_[index]->SetModel(flareModel);
     }
 }
@@ -579,20 +579,20 @@ void Boss::UpdateRearThrusters() {
 }
 
 void Boss::DrawRearThrusters() {
-    Object3dCommon* object3dCommon = Object3dCommon::GetInstance();
-    Camera* camera = object3dCommon->GetDefaultCamera();
+    CG2::Engine::Object3dCommon* object3dCommon = CG2::Engine::Object3dCommon::GetInstance();
+    CG2::Engine::Camera* camera = object3dCommon->GetDefaultCamera();
     if (!camera) return;
 
     const Vector3 exhaustDirection = RotatePitchYaw(kRearThrusterDirection, 0.0f, GetRotation().y);
     object3dCommon->SetThrusterDrawSettings();
     for (size_t index = 0; index < static_cast<size_t>(tuning_.rearThrusterCount); ++index) {
-        Trail* trail = rearThrusterTrails_[index].get();
-        Object3d* flame = rearThrusterObjects_[index].get();
-        Object3d* flare = rearThrusterFlareObjects_[index].get();
+        CG2::Engine::Trail* trail = rearThrusterTrails_[index].get();
+        CG2::Engine::Object3d* flame = rearThrusterObjects_[index].get();
+        CG2::Engine::Object3d* flare = rearThrusterFlareObjects_[index].get();
         if (!trail || !flame || !flare || !flame->GetModel() || !flare->GetModel()) continue;
 
         const float phase = static_cast<float>(actionTimer_) * 0.14f + static_cast<float>(index) * 1.7f;
-        const std::vector<VertexData> flameVertices = trail->GenerateThrusterVertices(
+        const std::vector<CG2::Engine::VertexData> flameVertices = trail->GenerateThrusterVertices(
             camera, tuning_.rearThrusterRadius, exhaustDirection, tuning_.rearThrusterLength, phase,
             tuning_.rearThrusterBrightness, 0.54f, 1.20f);
         if (!flameVertices.empty()) {
@@ -605,7 +605,7 @@ void Boss::DrawRearThrusters() {
             flame->Draw();
         }
 
-        const std::vector<VertexData> flareVertices = trail->GenerateThrusterFlareVertices(
+        const std::vector<CG2::Engine::VertexData> flareVertices = trail->GenerateThrusterFlareVertices(
             camera, rearThrusterOrigins_[index], tuning_.rearThrusterFlareRadius,
             tuning_.rearThrusterBrightness * 0.91f);
         if (!flareVertices.empty()) {
@@ -632,7 +632,7 @@ int Boss::ConsumeSummonRequests() {
 void Boss::UpdateModel() {
     Enemy::UpdateModel();
     if (cinematicDebrisActive_) {
-        if (Object3d* obj = GetObject3d()) {
+        if (CG2::Engine::Object3d* obj = GetObject3d()) {
             // Enemy::UpdateModel() は通常船体のスケールを復元するため、撃破中だけ隠し直す。
             obj->SetScale({ 0.0f, 0.0f, 0.0f });
             obj->Update();
@@ -645,7 +645,7 @@ void Boss::UpdateModel() {
 
 void Boss::Draw() {
     if (cinematicDebrisActive_) {
-        for (Object3d* structuralPart : cinematicDebrisParts_) {
+        for (CG2::Engine::Object3d* structuralPart : cinematicDebrisParts_) {
             if (structuralPart) structuralPart->Draw();
         }
         for (const auto& smallPart : cinematicSmallDebris_) {

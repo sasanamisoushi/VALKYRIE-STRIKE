@@ -21,11 +21,11 @@ namespace {
         }
         const float length = std::sqrt(lengthSq);
         const Vector3 direction = { velocity.x / length, velocity.y / length, velocity.z / length };
-        const Quaternion pitch = MyMath::MakeAxisAngle(
+        const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle(
             { 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
-        const Quaternion yaw = MyMath::MakeAxisAngle(
+        const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle(
             { 0.0f, 1.0f, 0.0f }, std::atan2(direction.x, direction.z));
-        return MyMath::Normalize(MyMath::Multiply(yaw, pitch));
+        return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(yaw, pitch));
     }
 
     // 三角形との詳細判定の前に、安価なAABB判定で対象外を除外する。
@@ -51,8 +51,8 @@ void EnemyBulletManager::Initialize() {
     bullets_.resize(kMaxBullets);
     for (size_t index = 0; index < bullets_.size(); ++index) {
         auto &bullet = bullets_[index];
-        bullet.object = std::make_unique<Object3d>();
-        bullet.object->Initialize(Object3dCommon::GetInstance());
+        bullet.object = std::make_unique<CG2::Engine::Object3d>();
+        bullet.object->Initialize(CG2::Engine::Object3dCommon::GetInstance());
         bullet.object->SetModel("EnemyBulletSphere");
         bullet.object->SetScale({ kEnemyBulletScale, kEnemyBulletScale, kEnemyBulletScale });
         if (bullet.object->GetModel()) {
@@ -73,7 +73,7 @@ void EnemyBulletManager::Initialize() {
     }
 }
 
-void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositions, ObjectView<const Obstacle> obstacles) {
+void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositions, CG2::Engine::ObjectView<const Obstacle> obstacles) {
     const bool canHitPlayer = player && !player->IsDead();
     const OBB playerOBB = canHitPlayer ? player->GetOBB() : OBB{};
 
@@ -128,11 +128,11 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
                     }
 
                     // うねうね（スパイラル）用の直交ベクトルを計算
-                    Vector3 rightVec = MyMath::Normalize(MyMath::Cross(homingDir, { 0.0f, 1.0f, 0.0f }));
+                    Vector3 rightVec = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(homingDir, { 0.0f, 1.0f, 0.0f }));
                     if (rightVec.x * rightVec.x + rightVec.y * rightVec.y + rightVec.z * rightVec.z < 0.001f) {
                         rightVec = { 1.0f, 0.0f, 0.0f };
                     }
-                    Vector3 upVec = MyMath::Normalize(MyMath::Cross(rightVec, homingDir));
+                    Vector3 upVec = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(rightVec, homingDir));
 
                     float theta = (float)bullet.elapsedFrames * bullet.spiralSpeed + bullet.phaseOffset;
                     
@@ -209,7 +209,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
             // メッシュ判定に入る前に障害物全体を弾の球と照合する。
             // OBBで命中を確定させず、通過した弾だけ三角形との詳細判定へ進める。
             const OBB obstacleOBB = obstacle->GetOBB();
-            if (!MyMath::IsCollision(bulletSphere, obstacleOBB)) {
+            if (!CG2::Engine::MyMath::IsCollision(bulletSphere, obstacleOBB)) {
                 continue;
             }
 
@@ -224,7 +224,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
                         continue;
                     }
                     Vector3 pushOut;
-                    if (MyMath::IsCollision(bulletSphere, triangle, pushOut)) {
+                    if (CG2::Engine::MyMath::IsCollision(bulletSphere, triangle, pushOut)) {
                         collided = true;
                         break;
                     }
@@ -246,7 +246,7 @@ void EnemyBulletManager::Update(Player *player, std::vector<Vector3> &hitPositio
         }
 
         if (canHitPlayer && !player->IsDead() && !bullet.missedByDodge) {
-            if (MyMath::IsCollision(bulletSphere, playerOBB)) {
+            if (CG2::Engine::MyMath::IsCollision(bulletSphere, playerOBB)) {
                 bullet.isDead = true; // 弾を消す
 
                 // プレイヤーにダメージを与える
@@ -272,7 +272,7 @@ void EnemyBulletManager::UpdateModels() {
     }
 }
 
-void EnemyBulletManager::Draw(Camera *camera) {
+void EnemyBulletManager::Draw(CG2::Engine::Camera *camera) {
     if (!camera) {
         for (auto &bullet : bullets_) {
             if (!bullet.isDead && bullet.object) {
@@ -283,7 +283,7 @@ void EnemyBulletManager::Draw(Camera *camera) {
     }
 
     Vector4 frustumPlanes[6];
-    MyMath::ExtractFrustumPlanes(camera->GetViewProjectionMatrix(), frustumPlanes);
+    CG2::Engine::MyMath::ExtractFrustumPlanes(camera->GetViewProjectionMatrix(), frustumPlanes);
     const Vector3 cameraPosition = camera->GetTranslate();
 
     // 距離順にして、弾が大量にある場合でもプレイヤーの近くにある弾を優先して描画する。
@@ -295,7 +295,7 @@ void EnemyBulletManager::Draw(Camera *camera) {
         }
 
         const Sphere bulletSphere{ bullet.position, bullet.collisionRadius };
-        if (!MyMath::IsInFrustum(bulletSphere, frustumPlanes)) {
+        if (!CG2::Engine::MyMath::IsInFrustum(bulletSphere, frustumPlanes)) {
             continue;
         }
 
@@ -319,7 +319,7 @@ void EnemyBulletManager::Draw(Camera *camera) {
     }
 
     // 地上ビームの後端へ、プレイヤー機と同じ三層のスラスター炎を重ねる。
-    Object3dCommon *object3dCommon = Object3dCommon::GetInstance();
+    CG2::Engine::Object3dCommon *object3dCommon = CG2::Engine::Object3dCommon::GetInstance();
     object3dCommon->SetThrusterDrawSettings();
     for (size_t index = 0; index < drawCount; ++index) {
         Bullet *bullet = visibleBullets[index].second;
@@ -339,7 +339,7 @@ void EnemyBulletManager::Draw(Camera *camera) {
             -bullet->velocity.y * inverseSpeed,
             -bullet->velocity.z * inverseSpeed,
         };
-        const std::vector<VertexData> flameVertices = bullet->thrusterTrail->GenerateThrusterVertices(
+        const std::vector<CG2::Engine::VertexData> flameVertices = bullet->thrusterTrail->GenerateThrusterVertices(
             camera, 0.34f, exhaustDirection, 2.60f, bullet->beamVisualTime, 0.96f, 0.52f, 1.15f);
         if (!flameVertices.empty()) {
             bullet->thrusterObject->SetTranslate({ 0.0f, 0.0f, 0.0f });
@@ -351,7 +351,7 @@ void EnemyBulletManager::Draw(Camera *camera) {
             bullet->thrusterObject->Draw();
         }
 
-        const std::vector<VertexData> flareVertices = bullet->thrusterTrail->GenerateThrusterFlareVertices(
+        const std::vector<CG2::Engine::VertexData> flareVertices = bullet->thrusterTrail->GenerateThrusterFlareVertices(
             camera, bullet->position, 0.54f, 0.78f);
         if (!flareVertices.empty()) {
             object3dCommon->SetSpeedTrailDrawSettings();
@@ -403,11 +403,11 @@ void EnemyBulletManager::ShootMissile(const Vector3 &position, const Vector3 &ve
             float speed = (speedSq > 0.0001f) ? std::sqrt(speedSq) : 0.35f;
             Vector3 forward = { velocity.x / speed, velocity.y / speed, velocity.z / speed };
             
-            Vector3 right = MyMath::Normalize(MyMath::Cross(forward, { 0.0f, 1.0f, 0.0f }));
+            Vector3 right = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(forward, { 0.0f, 1.0f, 0.0f }));
             if (right.x * right.x + right.y * right.y + right.z * right.z < 0.001f) {
                 right = { 1.0f, 0.0f, 0.0f };
             }
-            Vector3 up = MyMath::Normalize(MyMath::Cross(right, forward));
+            Vector3 up = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Cross(right, forward));
             
             float spreadX = ((float)(rand() % 100) / 100.0f - 0.5f) * 2.0f;
             float spreadY = ((float)(rand() % 100) / 100.0f - 0.5f) * 2.0f;
@@ -506,19 +506,19 @@ void EnemyBulletManager::EnsureGroundBeamVisual(Bullet &bullet) {
 
     // トレイルの頂点データはモデルごとに保持されるため、プール番号ごとの専用モデルにする。
     const std::string modelSuffix = std::to_string(bullet.poolIndex);
-    ModelManager *modelManager = ModelManager::GetInstance();
+    CG2::Engine::ModelManager *modelManager = CG2::Engine::ModelManager::GetInstance();
     const std::string flameModelName = "GroundBeamThrusterFlame_" + modelSuffix;
     const std::string flareModelName = "GroundBeamThrusterFlare_" + modelSuffix;
     modelManager->CreateTrailModel(flameModelName);
     modelManager->CreateTrailModel(flareModelName);
 
-    bullet.thrusterTrail = std::make_unique<Trail>();
+    bullet.thrusterTrail = std::make_unique<CG2::Engine::Trail>();
     bullet.thrusterTrail->Initialize(32);
-    bullet.thrusterObject = std::make_unique<Object3d>();
-    bullet.thrusterObject->Initialize(Object3dCommon::GetInstance());
+    bullet.thrusterObject = std::make_unique<CG2::Engine::Object3d>();
+    bullet.thrusterObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     bullet.thrusterObject->SetModel(flameModelName);
-    bullet.thrusterFlareObject = std::make_unique<Object3d>();
-    bullet.thrusterFlareObject->Initialize(Object3dCommon::GetInstance());
+    bullet.thrusterFlareObject = std::make_unique<CG2::Engine::Object3d>();
+    bullet.thrusterFlareObject->Initialize(CG2::Engine::Object3dCommon::GetInstance());
     bullet.thrusterFlareObject->SetModel(flareModelName);
 }
 

@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace CG2::Engine {
+
 std::vector<VertexData> ModelPrimitiveBuilder::BuildSphereVertices(int subdivision) {
 	// 球の頂点を計算するための変数
 	const float pi = 3.1415926535f;
@@ -119,7 +121,7 @@ std::vector<VertexData> ModelPrimitiveBuilder::BuildBoxVertices() {
 	Vector2 uv11 = { 1.0f, 0.0f };
 
 	// 面（四角形＝三角形2枚）を作る便利関数
-	auto addFace = [&](int i0, int i1, int i2, int i3, Vector3 n) {
+	auto addFace = [&](int i0, int i1, int i2, int i3, const Vector3& n) {
 		Vector4 c = { 1.0f, 1.0f, 1.0f, 1.0f };
 		Vector4 norm = { n.x, n.y, n.z, 0.0f };
 		vertices.push_back({ p[i0], {uv00.x, uv00.y, 0.0f, 0.0f}, norm, c });
@@ -404,3 +406,5 @@ std::vector<VertexData> ModelPrimitiveBuilder::BuildCylinderShellVertices(
 
 	return vertices;
 }
+
+} // namespace CG2::Engine

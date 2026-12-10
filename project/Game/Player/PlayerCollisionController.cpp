@@ -104,10 +104,10 @@ OBB Player::GetOBB() const {
 	obb.center = position_;
 	obb.size = GetWorldHalfExtents();
 
-	Matrix4x4 rotationMatrix = MyMath::MakeRotateMatrix(quaternion_);
-	obb.orientations[0] = MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
-	obb.orientations[1] = MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
-	obb.orientations[2] = MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
+	Matrix4x4 rotationMatrix = CG2::Engine::MyMath::MakeRotateMatrix(quaternion_);
+	obb.orientations[0] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[0][0], rotationMatrix.m[0][1], rotationMatrix.m[0][2] });
+	obb.orientations[1] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[1][0], rotationMatrix.m[1][1], rotationMatrix.m[1][2] });
+	obb.orientations[2] = CG2::Engine::MyMath::Normalize(Vector3{ rotationMatrix.m[2][0], rotationMatrix.m[2][1], rotationMatrix.m[2][2] });
 
 	if (object_ && object_->GetModel()) {
 		Vector3 localCenter = object_->GetModel()->GetBoundsCenter();
@@ -125,14 +125,14 @@ OBB Player::GetOBB() const {
 
 		const Vector3 scale = object_->GetScale();
 		const Vector3 scaledCenter = { localCenter.x * scale.x, localCenter.y * scale.y, localCenter.z * scale.z };
-		const Vector3 rotatedCenter = MyMath::Transform(scaledCenter, rotationMatrix);
+		const Vector3 rotatedCenter = CG2::Engine::MyMath::Transform(scaledCenter, rotationMatrix);
 		obb.center = Add(position_, rotatedCenter);
 	}
 
 	return obb;
 }
 
-void Player::CheckCollision(ObjectView<const Obstacle> obstacles) {
+void Player::CheckCollision(CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	OBB playerOBB = GetOBB();
 
 	for (const auto& obstacle : obstacles) {
@@ -264,21 +264,21 @@ void Player::CheckCollision(ObjectView<const Obstacle> obstacles) {
 					}
 
 					Vector3 pushVector;
-					if (MyMath::IsCollision(playerSphere, tri, pushVector)) {
+					if (CG2::Engine::MyMath::IsCollision(playerSphere, tri, pushVector)) {
 						// 地面（上向きの面）との衝突で、裏側に回り込んで下に押し下げられるのを防止
 						if (std::abs(tri.normal.y) > 0.3f) {
-							float pushLen = MyMath::Length(pushVector);
+							float pushLen = CG2::Engine::MyMath::Length(pushVector);
 							if (pushLen < 0.05f) pushLen = 0.05f;
 							Vector3 groundNormal = tri.normal;
 							if (groundNormal.y < 0.0f) {
-								groundNormal = MyMath::Multiply(-1.0f, groundNormal);
+								groundNormal = CG2::Engine::MyMath::Multiply(-1.0f, groundNormal);
 							}
 							// 低空ファイターは地形の斜面法線で横速度まで失わないよう、
 							// なだらかな地面では真上にだけ押し戻す。
 							if (currentMode_ == PlayerMode::Fighter && groundNormal.y >= 0.65f) {
 								pushVector = { 0.0f, pushLen, 0.0f };
 							} else {
-								pushVector = MyMath::Multiply(pushLen, groundNormal);
+								pushVector = CG2::Engine::MyMath::Multiply(pushLen, groundNormal);
 							}
 						}
 
@@ -297,8 +297,8 @@ void Player::CheckCollision(ObjectView<const Obstacle> obstacles) {
 						playerOBB.center.y += pushVector.y;
 						playerOBB.center.z += pushVector.z;
 
-						Vector3 pushNormal = MyMath::Normalize(pushVector);
-						float dot = MyMath::Dot(velocity_, pushNormal);
+						Vector3 pushNormal = CG2::Engine::MyMath::Normalize(pushVector);
+						float dot = CG2::Engine::MyMath::Dot(velocity_, pushNormal);
 						if (dot < 0.0f) {
 							velocity_.x -= dot * pushNormal.x;
 							velocity_.y -= dot * pushNormal.y;
@@ -431,7 +431,7 @@ void Player::CheckCollision(ObjectView<const Obstacle> obstacles) {
 				playerOBB.center = Add(playerOBB.center, worldPushOut);
 			}
 		} else {
-			if (!MyMath::IsCollision(playerOBB, obsOBB)) {
+			if (!CG2::Engine::MyMath::IsCollision(playerOBB, obsOBB)) {
 				continue;
 			}
 

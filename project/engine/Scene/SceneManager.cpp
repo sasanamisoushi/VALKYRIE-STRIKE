@@ -1,6 +1,7 @@
 #include "SceneManager.h"
 #include <cassert>
 
+namespace CG2::Engine {
 SceneManager *SceneManager::GetInstance() {
 	static SceneManager instance;
 	return &instance;
@@ -75,4 +76,5 @@ void SceneManager::Draw() {
 	if (currentScene_) {
 		currentScene_->Draw();
 	}
+}
 }

@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cmath>
 
-std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateCurvedThrusterVertices(Camera* camera,
+namespace CG2::Engine {
+
+std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateCurvedThrusterVertices(CG2::Engine::Camera* camera,
     float thickness, const std::vector<Vector3>& curvePositions, const Vector3& exhaustDirection,
     float plumeLength, float phase, float intensity, float coreLengthRatio, float glowScale) {
     std::vector<VertexData> vertices;
@@ -131,7 +133,7 @@ std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateCurvedThrusterVertices
     return vertices;
 }
 
-std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterFlareVertices(Camera* camera,
+std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterFlareVertices(CG2::Engine::Camera* camera,
     const Vector3& center, float radius, float intensity) {
     std::vector<VertexData> vertices;
     if (!camera || radius <= 0.0f || intensity <= 0.01f) return vertices;
@@ -180,7 +182,7 @@ std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterFlareVertices(
     return vertices;
 }
 
-std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterVertices(Camera* camera,
+std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterVertices(CG2::Engine::Camera* camera,
     const Vector3& origin, float thickness, const Vector3& exhaustDirection, float plumeLength,
     float phase, float intensity, float coreLengthRatio, float glowScale) {
     std::vector<VertexData> vertices;
@@ -191,7 +193,7 @@ std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterVertices(Camer
     // 同じで、カメラの回り込みで縦長・横長に変形しない。
     constexpr int kSides = 10;
     constexpr float kPi = 3.14159265359f;
-    const auto safeNormalize = [](Vector3 v) {
+    const auto safeNormalize = [](const Vector3& v) {
         const float squared = v.x * v.x + v.y * v.y + v.z * v.z;
         if (squared < 1.0e-8f) return Vector3{ 0.0f, 0.0f, -1.0f };
         const float inverse = 1.0f / std::sqrt(squared);
@@ -270,3 +272,5 @@ std::vector<VertexData> ThrusterTrailMeshBuilder::GenerateThrusterVertices(Camer
     }
     return vertices;
 }
+
+} // namespace CG2::Engine

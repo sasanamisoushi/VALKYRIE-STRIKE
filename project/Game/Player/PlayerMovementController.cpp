@@ -44,9 +44,9 @@ namespace {
 
 	Quaternion MakeYawPitchQuaternion(float yaw, float pitch) {
 		const float clampedPitch = std::clamp(pitch, -kMaxFighterPitch, kMaxFighterPitch);
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, clampedPitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+		Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, clampedPitch);
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch));
 	}
 
 	Quaternion MakeNoRollLookQuaternion(const Vector3& forward, float fallbackYaw = 0.0f) {
@@ -71,7 +71,7 @@ namespace {
 		}
 
 		const float yaw = std::atan2(flatForward.x, flatForward.z);
-		return MyMath::Normalize(MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw));
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw));
 	}
 
 	float CameraPitchFromForward(const Vector3& forward) {
@@ -84,12 +84,12 @@ namespace {
 }
 
 void Player::Move(bool rotationLocked) {
-	auto input = Input::GetInstance();
+	auto input = CG2::Engine::Input::GetInstance();
 
-	if (input->TriggerAction(PlayerAction::TransformFighter)) ChangeMode(PlayerMode::Fighter);
-	if (input->TriggerAction(PlayerAction::TransformGerwalk) ||
+	if (input->TriggerAction(CG2::Engine::PlayerAction::TransformFighter)) ChangeMode(PlayerMode::Fighter);
+	if (input->TriggerAction(CG2::Engine::PlayerAction::TransformGerwalk) ||
 		input->TriggerControllerButton(XINPUT_GAMEPAD_DPAD_LEFT)) ChangeMode(PlayerMode::Gerwalk);
-	if (input->TriggerAction(PlayerAction::TransformBattroid)) ChangeMode(PlayerMode::Battroid);
+	if (input->TriggerAction(CG2::Engine::PlayerAction::TransformBattroid)) ChangeMode(PlayerMode::Battroid);
 	if (input->TriggerControllerButton(XINPUT_GAMEPAD_Y)) {
 		PlayerMode nextMode = static_cast<PlayerMode>((static_cast<int>(currentMode_) + 1) % 3);
 		ChangeMode(nextMode);
@@ -97,7 +97,7 @@ void Player::Move(bool rotationLocked) {
 
 	PlayerModeParams& p = modeParams_[static_cast<int>(currentMode_)];
 	const bool boostRequested = currentMode_ == PlayerMode::Fighter && transformChargeFramesRemaining_ == 0 &&
-		(input->PushAction(PlayerAction::MoveForward) || transformBoostFramesRemaining_ > 0);
+		(input->PushAction(CG2::Engine::PlayerAction::MoveForward) || transformBoostFramesRemaining_ > 0);
 	boostState_.Update(boostRequested);
 	if (boostState_.IsOverheated()) {
 		// 変形ブーストで過熱制限を回避できないよう、残りの自動加速も終了する。
@@ -112,10 +112,10 @@ void Player::Move(bool rotationLocked) {
 	const float yawSpeed = p.yawSpeed * transformTurnMultiplier;
 	const float rollSpeed = p.rollSpeed * transformTurnMultiplier;
 
-	const bool moveForward = input->PushAction(PlayerAction::MoveForward);
-	const bool moveUp = input->PushAction(PlayerAction::MoveUp);
-	const bool moveDown = input->PushAction(PlayerAction::MoveDown);
-	const bool guardInput = input->PushAction(PlayerAction::Guard);
+	const bool moveForward = input->PushAction(CG2::Engine::PlayerAction::MoveForward);
+	const bool moveUp = input->PushAction(CG2::Engine::PlayerAction::MoveUp);
+	const bool moveDown = input->PushAction(CG2::Engine::PlayerAction::MoveDown);
+	const bool guardInput = input->PushAction(CG2::Engine::PlayerAction::Guard);
 	// ガードは防御形態であるバトロイド専用。設定ファイル側で値が変わっても
 	// ガウォーク中にガード状態へ入らないよう、形態も明示的に確認する。
 	isGuarding_ = guardInput && currentMode_ == PlayerMode::Battroid && p.canGuard && !IsSpecialAttackActive();
@@ -124,8 +124,8 @@ void Player::Move(bool rotationLocked) {
 		battroidWalkTime_ = 0.0f;
 	}
 
-	const StickState leftStick = input->GetControllerLeftStick();
-	const StickState rightStick = input->GetControllerRightStick();
+	const CG2::Engine::StickState leftStick = input->GetControllerLeftStick();
+	const CG2::Engine::StickState rightStick = input->GetControllerRightStick();
 
 	float pitch = 0.0f;
 	float yaw = 0.0f;
@@ -136,11 +136,11 @@ void Player::Move(bool rotationLocked) {
 	// 回避はファイター形態専用。TriggerKeyなので1入力につき1回だけ回転する。
 	if (currentMode_ == PlayerMode::Fighter && !isTransformAutoFlight && dodgeCooldownTimer_ <= 0 && dodgeTimer_ <= 0) {
 		constexpr int kDodgeBoostCost = BoostState::kMaximumHeat / 2;
-		if (input->TriggerAction(PlayerAction::DodgeLeft) && boostState_.TryConsume(kDodgeBoostCost)) {
+		if (input->TriggerAction(CG2::Engine::PlayerAction::DodgeLeft) && boostState_.TryConsume(kDodgeBoostCost)) {
 			dodgeTimer_ = Player::kDodgeDurationFrames;
 			dodgeDirection_ = -1.0f;
 			dodgeMissileLaunchPending_ = true;
-		} else if (input->TriggerAction(PlayerAction::DodgeRight) && boostState_.TryConsume(kDodgeBoostCost)) {
+		} else if (input->TriggerAction(CG2::Engine::PlayerAction::DodgeRight) && boostState_.TryConsume(kDodgeBoostCost)) {
 			dodgeTimer_ = Player::kDodgeDurationFrames;
 			dodgeDirection_ = 1.0f;
 			dodgeMissileLaunchPending_ = true;
@@ -162,27 +162,27 @@ void Player::Move(bool rotationLocked) {
 	}
 
 	// 姿勢制御（共通）
-	if (!rotationLocked && input->PushAction(PlayerAction::PitchUp)) {
+	if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::PitchUp)) {
 		if (usesDetachedCameraPitch) {
 			cameraPitchDelta -= pitchSpeed;
 		} else {
 			pitch -= pitchSpeed;
 		}
 	}
-	if (!rotationLocked && input->PushAction(PlayerAction::PitchDown)) {
+	if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::PitchDown)) {
 		if (usesDetachedCameraPitch) {
 			cameraPitchDelta += pitchSpeed;
 		} else {
 			pitch += pitchSpeed;
 		}
 	}
-	if (!rotationLocked && input->PushAction(PlayerAction::TurnRight)) yaw += yawSpeed;
-	if (!rotationLocked && input->PushAction(PlayerAction::TurnLeft)) yaw -= yawSpeed;
+	if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::TurnRight)) yaw += yawSpeed;
+	if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::TurnLeft)) yaw -= yawSpeed;
 	// ファイターの A / D は押下時の回避専用。長押しを継続旋回へ流用すると、
 	// 回避終了後も機首と前進推力が曲がり続けるため、旋回は視点入力に任せる。
 	if (!usesDetachedCameraPitch) {
-		if (!rotationLocked && input->PushAction(PlayerAction::RollRight)) roll -= rollSpeed;
-		if (!rotationLocked && input->PushAction(PlayerAction::RollLeft)) roll += rollSpeed;
+		if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::RollRight)) roll -= rollSpeed;
+		if (!rotationLocked && input->PushAction(CG2::Engine::PlayerAction::RollLeft)) roll += rollSpeed;
 	}
 
 	// 左スティック（ファイター時）：ピッチ（Y軸）およびロール（X軸）
@@ -246,8 +246,8 @@ void Player::Move(bool rotationLocked) {
 		if (std::abs(leftStick.x) > 0.0001f) localMove.x += leftStick.x;
 		if (std::abs(leftStick.y) > 0.0001f) localMove.z += leftStick.y;
 		if (moveForward) localMove.z += 1.0f; // W / RT: 前進
-		if (input->PushAction(PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
-		if (input->PushAction(PlayerAction::DodgeRight)) localMove.x += 1.0f;
+		if (input->PushAction(CG2::Engine::PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
+		if (input->PushAction(CG2::Engine::PlayerAction::DodgeRight)) localMove.x += 1.0f;
 		if (moveUp) localMove.y += 1.0f;       // A: 上昇
 		if (moveDown) localMove.y -= 1.0f;     // L3: 下降
 
@@ -256,16 +256,16 @@ void Player::Move(bool rotationLocked) {
 		if (std::abs(leftStick.x) > 0.0001f) localMove.x += leftStick.x;
 		if (std::abs(leftStick.y) > 0.0001f) localMove.z += leftStick.y;
 		if (moveForward) localMove.z += 1.0f; // W / RT
-		if (input->PushAction(PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
-		if (input->PushAction(PlayerAction::DodgeRight)) localMove.x += 1.0f;
+		if (input->PushAction(CG2::Engine::PlayerAction::DodgeLeft)) localMove.x -= 1.0f;
+		if (input->PushAction(CG2::Engine::PlayerAction::DodgeRight)) localMove.x += 1.0f;
 		if (moveUp) localMove.y += 1.0f;       // A: 上昇
 		if (moveDown) localMove.y -= 1.0f;     // L3: 下降
 	}
 
 	if (usesDetachedCameraPitch) {
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		quaternion_ = MyMath::Multiply(quaternion_, qYaw);
-		quaternion_ = MakeYawQuaternionFromForward(MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_));
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		quaternion_ = CG2::Engine::MyMath::Multiply(quaternion_, qYaw);
+		quaternion_ = MakeYawQuaternionFromForward(CG2::Engine::MyMath::RotateVector({ 0.0f, 0.0f, 1.0f }, quaternion_));
 	} else {
 		// 横入力でまず機体を傾け、傾いた翼の揚力で機首を引くバンクターン。
 		// マウスの細かい照準には少量の直接ヨーを残す。
@@ -310,8 +310,8 @@ void Player::Move(bool rotationLocked) {
 		const float nextYaw = currentYaw + bankTurnYaw + yaw * 0.25f;
 
 		const Quaternion direction = MakeYawPitchQuaternion(nextYaw, nextPitch);
-		const Quaternion bank = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, fighterBankAngle_);
-		quaternion_ = MyMath::Normalize(MyMath::Multiply(direction, bank));
+		const Quaternion bank = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, fighterBankAngle_);
+		quaternion_ = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(direction, bank));
 	}
 
 	// ======== 自動水平復元処理 ========
@@ -323,26 +323,26 @@ void Player::Move(bool rotationLocked) {
 		if (LengthSq(fwd) > 0.0001f) {
 			fwd = NormalizeOrZero(fwd);
 			Vector3 defaultFwd = { 0.0f, 0.0f, 1.0f };
-			float dot = MyMath::Dot(defaultFwd, fwd);
+			float dot = CG2::Engine::MyMath::Dot(defaultFwd, fwd);
 			dot = std::clamp(dot, -1.0f, 1.0f);
 
 			Quaternion targetQ;
 			if (dot > 0.999f) {
 				targetQ = { 0.0f, 0.0f, 0.0f, 1.0f };
 			} else if (dot < -0.999f) {
-				targetQ = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, 3.14159265f);
+				targetQ = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, 3.14159265f);
 			} else {
-				Vector3 axis = MyMath::Cross(defaultFwd, fwd);
+				Vector3 axis = CG2::Engine::MyMath::Cross(defaultFwd, fwd);
 				if (LengthSq(axis) > 0.000001f) {
 					axis = NormalizeOrZero(axis);
-					targetQ = MyMath::MakeAxisAngle(axis, std::acos(dot));
+					targetQ = CG2::Engine::MyMath::MakeAxisAngle(axis, std::acos(dot));
 				} else {
 					targetQ = quaternion_; // 念のため
 				}
 			}
 			// 現在の姿勢から水平な姿勢へ補間（1フレームで2%近づく）
-			quaternion_ = MyMath::Slerp(quaternion_, targetQ, 0.02f);
-			quaternion_ = MyMath::Normalize(quaternion_);
+			quaternion_ = CG2::Engine::MyMath::Slerp(quaternion_, targetQ, 0.02f);
+			quaternion_ = CG2::Engine::MyMath::Normalize(quaternion_);
 		}
 	}
 	// ==================================
@@ -351,7 +351,7 @@ void Player::Move(bool rotationLocked) {
 		// 速度は下の変形タイムラインで決定する。通常推力を二重に加算しない。
 	} else if (LengthSq(localMove) > 0.0001f) {
 		localMove = NormalizeOrZero(localMove);
-		Vector3 worldMove = MyMath::RotateVector(localMove, quaternion_);
+		Vector3 worldMove = CG2::Engine::MyMath::RotateVector(localMove, quaternion_);
 
 		float currentMaxSpeed = p.maxMoveSpeed;
 		float currentAccel = p.moveAcceleration;
@@ -398,7 +398,7 @@ void Player::Move(bool rotationLocked) {
 	// 通常移動の速度上限処理の後に適用し、バーストが即座に打ち消されるのを防ぐ。
 	if (transformChargeFramesRemaining_ > 0) {
 		const Quaternion launchRotation = MakeNoRollLookQuaternion(transformLaunchDirection_);
-		quaternion_ = MyMath::Normalize(MyMath::Slerp(quaternion_, launchRotation, 1.0f - std::exp(-18.0f / 60.0f)));
+		quaternion_ = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Slerp(quaternion_, launchRotation, 1.0f - std::exp(-18.0f / 60.0f)));
 		const Vector3 chargeVelocity = Scale(transformLaunchDirection_, transformLaunchCruiseSpeed_ * 0.6f);
 		velocity_ = Add(Scale(velocity_, 1.0f - 8.0f / 60.0f), Scale(chargeVelocity, 8.0f / 60.0f));
 	} else if (transformBoostFramesRemaining_ > 0) {
@@ -411,13 +411,13 @@ void Player::Move(bool rotationLocked) {
 
 	position_ = Add(position_, velocity_);
 	if (dodgeTimer_ > 0) {
-		const Vector3 dodgeRight = MyMath::RotateVector({ 1.0f, 0.0f, 0.0f }, quaternion_);
+		const Vector3 dodgeRight = CG2::Engine::MyMath::RotateVector({ 1.0f, 0.0f, 0.0f }, quaternion_);
 		// 16フレームへ短縮しても、従来とほぼ同じ距離を一気に抜けられるようにする。
 		position_ = Add(position_, Scale(dodgeRight, dodgeDirection_ * 0.56f));
 	}
 
 	// 近接攻撃（Vキー）
-	if (p.canMelee && !isMeleeAttacking_ && input->TriggerAction(PlayerAction::Melee)) {
+	if (p.canMelee && !isMeleeAttacking_ && input->TriggerAction(CG2::Engine::PlayerAction::Melee)) {
 		isMeleeAttacking_ = true;
 		meleeTimer_ = 30; // 30フレーム持続
 		PlayActionAnimation("Melee"); // アニメーションがあれば再生

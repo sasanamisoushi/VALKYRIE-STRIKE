@@ -24,22 +24,22 @@ Vector3 ScaleVector3(const Vector3& v, float scale) {
 }
 
 Quaternion MakeEulerQuaternion(const Vector3& euler) {
-	const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
-	const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
-	const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
-	return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+	const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
+	const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
+	const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 }
 
 Vector3 ToShieldWorld(const Vector3& local, const Boss::SideShieldCollisionDebugInfo& info) {
 	constexpr Vector3 kBossScale = { 1.85f, 1.55f, 1.85f };
 	const Vector3 scaled = { local.x * kBossScale.x, local.y * kBossScale.y, local.z * kBossScale.z };
-	const Vector3 rotated = MyMath::RotateVector(scaled, MakeEulerQuaternion(info.rotation));
+	const Vector3 rotated = CG2::Engine::MyMath::RotateVector(scaled, MakeEulerQuaternion(info.rotation));
 	return AddVector3(info.position, rotated);
 }
 
-void PushLine(std::vector<VertexData>& vertices, const Vector3& start, const Vector3& end, const Vector4& color) {
-	VertexData v1{};
-	VertexData v2{};
+void PushLine(std::vector<CG2::Engine::VertexData>& vertices, const Vector3& start, const Vector3& end, const Vector4& color) {
+	CG2::Engine::VertexData v1{};
+	CG2::Engine::VertexData v2{};
 	v1.position = { start.x, start.y, start.z, 1.0f };
 	v2.position = { end.x, end.y, end.z, 1.0f };
 	v1.normal = { 0.0f, 1.0f, 0.0f, 0.0f };
@@ -52,7 +52,7 @@ void PushLine(std::vector<VertexData>& vertices, const Vector3& start, const Vec
 	vertices.push_back(v2);
 }
 
-void AddOBBShape(std::vector<VertexData>& vertices, const OBB& obb, const Vector4& color) {
+void AddOBBShape(std::vector<CG2::Engine::VertexData>& vertices, const OBB& obb, const Vector4& color) {
 	Vector3 p[8] = {
 		AddVector3(AddVector3(AddVector3(obb.center, ScaleVector3(obb.orientations[0], -obb.size.x)), ScaleVector3(obb.orientations[1], -obb.size.y)), ScaleVector3(obb.orientations[2], -obb.size.z)),
 		AddVector3(AddVector3(AddVector3(obb.center, ScaleVector3(obb.orientations[0],  obb.size.x)), ScaleVector3(obb.orientations[1], -obb.size.y)), ScaleVector3(obb.orientations[2], -obb.size.z)),
@@ -73,12 +73,12 @@ void AddOBBShape(std::vector<VertexData>& vertices, const OBB& obb, const Vector
 	}
 }
 
-void AddSphere(std::vector<VertexData>& vertices, const Vector3& center, float radius, const Vector4& color) {
-	constexpr int segmentCount = 24;
-	constexpr float twoPi = 6.283185307f;
-	for (int i = 0; i < segmentCount; ++i) {
-		const float angle1 = twoPi * static_cast<float>(i) / static_cast<float>(segmentCount);
-		const float angle2 = twoPi * static_cast<float>(i + 1) / static_cast<float>(segmentCount);
+void AddSphere(std::vector<CG2::Engine::VertexData>& vertices, const Vector3& center, float radius, const Vector4& color) {
+	constexpr int kSegmentCount = 24;
+	constexpr float kTwoPi = 6.283185307f;
+	for (int i = 0; i < kSegmentCount; ++i) {
+		const float angle1 = kTwoPi * static_cast<float>(i) / static_cast<float>(kSegmentCount);
+		const float angle2 = kTwoPi * static_cast<float>(i + 1) / static_cast<float>(kSegmentCount);
 		const float cos1 = std::cos(angle1);
 		const float sin1 = std::sin(angle1);
 		const float cos2 = std::cos(angle2);
@@ -99,7 +99,7 @@ void AddSphere(std::vector<VertexData>& vertices, const Vector3& center, float r
 	}
 }
 
-void AddSideShieldBroadVolume(std::vector<VertexData>& vertices, const Boss::SideShieldCollisionDebugInfo& info, size_t face, const Vector4& color) {
+void AddSideShieldBroadVolume(std::vector<CG2::Engine::VertexData>& vertices, const Boss::SideShieldCollisionDebugInfo& info, size_t face, const Vector4& color) {
 	constexpr float kCenterX = 2.5535f;
 	constexpr float kCenterY = 3.5352f;
 	constexpr float kCenterZ = 0.0243f;
@@ -123,7 +123,7 @@ void AddSideShieldBroadVolume(std::vector<VertexData>& vertices, const Boss::Sid
 	for (const auto& edge : edges) PushLine(vertices, p[edge[0]], p[edge[1]], color);
 }
 
-void AddSideShieldArc(std::vector<VertexData>& vertices, const Boss::SideShieldCollisionDebugInfo& info, size_t face, const Vector4& color) {
+void AddSideShieldArc(std::vector<CG2::Engine::VertexData>& vertices, const Boss::SideShieldCollisionDebugInfo& info, size_t face, const Vector4& color) {
 	constexpr float kPi = 3.141592654f;
 	constexpr float kCenterX = 2.5535f;
 	constexpr float kCenterY = 3.5352f;
@@ -157,9 +157,9 @@ void AddSideShieldArc(std::vector<VertexData>& vertices, const Boss::SideShieldC
 } // namespace
 
 void DebugColliderRenderer::Initialize() {
-	ModelManager::GetInstance()->CreateLineModel("DebugColliderLines");
-	colliderLinesObject_ = std::make_unique<Object3d>();
-	colliderLinesObject_->Initialize(Object3dCommon::GetInstance());
+	CG2::Engine::ModelManager::GetInstance()->CreateLineModel("DebugColliderLines");
+	colliderLinesObject_ = std::make_unique<CG2::Engine::Object3d>();
+	colliderLinesObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	colliderLinesObject_->SetModel("DebugColliderLines");
 }
 
@@ -168,7 +168,7 @@ void DebugColliderRenderer::Update(const DebugColliderContext& context) {
 		return;
 	}
 
-	std::vector<VertexData> colliderVertices;
+	std::vector<CG2::Engine::VertexData> colliderVertices;
 	const bool drawAll = context.drawAllDebugFrames;
 	const bool drawPlayer = drawAll || context.currentSimulationTarget == 0;
 	const bool drawMissile = drawAll || context.currentSimulationTarget == 1;
@@ -231,8 +231,8 @@ void DebugColliderRenderer::Update(const DebugColliderContext& context) {
 	}
 
 	if (colliderVertices.empty()) {
-		VertexData v1{};
-		VertexData v2{};
+		CG2::Engine::VertexData v1{};
+		CG2::Engine::VertexData v2{};
 		v1.position = { 0.0f, 0.0f, 0.0f, 1.0f };
 		v1.color = { 0.0f, 0.0f, 0.0f, 0.0f };
 		v2.position = { 0.0f, 0.0f, 0.0f, 1.0f };

@@ -11,7 +11,7 @@
 
 class Player; // 前方宣言
 class Obstacle; // 前方宣言
-class Camera;
+namespace CG2::Engine { class Camera; }
 
 class EnemyBulletManager {
 public:
@@ -26,10 +26,10 @@ public:
     void SetDamageSettings(const DamageSettings& settings) { damageSettings_ = settings; }
     void Initialize();
     // プレイヤーへのポインタを受け取って当たり判定を行う
-    void Update(Player *player, std::vector<Vector3> &hitPositions, ObjectView<const Obstacle> obstacles);
+    void Update(Player *player, std::vector<Vector3> &hitPositions, CG2::Engine::ObjectView<const Obstacle> obstacles);
     void UpdateModels();
     // 弾幕時は描画数を制限し、命中判定とは独立して描画負荷だけを抑える。
-    void Draw(Camera *camera = nullptr);
+    void Draw(CG2::Engine::Camera *camera = nullptr);
 
     // 弾を発射する
     void Shoot(const Vector3 &position, const Vector3 &velocity);
@@ -55,10 +55,10 @@ public:
 private:
     // 弾1発の内部データ構造
     struct Bullet {
-        std::unique_ptr<Object3d> object;
-        std::unique_ptr<Trail> thrusterTrail;
-        std::unique_ptr<Object3d> thrusterObject;
-        std::unique_ptr<Object3d> thrusterFlareObject;
+        std::unique_ptr<CG2::Engine::Object3d> object;
+        std::unique_ptr<CG2::Engine::Trail> thrusterTrail;
+        std::unique_ptr<CG2::Engine::Object3d> thrusterObject;
+        std::unique_ptr<CG2::Engine::Object3d> thrusterFlareObject;
         Vector3 position;
         Vector3 velocity;
         bool isDead = true; // デフォルトは非アクティブ

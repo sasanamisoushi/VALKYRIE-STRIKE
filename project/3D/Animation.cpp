@@ -4,7 +4,11 @@
 #include <assimp/postprocess.h>
 #include <cassert>
 #include <cmath>
+#include <fstream>
+#include <iostream>
 #include "Model.h"
+
+namespace CG2::Engine {
 
 Animation LoadAnimationFile(const std::string& directoryPath, const std::string& filename) {
     Animation animation; // 今回作るアニメーション
@@ -147,9 +151,6 @@ void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animat
     }
 }
 
-#include <fstream>
-#include <iostream>
-
 template<typename T>
 void WriteBinary(std::ofstream& stream, const T& value) {
     stream.write(reinterpret_cast<const char*>(&value), sizeof(T));
@@ -278,3 +279,4 @@ bool LoadAnimationFromBinary(Animation& outAnimation, const std::string& filePat
     return true;
 }
 
+} // namespace CG2::Engine

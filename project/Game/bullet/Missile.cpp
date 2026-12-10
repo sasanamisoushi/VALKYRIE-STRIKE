@@ -20,11 +20,11 @@ namespace {
 	constexpr const char* kHomingMissileModel = "MIsilu.obj";
 
 	void PrepareBeamModel(const char* name, const Vector4& color) {
-		ModelManager* models = ModelManager::GetInstance();
+		CG2::Engine::ModelManager* models = CG2::Engine::ModelManager::GetInstance();
 		if (models->FindModel(name)) return;
 		// 専用の滑らかなメッシュを伸長する。共有Sphereの材質を変更しない。
 		models->CreateSphereModel(name, 12);
-		if (Model* model = models->FindModel(name)) {
+		if (CG2::Engine::Model* model = models->FindModel(name)) {
 			model->SetTextureFilePath("resources/white1x1.png");
 			model->SetEnableLighting(false);
 			model->SetColor(color);
@@ -68,13 +68,13 @@ namespace {
 		// 十分に接近した後、目標が弾の後方へ回ったら回避成功として追尾を終了する。
 		// 敵は横移動で回避できる一方、弾が反転して周回し続けることはない。
 		return distanceToTarget < kTargetPassedDistance &&
-			MyMath::Dot(currentDirection, desiredDirection) < kTargetBehindDotThreshold;
+			CG2::Engine::MyMath::Dot(currentDirection, desiredDirection) < kTargetBehindDotThreshold;
 	}
 
 }
 
 void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, MissileType type, const MissileTuning &tuning,
-    ParticleManager* pManager, const Enemy* target, const Vector3* targetPoint) {
+    CG2::Engine::ParticleManager* pManager, const Enemy* target, const Vector3* targetPoint) {
 	type_ = type;
 	tuning_ = tuning;
 	particleManager_ = pManager;
@@ -85,8 +85,8 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 		targetPoint_ = *targetPoint;
 	}
 
-	object_ = std::make_unique<Object3d>();
-	object_->Initialize(Object3dCommon::GetInstance());
+	object_ = std::make_unique<CG2::Engine::Object3d>();
+	object_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	beamSheath_.reset();
 	beamGlow_.reset();
 	if (type_ == MissileType::Normal) {
@@ -94,11 +94,11 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 		PrepareBeamModel(kBeamSheathModel, { 0.12f, 1.0f, 0.72f, 0.42f });
 		PrepareBeamModel(kBeamGlowModel, { 0.05f, 0.70f, 0.85f, 0.14f });
 		object_->SetModel(kBeamCoreModel);
-		beamSheath_ = std::make_unique<Object3d>();
-		beamSheath_->Initialize(Object3dCommon::GetInstance());
+		beamSheath_ = std::make_unique<CG2::Engine::Object3d>();
+		beamSheath_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		beamSheath_->SetModel(kBeamSheathModel);
-		beamGlow_ = std::make_unique<Object3d>();
-		beamGlow_->Initialize(Object3dCommon::GetInstance());
+		beamGlow_ = std::make_unique<CG2::Engine::Object3d>();
+		beamGlow_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		beamGlow_->SetModel(kBeamGlowModel);
 	} else {
 		// ホーミング弾は専用のミサイルモデルを使う。読み込みはシーン初期化時に行う。
@@ -125,10 +125,10 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 		}
 		if (target_ && !target_->IsDead() && tuning_.launchForwardBeforeHoming) {
 			const Vector3 targetPosition = hasTargetPoint_ ? targetPoint_ : target_->GetAimPosition();
-			hasSeenTargetAhead_ = MyMath::Dot(forward, NormalizeOr(Subtract(targetPosition, position_), forward)) > 0.2f;
+			hasSeenTargetAhead_ = CG2::Engine::MyMath::Dot(forward, NormalizeOr(Subtract(targetPosition, position_), forward)) > 0.2f;
 		}
-		Vector3 right = NormalizeOr(MyMath::Cross(forward, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
-		Vector3 up = NormalizeOr(MyMath::Cross(right, forward), { 0.0f, 1.0f, 0.0f });
+		Vector3 right = NormalizeOr(CG2::Engine::MyMath::Cross(forward, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
+		Vector3 up = NormalizeOr(CG2::Engine::MyMath::Cross(right, forward), { 0.0f, 1.0f, 0.0f });
 		float spreadX = ((float)(rand() % 100) / 100.0f - 0.5f) * 2.0f;
 		float spreadY = ((float)(rand() % 100) / 100.0f - 0.5f) * 2.0f;
 		velocity_ = Add(velocity_, Scale(right, spreadX * 0.2f));
@@ -146,7 +146,7 @@ void Missile::Initialize(const Vector3 &position, const Vector3 &velocity, Missi
 	UpdateModel();
 }
 
-void Missile::Update(Camera *camera) {
+void Missile::Update(CG2::Engine::Camera *camera) {
 	if (isDead_) return;
 
 	// 回避中に狙われていた誘導弾は追尾を失い、その敵を再捕捉しない。
@@ -213,7 +213,7 @@ void Missile::Update(Camera *camera) {
 			Vector3 desiredDirection = NormalizeOr(toTarget, { 0.0f, 0.0f, 1.0f });
 			Vector3 currentDirection = NormalizeOr(velocity_, desiredDirection);
 
-			if (MyMath::Dot(currentDirection, desiredDirection) > 0.2f) {
+			if (CG2::Engine::MyMath::Dot(currentDirection, desiredDirection) > 0.2f) {
 				hasSeenTargetAhead_ = true;
 			}
 			if (hasSeenTargetAhead_ && HasPassedTarget(currentDirection, desiredDirection, distToTarget)) {
@@ -232,11 +232,11 @@ void Missile::Update(Camera *camera) {
 
 				Vector3 homingDirection = BlendDirection(currentDirection, desiredDirection, std::clamp(actualHomingStrength, 0.0f, 1.0f));
 
-				Vector3 rightVec = NormalizeOr(MyMath::Cross(homingDirection, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
+				Vector3 rightVec = NormalizeOr(CG2::Engine::MyMath::Cross(homingDirection, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
 				if (LengthSq(rightVec) < 0.001f) {
 					rightVec = { 1.0f, 0.0f, 0.0f };
 				}
-				Vector3 upVec = NormalizeOr(MyMath::Cross(rightVec, homingDirection), { 0.0f, 1.0f, 0.0f });
+				Vector3 upVec = NormalizeOr(CG2::Engine::MyMath::Cross(rightVec, homingDirection), { 0.0f, 1.0f, 0.0f });
 
 				float time = (float)(tuning_.lifeTime - lifeTimer_);
 				float theta = time * spiralSpeed_ + phaseOffset_;
@@ -257,9 +257,9 @@ void Missile::Update(Camera *camera) {
 			}
 		} else {
 			Vector3 currentDirection = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
-			Vector3 rightVec = NormalizeOr(MyMath::Cross(currentDirection, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
+			Vector3 rightVec = NormalizeOr(CG2::Engine::MyMath::Cross(currentDirection, { 0.0f, 1.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
 			if (LengthSq(rightVec) < 0.001f) rightVec = { 1.0f, 0.0f, 0.0f };
-			Vector3 upVec = NormalizeOr(MyMath::Cross(rightVec, currentDirection), { 0.0f, 1.0f, 0.0f });
+			Vector3 upVec = NormalizeOr(CG2::Engine::MyMath::Cross(rightVec, currentDirection), { 0.0f, 1.0f, 0.0f });
 
 			float time = (float)(tuning_.lifeTime - lifeTimer_);
 			float theta = time * spiralSpeed_ + phaseOffset_;
@@ -304,18 +304,18 @@ void Missile::Update(Camera *camera) {
 	}
 }
 
-void Missile::UpdateModel(Camera *camera) {
+void Missile::UpdateModel(CG2::Engine::Camera *camera) {
 	if (type_ == MissileType::Normal && object_) {
 		const Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
-		const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
-		const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
-		const Quaternion rotation = MyMath::Normalize(MyMath::Multiply(yaw, pitch));
+		const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
+		const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+		const Quaternion rotation = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(yaw, pitch));
 		const float radius = std::clamp(tuning_.scale * 0.18f, 0.015f, 0.15f);
 		const float fullLength = std::clamp(tuning_.scale * 8.0f, 0.4f, 6.0f);
 		// 弾の先端=当たり判定中心。発射直後に後端が銃口より手前へ伸びないよう制限する。
 		const float halfLength = (std::min)(fullLength, travelledDistance_ + radius * 2.0f) * 0.5f;
 		const Vector3 center = Add(position_, Scale(forward, -halfLength));
-		const auto updateLayer = [&](Object3d* layer, float widthMultiplier) {
+		const auto updateLayer = [&](CG2::Engine::Object3d* layer, float widthMultiplier) {
 			if (!layer) return;
 			layer->SetScale({ radius * widthMultiplier, radius * widthMultiplier, halfLength });
 			layer->SetQuaternionRotate(rotation);
@@ -330,15 +330,15 @@ void Missile::UpdateModel(Camera *camera) {
 	if (object_) {
 		// OBJ は +Z を機首にしているため、飛行ベクトルへ合わせて回転させる。
 		const Vector3 forward = NormalizeOr(velocity_, { 0.0f, 0.0f, 1.0f });
-		const Quaternion yaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
-		const Quaternion pitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
-		object_->SetQuaternionRotate(MyMath::Normalize(MyMath::Multiply(yaw, pitch)));
+		const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, std::atan2(forward.x, forward.z));
+		const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+		object_->SetQuaternionRotate(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(yaw, pitch)));
 		object_->SetTranslate(position_);
 		object_->Update(camera);
 	}
 }
 
-void Missile::Draw(Camera* camera) {
+void Missile::Draw(CG2::Engine::Camera* camera) {
 	if (isDead_) return;
 	UpdateModel(camera);
 
@@ -347,7 +347,7 @@ void Missile::Draw(Camera* camera) {
 	}
 }
 
-void Missile::DrawEffects(Camera* camera) {
+void Missile::DrawEffects(CG2::Engine::Camera* camera) {
 	if (isDead_ || type_ != MissileType::Normal) return;
 	UpdateModel(camera);
 	// 呼び出し元が深度テストあり・深度書込なしの加算パスを設定する。

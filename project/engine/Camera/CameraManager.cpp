@@ -1,6 +1,8 @@
 #include "CameraManager.h"
 #include <cassert>
 
+namespace CG2::Engine {
+
 void CameraManager::Initialize() {
 	activeIndex_ = 0;
 }
@@ -13,7 +15,7 @@ void CameraManager::Update() {
 }
 
 
-void CameraManager::AddCamera(std::shared_ptr<Camera> camera) {
+void CameraManager::AddCamera(std::unique_ptr<CG2::Engine::Camera> camera) {
 	if (!camera) {
 		return;
 	}
@@ -27,3 +29,5 @@ void CameraManager::SetActiveCamera(size_t index) {
 	}
 	activeIndex_ = index;
 }
+
+} // namespace CG2::Engine

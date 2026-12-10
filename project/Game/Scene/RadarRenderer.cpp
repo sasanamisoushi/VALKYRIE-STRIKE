@@ -21,14 +21,14 @@
 
 namespace {
 bool GetOverlayBounds(float& minX, float& minY, float& maxX, float& maxY) {
-	if (ImGuiManager::IsVisible() && FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
+	if (CG2::Engine::ImGuiManager::IsVisible() && CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
 		return true;
 	}
 
 	minX = 0.0f;
 	minY = 0.0f;
-	maxX = static_cast<float>(WinApp::GetClientWidth());
-	maxY = static_cast<float>(WinApp::GetClientHeight());
+	maxX = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	maxY = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	return maxX > minX && maxY > minY;
 }
 }
@@ -36,18 +36,18 @@ bool GetOverlayBounds(float& minX, float& minY, float& maxX, float& maxY) {
 void RadarRenderer::Initialize() {
 	sweepAngle_ = 0.0f;
 
-	TextureManager::GetInstance()->LoadTexture("resources/radar_frame.png");
-	frameSprite_ = std::make_unique<Sprite>();
-	frameSprite_->Initialize(SpriteCommon::GetInstance(), "resources/radar_frame.png");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture("resources/radar_frame.png");
+	frameSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	frameSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/radar_frame.png");
 	frameSprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
-	sweepSprite_ = std::make_unique<Sprite>();
-	sweepSprite_->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+	sweepSprite_ = std::make_unique<CG2::Engine::Sprite>();
+	sweepSprite_->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 	sweepSprite_->SetAnchorPoint({ 0.0f, 0.5f });
 
 	for (auto& blipSprite : blipSprites_) {
-		blipSprite = std::make_unique<Sprite>();
-		blipSprite->Initialize(SpriteCommon::GetInstance(), "resources/white1x1.png");
+		blipSprite = std::make_unique<CG2::Engine::Sprite>();
+		blipSprite->Initialize(CG2::Engine::SpriteCommon::GetInstance(), "resources/white1x1.png");
 		blipSprite->SetAnchorPoint({ 0.5f, 0.5f });
 	}
 }
@@ -67,7 +67,7 @@ void RadarRenderer::DrawAltitudeSpriteElement(const Vector2& position, const Vec
 
 void RadarRenderer::Draw(
 	const Player* player,
-	ObjectView<const Enemy> enemies,
+	CG2::Engine::ObjectView<const Enemy> enemies,
 	const Enemy* lockedEnemy,
 	const MultiLockChargeState& multiLockChargeState,
 	const MissileManager* missileManager) {
@@ -76,8 +76,8 @@ void RadarRenderer::Draw(
 	}
 
 	constexpr float kRadarRange = 250.0f;
-	const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float screenWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float screenHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	const float radarSize = (std::min)(230.0f, screenHeight * 0.30f);
 	const float radarRadius = radarSize * 0.39f;
 	const Vector2 radarCenter = {
@@ -111,7 +111,7 @@ void RadarRenderer::Draw(
 		// 枠もマーカーと同じ描画先・座標変換に統一する。
 		radarDrawList->PushClipRect(ImVec2(radarOverlayMinX, radarOverlayMinY),
 			ImVec2(radarOverlayMinX + radarOverlayWidth, radarOverlayMinY + radarOverlayHeight), true);
-		radarDrawList->AddImage((ImTextureID)TextureManager::GetInstance()->GetSrvHandleGPU("resources/radar_frame.png").ptr,
+		radarDrawList->AddImage((ImTextureID)CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU("resources/radar_frame.png").ptr,
 			toRadarOverlay({ radarCenter.x - radarSize * 0.5f, radarCenter.y - radarSize * 0.5f }),
 			toRadarOverlay({ radarCenter.x + radarSize * 0.5f, radarCenter.y + radarSize * 0.5f }),
 			ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, 245));
@@ -219,7 +219,7 @@ void RadarRenderer::Draw(
 			? kRadarRange / distance
 			: 1.0f;
 
-		Sprite* blip = blipSprites_[blipIndex++].get();
+		CG2::Engine::Sprite* blip = blipSprites_[blipIndex++].get();
 		blip->SetPosition({
 			radarCenter.x + (localRight * positionScale / kRadarRange) * radarRadius,
 			radarCenter.y - (localForward * positionScale / kRadarRange) * radarRadius

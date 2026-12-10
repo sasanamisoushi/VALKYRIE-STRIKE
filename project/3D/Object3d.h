@@ -13,6 +13,8 @@
 #include "engine/Camera/Camera.h"
 #include <memory>
 
+namespace CG2::Engine {
+
 class Object3dCommon;
 
 struct TransformationMatrix {
@@ -58,7 +60,7 @@ public:
 	void Initialize(Object3dCommon *object3dCommon);
 
 	//更新
-	void Update(Camera* renderCamera = nullptr);
+	void Update(CG2::Engine::Camera* renderCamera = nullptr);
 
 	//描画
 	void Draw();
@@ -81,7 +83,7 @@ public:
 	void SetScale(const Vector3 &scale) { this->transform.scale = scale; }
 	void SetRotate(const Vector3 &rotate) { this->transform.rotate = rotate; this->useQuaternion_ = false; }
 	void SetTranslate(const Vector3 &translate) { this->transform.translate = translate; }
-	void SetCamera(Camera *camera) { this->camera = camera; }
+	void SetCamera(CG2::Engine::Camera *camera) { this->camera = camera; }
 	void SetQuaternionRotate(const Quaternion& q) { this->quaternionRotate_ = q; this->useQuaternion_ = true; }
 	void SetEnvironmentMapEnabled(bool enabled) {
 		if (envMapParamData_) {
@@ -147,7 +149,7 @@ private:
 	Model *model = nullptr;
 
 	//カメラ
-	Camera *camera = nullptr;
+	CG2::Engine::Camera *camera = nullptr;
 
 	// カメラ用リソースとマップ用ポインタ
 	Microsoft::WRL::ComPtr<ID3D12Resource> cameraResource;
@@ -163,3 +165,5 @@ private:
 	// 通常オブジェクトは霧を使わない。遠景の湖面・山並みだけが明示的に有効化する。
 	bool fogEnabled_ = false;
 };
+
+} // namespace CG2::Engine

@@ -76,7 +76,7 @@ public:
 	const GameplayBalanceSettings& Get() const { return settings_; }
 
 	void CaptureDefaults(Player* player);
-	void Set(GameplayBalanceSettings settings, Player* player, GameplayBalanceMissileSettings* missileSettings = nullptr);
+	void Set(const GameplayBalanceSettings& settings, Player* player, GameplayBalanceMissileSettings* missileSettings = nullptr);
 	void Apply(Player* player, GameplayBalanceMissileSettings* missileSettings = nullptr);
 	bool Load(const std::string& filePath, Player* player, GameplayBalanceMissileSettings* missileSettings = nullptr);
 	bool Save(const std::string& filePath, const GameplayBalanceMissileSettings* missileSettings = nullptr) const;

@@ -5,7 +5,7 @@
 
 //Windowsアプリでのエントリーポイント(main関数)
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
-	D3DResourceLeakChecker leakCheck;
+	CG2::Engine::D3DResourceLeakChecker leakCheck;
 
 	// ゲーム本体の生成
 	std::unique_ptr<Game> game = std::make_unique<Game>();

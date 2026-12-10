@@ -40,7 +40,7 @@ Vector3 ScaleVector3(const Vector3& v, float scale) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& v, const Vector3& fallback) {
-	const float len = MyMath::Length(v);
+	const float len = CG2::Engine::MyMath::Length(v);
 	if (len <= 0.0001f) {
 		return fallback;
 	}
@@ -62,7 +62,7 @@ bool GetTriangleY(const Vector3& p0, const Vector3& p1, const Vector3& p2, float
 	return true;
 }
 
-bool SampleGroundBelow(ObjectView<const Obstacle> obstacles, const Vector3& playerPosition,
+bool SampleGroundBelow(CG2::Engine::ObjectView<const Obstacle> obstacles, const Vector3& playerPosition,
 	float& outGroundY) {
 	Sphere probe{};
 	probe.center = playerPosition;
@@ -95,20 +95,20 @@ bool SampleGroundBelow(ObjectView<const Obstacle> obstacles, const Vector3& play
 } // namespace
 
 void PlayerFlightEffectController::UpdatePostEffect(const Player* player, DamageFeedbackState& damageFeedbackState) const {
-	if (!PostEffect::GetInstance()) {
+	if (!CG2::Engine::PostEffect::GetInstance()) {
 		return;
 	}
 
 	bool isBoosting = false;
 	if (player && player->GetCurrentMode() == PlayerMode::Fighter) {
 		const float maxSpeed = player->GetModeParams(PlayerMode::Fighter).maxMoveSpeed;
-		const float speed = MyMath::Length(player->GetVelocity());
+		const float speed = CG2::Engine::MyMath::Length(player->GetVelocity());
 		if (speed > maxSpeed * 1.5f) {
 			isBoosting = true;
 			const float effectProgress = std::clamp((speed - maxSpeed * 1.5f) / (maxSpeed * 3.0f - maxSpeed * 1.5f), 0.0f, 1.0f);
 			const float vignetteRadius = 0.5f - 0.1f * effectProgress;
 			// 加速中は爆発・トレイルと重なりやすいため、軽量なビネットだけを使う。
-			PostEffect::GetInstance()->SetVignette(vignetteRadius, 0.4f);
+			CG2::Engine::PostEffect::GetInstance()->SetVignette(vignetteRadius, 0.4f);
 		}
 	}
 
@@ -117,9 +117,9 @@ void PlayerFlightEffectController::UpdatePostEffect(const Player* player, Damage
 	}
 
 	if (damageFeedbackState.ConsumeEffectFrame()) {
-		PostEffect::GetInstance()->SetEffectType(13); // Fold Wave
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(13); // Fold Wave
 	} else if (!isBoosting) {
-		PostEffect::GetInstance()->SetEffectType(0); // 0: Normal
+		CG2::Engine::PostEffect::GetInstance()->SetEffectType(0); // 0: Normal
 	}
 }
 
@@ -149,7 +149,7 @@ void PlayerFlightEffectController::EmitLowAltitudeSpeedRush(const PlayerFlightEf
 	}
 
 	const float fighterMaxSpeed = (std::max)(0.01f, context.player->GetModeParams(PlayerMode::Fighter).maxMoveSpeed);
-	const float speedRatio = MyMath::Length(context.player->GetVelocity()) / fighterMaxSpeed;
+	const float speedRatio = CG2::Engine::MyMath::Length(context.player->GetVelocity()) / fighterMaxSpeed;
 	const bool isFighter = context.player->GetCurrentMode() == PlayerMode::Fighter;
 	const bool manualBoost = context.player->IsBoosting() && speedRatio > 1.0f;
 	const bool isBoosting = isFighter && !context.player->IsDead() && !context.player->IsSpecialAttackActive() &&
@@ -225,7 +225,7 @@ void PlayerFlightEffectController::EmitLowAltitudeSpeedRush(const PlayerFlightEf
 		}
 		const Vector3 spawnPosition = AddVector3(context.activeCamera->GetTranslate(), AddVector3(
 			ScaleVector3(forward, depth), AddVector3(ScaleVector3(right, side), ScaleVector3(up, height))));
-		ParticleManager::CustomParticleParams streak{};
+		CG2::Engine::ParticleManager::CustomParticleParams streak{};
 		streak.position = spawnPosition;
 		streak.velocity = ScaleVector3(backward, rush.speedRushParticleSpeed * (0.75f + intensity * 0.55f) * (1.0f + 0.45f * boost));
 		streak.color = { 0.80f - 0.08f * boost, 0.88f + 0.10f * boost, 1.0f,
@@ -261,7 +261,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 		return;
 	}
 
-	const float playerSpeed = MyMath::Length(context.player->GetVelocity());
+	const float playerSpeed = CG2::Engine::MyMath::Length(context.player->GetVelocity());
 	const float maxSpeed = (std::max)(0.01f, context.player->GetModeParams(context.player->GetCurrentMode()).maxMoveSpeed);
 	const float rawSpeedRatio = playerSpeed / maxSpeed;
 	const float speedFactor = std::clamp(rawSpeedRatio, 0.0f, 1.0f);
@@ -324,7 +324,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 		const float startScale = RandomRange(0.55f, 1.05f) * (0.65f + heightFactor * 0.50f) * dust.lowAltitudeDustScaleMultiplier;
 		const float tone = RandomRange(0.90f, 1.12f);
 
-		ParticleManager::CustomParticleParams params{};
+		CG2::Engine::ParticleManager::CustomParticleParams params{};
 		params.position = AddVector3(groundHitPos, AddVector3(
 			ScaleVector3(rightDir, sideSign * RandomRange(0.4f, 1.4f)),
 			ScaleVector3(backDir, RandomRange(0.0f, 0.9f))));
@@ -358,7 +358,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 		const float tone = RandomRange(0.88f, 1.10f);
 		const float lateralOffset = RandomRange(-1.4f, 1.4f);
 
-		ParticleManager::CustomParticleParams params{};
+		CG2::Engine::ParticleManager::CustomParticleParams params{};
 		params.position = AddVector3(groundHitPos, AddVector3(
 			ScaleVector3(backDir, RandomRange(0.8f, 2.3f)),
 			ScaleVector3(rightDir, lateralOffset)));
@@ -399,7 +399,7 @@ void PlayerFlightEffectController::EmitLowAltitudeDownwash(const PlayerFlightEff
 		const float pebbleScale = RandomRange(0.055f, 0.145f) * dust.lowAltitudeDustScaleMultiplier;
 		const float tone = RandomRange(0.75f, 1.15f);
 
-		ParticleManager::CustomParticleParams params{};
+		CG2::Engine::ParticleManager::CustomParticleParams params{};
 		params.position = AddVector3(groundHitPos, AddVector3(
 			ScaleVector3(rightDir, RandomRange(-1.3f, 1.3f)),
 			ScaleVector3(backDir, RandomRange(-0.2f, 0.8f))));

@@ -2,6 +2,8 @@
 #include "engine/Resource/TextureManager.h"
 #include <cassert>
 
+namespace CG2::Engine {
+
 void Skybox::Initialize(const std::string &textureFilePath) {
     skyboxCommon_ = SkyboxCommon::GetInstance();
     textureFilePath_ = textureFilePath;
@@ -10,13 +12,13 @@ void Skybox::Initialize(const std::string &textureFilePath) {
     math_ = std::make_unique<MyMath>();
 
     // テクスチャのロード（前回のTextureManagerの拡張が前提）
-    TextureManager::GetInstance()->LoadTexture(textureFilePath_);
+    CG2::Engine::TextureManager::GetInstance()->LoadTexture(textureFilePath_);
 
     CreateVertexData();
     CreateConstBuffer();
 }
 
-void Skybox::Update(Camera *camera) {
+void Skybox::Update(CG2::Engine::Camera *camera) {
     // カメラの行列を定数バッファに書き込む
     // ※VS側で平行移動を消す処理を入れているため、ここではそのまま渡してOK
     constMap_->view = camera->GetViewMatrix();
@@ -36,7 +38,7 @@ void Skybox::Draw() {
     commandList->SetGraphicsRootConstantBufferView(0, constBuffer_->GetGPUVirtualAddress());
 
     // 4. テクスチャセット (t0: TextureCube)
-    commandList->SetGraphicsRootDescriptorTable(1, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+    commandList->SetGraphicsRootDescriptorTable(1, CG2::Engine::TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 
     // 5. 描画（36頂点）
     commandList->DrawInstanced(36, 1, 0, 0);
@@ -83,3 +85,5 @@ void Skybox::CreateConstBuffer() {
     constBuffer_ = skyboxCommon_->GetDxCommon()->CreateBufferResource(sizeof(ConstBufferDataViewProjection));
     constBuffer_->Map(0, nullptr, reinterpret_cast<void **>(&constMap_));
 }
+
+} // namespace CG2::Engine

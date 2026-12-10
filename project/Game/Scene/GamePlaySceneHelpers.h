@@ -128,7 +128,7 @@ namespace {
 	}
 
 	Vector3 EulerFromQuaternionXYZ(const Quaternion &quaternion) {
-		const Matrix4x4 matrix = MyMath::MakeRotateMatrix(MyMath::Normalize(quaternion));
+		const Matrix4x4 matrix = CG2::Engine::MyMath::MakeRotateMatrix(CG2::Engine::MyMath::Normalize(quaternion));
 		const float sinY = std::clamp(-matrix.m[0][2], -1.0f, 1.0f);
 		const float y = std::asin(sinY);
 		const float cosY = std::cos(y);
@@ -258,14 +258,14 @@ namespace {
 		const float pitch = std::asin(clampedY);
 		const float yaw = std::atan2(normalizedForward.x, normalizedForward.z);
 
-		Quaternion qPitch = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-		Quaternion qYaw = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-		return MyMath::Normalize(MyMath::Multiply(qYaw, qPitch));
+		Quaternion qPitch = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+		Quaternion qYaw = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+		return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qYaw, qPitch));
 	}
 
 	bool IsImGuiKeyboardCaptureActive() {
 #ifdef ENABLE_IMGUI
-		if (!ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
+		if (!CG2::Engine::ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
 			return false;
 		}
 
@@ -278,7 +278,7 @@ namespace {
 
 	bool IsImGuiMouseCaptureActive() {
 #ifdef ENABLE_IMGUI
-		if (!ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
+		if (!CG2::Engine::ImGuiManager::IsVisible() || ImGui::GetCurrentContext() == nullptr) {
 			return false;
 		}
 
@@ -286,7 +286,7 @@ namespace {
 		// Game View 上の Image は ImGui の項目だが、ゲームへの入力対象でもある。
 		// ここをUI操作扱いにすると、ゲーム画面をクリックしても射撃できなくなる。
 		Vector2 gameViewMousePosition;
-		if (FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, gameViewMousePosition)) {
+		if (CG2::Engine::FlyCamera::GetGameViewMousePos(io.MousePos.x, io.MousePos.y, gameViewMousePosition)) {
 			return false;
 		}
 		return io.WantCaptureMouse || ImGui::IsAnyItemHovered() || ImGui::IsAnyItemActive();
@@ -296,18 +296,18 @@ namespace {
 	}
 
 	bool GetOverlayBounds(float &minX, float &minY, float &maxX, float &maxY) {
-		if (FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
+		if (CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
 			return true;
 		}
 
 		minX = 0.0f;
 		minY = 0.0f;
-		maxX = static_cast<float>(WinApp::GetClientWidth());
-		maxY = static_cast<float>(WinApp::GetClientHeight());
+		maxX = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		maxY = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 		return maxX > minX && maxY > minY;
 	}
 
-	void DrawLockOnOverlaySprite(const Enemy *target, const Matrix4x4 &viewProjectionMatrix, Sprite* lockOnReticleSprite_, bool isJammed = false, bool isFighterLockDanger = false, const Vector3* targetPoint = nullptr, float targetRadius = 0.0f) {
+	void DrawLockOnOverlaySprite(const Enemy *target, const Matrix4x4 &viewProjectionMatrix, CG2::Engine::Sprite* lockOnReticleSprite_, bool isJammed = false, bool isFighterLockDanger = false, const Vector3* targetPoint = nullptr, float targetRadius = 0.0f) {
 		if (!target) {
 			return;
 		}
@@ -330,7 +330,7 @@ namespace {
 		const float width = maxX - minX;
 		const float height = maxY - minY;
 
-		Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+		Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 		if (screenPosition.z < 0.0f || screenPosition.z > 1.0f) {
 			return;
 		}
@@ -339,8 +339,8 @@ namespace {
 			return;
 		}
 
-		float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-		float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
+		float winAppWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		float winAppHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 
 		float spriteX = screenPosition.x * winAppWidth / width;
 		float spriteY = screenPosition.y * winAppHeight / height;
@@ -366,7 +366,7 @@ namespace {
 
 
 
-	void DrawAimCursorOverlaySprite(Sprite* aimCursorSprite_, bool isJammed = false,
+	void DrawAimCursorOverlaySprite(CG2::Engine::Sprite* aimCursorSprite_, bool isJammed = false,
 		float opacity = 220.0f / 255.0f, float size = 44.0f) {
 		float minX = 0.0f;
 		float minY = 0.0f;
@@ -376,8 +376,8 @@ namespace {
 			return;
 		}
 
-		float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-		float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
+		float winAppWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+		float winAppHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 
 		float width = maxX - minX;
 		float height = maxY - minY;
@@ -402,7 +402,7 @@ namespace {
 	}
 
 	// ガウォークの非ロック時は、隠したOSカーソルと同じ位置へゲーム内照準を描く。
-	void DrawMouseAimCursorOverlaySprite(Sprite* aimCursorSprite_, bool isJammed = false) {
+	void DrawMouseAimCursorOverlaySprite(CG2::Engine::Sprite* aimCursorSprite_, bool isJammed = false) {
 		if (!aimCursorSprite_) {
 			return;
 		}
@@ -418,7 +418,7 @@ namespace {
 		const float width = maxX - minX;
 		const float height = maxY - minY;
 		POINT mousePosition{};
-		if (!Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
+		if (!CG2::Engine::Input::GetInstance()->GetMouseClientPosition(mousePosition)) {
 			DrawAimCursorOverlaySprite(aimCursorSprite_, isJammed, 0.32f, 30.0f);
 			return;
 		}
@@ -431,7 +431,7 @@ namespace {
 		}
 
 		const float aspectScaleX = (height / width) *
-			(static_cast<float>(WinApp::GetClientWidth()) / static_cast<float>(WinApp::GetClientHeight()));
+			(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 		aimCursorSprite_->SetPosition({ spriteX, spriteY });
 		aimCursorSprite_->SetSize({ 36.0f * aspectScaleX, 36.0f });
 		aimCursorSprite_->SetColor({ 0.35f, 0.92f, 1.0f, 0.90f });
@@ -442,7 +442,7 @@ namespace {
 	// ガウォーク時は、照準の中心ではなく狙っている敵（または画面端の方向）へ
 	// 小さな追従カーソルを置く。ロックオン枠とは役割を分け、狙いの向きを示す。
 	void DrawTargetTrackingCursorOverlaySprite(const Enemy* target, const Matrix4x4& viewProjectionMatrix,
-		Sprite* aimCursorSprite_, bool isJammed = false, const Vector3* targetPoint = nullptr) {
+		CG2::Engine::Sprite* aimCursorSprite_, bool isJammed = false, const Vector3* targetPoint = nullptr) {
 		if (!target || !aimCursorSprite_) {
 			return;
 		}
@@ -458,7 +458,7 @@ namespace {
 		const float width = maxX - minX;
 		const float height = maxY - minY;
 		const Vector3 worldPosition = targetPoint ? *targetPoint : target->GetAimPosition();
-		Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+		Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 		if (screenPosition.z < 0.0f) {
 			return;
 		}
@@ -466,15 +466,15 @@ namespace {
 		// 画面外の対象も端に止め、プレイヤーが追うべき方向を示す。
 		screenPosition.x = std::clamp(screenPosition.x, 22.0f, width - 22.0f);
 		screenPosition.y = std::clamp(screenPosition.y, 22.0f, height - 22.0f);
-		float spriteX = screenPosition.x * static_cast<float>(WinApp::GetClientWidth()) / width;
-		float spriteY = screenPosition.y * static_cast<float>(WinApp::GetClientHeight()) / height;
+		float spriteX = screenPosition.x * static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / width;
+		float spriteY = screenPosition.y * static_cast<float>(CG2::Engine::WinApp::GetClientHeight()) / height;
 		if (isJammed) {
 			spriteX += (rand() % 11 - 5) * 1.5f;
 			spriteY += (rand() % 11 - 5) * 1.5f;
 		}
 
 		const float aspectScaleX = (height / width) *
-			(static_cast<float>(WinApp::GetClientWidth()) / static_cast<float>(WinApp::GetClientHeight()));
+			(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 		aimCursorSprite_->SetPosition({ spriteX, spriteY });
 		aimCursorSprite_->SetSize({ 32.0f * aspectScaleX, 32.0f });
 		aimCursorSprite_->SetColor({ 0.35f, 0.92f, 1.0f, 0.90f });

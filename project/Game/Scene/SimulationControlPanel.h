@@ -40,7 +40,7 @@ class SimulationControlPanel {
 public:
 	void DrawEditorToolbar(const EditorToolbarContext& context);
 	void DrawCategorySidebar(const char* const* categories, int categoryCount, int& selectedCategory) const;
-	void DrawDebugDisplayControls(DebugDisplayControlsContext context) const;
+	void DrawDebugDisplayControls(const DebugDisplayControlsContext& context) const;
 
 private:
 	int selectedSceneIndex_ = 1;

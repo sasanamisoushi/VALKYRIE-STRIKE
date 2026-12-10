@@ -1,6 +1,8 @@
 #pragma once
 #include <list>
 #include "Collider.h"
+namespace CG2::Engine {
+
 class CollisionManager {
 public:
     // リストをリセットする（毎フレームの最初などに呼ぶ）
@@ -16,4 +18,6 @@ private:
     // 登録されたすべてのコライダー
     std::list<Collider *> colliders_;
 };
+
+} // namespace CG2::Engine
 

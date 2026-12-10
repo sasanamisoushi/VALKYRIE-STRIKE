@@ -1,5 +1,5 @@
 #include "StageLoader.h"
-#include "StageValidation.h"
+#include "engine/Utility/StageValidation.h"
 #include "externals/json.hpp"
 #include "3D/ModelManager.h"
 #include "Game/enemy/Enemy.h"
@@ -7,12 +7,67 @@
 #include "Game/obstacle/Obstacle.h"
 #include "Game/Player/Player.h"
 #include <Windows.h>
+#include <cmath>
+#include <cstdint>
 #include <fstream>
+#include <limits>
 #include <unordered_map>
 
 using json = nlohmann::json;
 
 namespace {
+
+bool TryReadVector3(const json& value, Vector3& result) {
+	if (!value.is_array() || value.size() < 3 ||
+		!value[0].is_number() || !value[1].is_number() || !value[2].is_number()) {
+		return false;
+	}
+	const Vector3 parsed{ value[0].get<float>(), value[1].get<float>(), value[2].get<float>() };
+	if (!std::isfinite(parsed.x) || !std::isfinite(parsed.y) || !std::isfinite(parsed.z)) {
+		return false;
+	}
+	result = parsed;
+	return true;
+}
+
+std::string ReadStringOrDefault(const json& object, const char* key, const char* fallback) {
+	if (object.is_object() && object.contains(key) && object[key].is_string()) {
+		return object[key].get<std::string>();
+	}
+	return fallback;
+}
+
+bool ReadBoolOrDefault(const json& object, const char* key, bool fallback) {
+	if (object.is_object() && object.contains(key) && object[key].is_boolean()) {
+		return object[key].get<bool>();
+	}
+	return fallback;
+}
+
+float ReadFloatOrDefault(const json& object, const char* key, float fallback) {
+	if (object.is_object() && object.contains(key) && object[key].is_number()) {
+		const float value = object[key].get<float>();
+		if (std::isfinite(value)) {
+			return value;
+		}
+	}
+	return fallback;
+}
+
+int ReadNonNegativeIntOrDefault(const json& object, const char* key, int fallback) {
+	if (!object.is_object() || !object.contains(key) || !object[key].is_number_integer()) {
+		return fallback;
+	}
+	const json& value = object[key];
+	if (value.is_number_unsigned()) {
+		const uint64_t number = value.get<uint64_t>();
+		return number <= static_cast<uint64_t>((std::numeric_limits<int>::max)())
+			? static_cast<int>(number) : fallback;
+	}
+	const int64_t number = value.get<int64_t>();
+	return number >= 0 && number <= (std::numeric_limits<int>::max)()
+		? static_cast<int>(number) : fallback;
+}
 
 std::wstring Utf8ToWide(const std::string& text) {
 	if (text.empty()) {
@@ -32,11 +87,11 @@ std::wstring Utf8ToWide(const std::string& text) {
 	return wideText;
 }
 
-Vector3 ToGamePosition(const json &point) {
+Vector3 ToGamePosition(const Vector3 &point) {
 	return {
-		point[0].get<float>(),
-		point[2].get<float>(),
-		point[1].get<float>()
+		point.x,
+		point.z,
+		point.y
 	};
 }
 
@@ -53,13 +108,14 @@ std::unordered_map<std::string, EnemyFlightPath> LoadFlightPaths(const json &roo
 		}
 
 		EnemyFlightPath path;
-		path.loop = pathData.value("loop", false);
-		path.speed = pathData.value("speed", 0.05f);
+		path.loop = ReadBoolOrDefault(pathData, "loop", false);
+		path.speed = ReadFloatOrDefault(pathData, "speed", 0.05f);
 
 		if (pathData.contains("points") && pathData["points"].is_array()) {
 			for (const auto &point : pathData["points"]) {
-				if (point.is_array() && point.size() == 3) {
-					path.points.push_back(ToGamePosition(point));
+				Vector3 position;
+				if (point.is_array() && point.size() == 3 && TryReadVector3(point, position)) {
+					path.points.push_back(ToGamePosition(position));
 				}
 			}
 		}
@@ -88,12 +144,15 @@ std::vector<std::string> SplitStringByComma(const std::string& str) {
 	std::string token = str.substr(start);
 	token.erase(0, token.find_first_not_of(" \t"));
 	token.erase(token.find_last_not_of(" \t") + 1);
+	if (!token.empty()) {
+		result.push_back(token);
+	}
 	return result;
 }
 
 EnemySpawnData BuildEnemySpawnData(const json &objData, const Vector3 &position, const Vector3 &rotation, const std::unordered_map<std::string, EnemyFlightPath> &paths) {
 	EnemySpawnData spawnData;
-	spawnData.name = objData.value("name", "UnknownEnemy");
+	spawnData.name = ReadStringOrDefault(objData, "name", "UnknownEnemy");
 	spawnData.position = position;
 	spawnData.rotation = rotation;
 
@@ -137,14 +196,11 @@ EnemySpawnData BuildEnemySpawnData(const json &objData, const Vector3 &position,
 	if (objData.contains("reinforcement") && objData["reinforcement"].is_object()) {
 		const auto &reinforcement = objData["reinforcement"];
 		parseInitialSpawnFlag(reinforcement);
-		spawnData.reinforcementTriggerName = reinforcement.value("trigger", "");
+		spawnData.reinforcementTriggerName = ReadStringOrDefault(reinforcement, "trigger", "");
 		spawnData.reinforcementTriggerNames = SplitStringByComma(spawnData.reinforcementTriggerName);
 		spawnData.remainingReinforcementTriggers = spawnData.reinforcementTriggerNames;
 		
-		spawnData.reinforcementDelayFrames = reinforcement.value("delay", 0);
-		if (spawnData.reinforcementDelayFrames < 0) {
-			spawnData.reinforcementDelayFrames = 0;
-		}
+		spawnData.reinforcementDelayFrames = ReadNonNegativeIntOrDefault(reinforcement, "delay", 0);
 	}
 
 	if (spawnData.isBoss) {
@@ -181,7 +237,7 @@ bool TryLoadModelFile(const std::string& modelFile) {
 		return false;
 	}
 
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	if (modelManager->FindModel(modelFile) != nullptr) {
 		return true;
 	}
@@ -254,14 +310,18 @@ bool StageLoader::LoadSceneJson(
 	std::list<std::unique_ptr<Enemy>> &enemies,
 	std::list<std::unique_ptr<Obstacle>> &obstacles,
 	Player *player,
-	std::vector<EnemySpawnData> *enemySpawns) {
+	std::vector<EnemySpawnData> *enemySpawns,
+	std::optional<StagePlayerSpawn> *playerSpawn) {
+	if (playerSpawn) {
+		playerSpawn->reset();
+	}
 	
 	// ファイルを開く
 	std::ifstream ifs(filePath);
 	if (!ifs.is_open()) {
 		OutputDebugStringA((" [StageLoader] File not found: " + filePath + "\n").c_str());
 #ifdef CG2_ENABLE_STAGE_VALIDATION
-		StageValidation::SetErrorReport(filePath, "scene.json が見つかりません: " + filePath);
+		CG2::Engine::StageValidation::SetErrorReport(filePath, "scene.json が見つかりません: " + filePath);
 #endif
 		return false;
 	}
@@ -274,15 +334,19 @@ bool StageLoader::LoadSceneJson(
 		std::string errorMsg = " [StageLoader] Parse error: " + std::string(e.what()) + "\n";
 		OutputDebugStringA(errorMsg.c_str());
 #ifdef CG2_ENABLE_STAGE_VALIDATION
-		StageValidation::SetErrorReport(filePath, "JSON の解析に失敗しました: " + std::string(e.what()));
+		CG2::Engine::StageValidation::SetErrorReport(filePath, "JSON の解析に失敗しました: " + std::string(e.what()));
 #endif
 		return false;
 	}
 
 #ifdef CG2_ENABLE_STAGE_VALIDATION
-	const StageValidation::Report &validationReport = StageValidation::ValidateSceneJson(root, filePath);
+	const CG2::Engine::StageValidation::Report &validationReport = CG2::Engine::StageValidation::ValidateSceneJson(root, filePath);
 	// バリデーションエラーがあってもゲーム用ロードは中断せず、全オブジェクト（地形・敵）を必ず生成・ロードする
 #endif
+	if (!root.is_object() || !root.contains("objects") || !root["objects"].is_array()) {
+		OutputDebugStringA((" [StageLoader] objects array is missing: " + filePath + "\n").c_str());
+		return false;
+	}
 
 	std::unordered_map<std::string, EnemyFlightPath> flightPaths = LoadFlightPaths(root);
 
@@ -290,16 +354,16 @@ bool StageLoader::LoadSceneJson(
 	if (root.contains("objects") && root["objects"].is_array()) {
 
 		for (auto &objData : root["objects"]) {
+			if (!objData.is_object()) {
+				continue;
+			}
 			auto readTransformVector = [](const json &transform, const char *key, const Vector3 &fallback) {
-				if (!transform.is_object() || !transform.contains(key) || !transform[key].is_array() || transform[key].size() < 3) {
+				if (!transform.is_object() || !transform.contains(key)) {
 					return fallback;
 				}
 
-				const json &value = transform[key];
-				if (!value[0].is_number() || !value[1].is_number() || !value[2].is_number()) {
-					return fallback;
-				}
-				return Vector3{ value[0].get<float>(), value[1].get<float>(), value[2].get<float>() };
+				Vector3 value;
+				return TryReadVector3(transform[key], value) ? value : fallback;
 			};
 
 			const json emptyTransform = json::object();
@@ -324,7 +388,7 @@ bool StageLoader::LoadSceneJson(
 			};
 
 			// 2. カテゴリの取得と、未設定時のオブジェクト名による自動救済判別
-			std::string name = objData.value("name", "");
+			std::string name = ReadStringOrDefault(objData, "name", "");
 			std::string category = "";
 			if (objData.contains("category") && objData["category"].is_string()) {
 				category = objData["category"].get<std::string>();
@@ -346,14 +410,18 @@ bool StageLoader::LoadSceneJson(
 			}
 
 			if (category == "PLAYER") {
-				if (player) {
+				if (player || playerSpawn) {
 					// プレイヤーの位置が大平山地形と正対する標準スタート位置に調整
 					Vector3 safePlayerPos = position;
 					if (safePlayerPos.y < 0.5f) {
 						safePlayerPos.y = 1.5f;
 					}
-					player->SetPosition(safePlayerPos);
-					player->SetRotation(rotation);
+					if (playerSpawn) {
+						*playerSpawn = StagePlayerSpawn{ safePlayerPos, rotation };
+					} else {
+						player->SetPosition(safePlayerPos);
+						player->SetRotation(rotation);
+					}
 				}
 				continue;
 			}
@@ -391,12 +459,18 @@ bool StageLoader::LoadSceneJson(
 					newObstacle->SetCollisionEnabled(objData["isCollisionEnabled"].get<bool>());
 				}
 				if (objData.contains("collisionOffset") && objData["collisionOffset"].is_array()) {
-					auto &arr = objData["collisionOffset"];
-					if (arr.size() == 3) newObstacle->SetCollisionOffset({arr[0].get<float>(), arr[1].get<float>(), arr[2].get<float>()});
+					const auto &arr = objData["collisionOffset"];
+					Vector3 offset;
+					if (arr.size() == 3 && TryReadVector3(arr, offset)) {
+						newObstacle->SetCollisionOffset(offset);
+					}
 				}
 				if (objData.contains("collisionScale") && objData["collisionScale"].is_array()) {
-					auto &arr = objData["collisionScale"];
-					if (arr.size() == 3) newObstacle->SetCollisionScale({arr[0].get<float>(), arr[1].get<float>(), arr[2].get<float>()});
+					const auto &arr = objData["collisionScale"];
+					Vector3 collisionScale;
+					if (arr.size() == 3 && TryReadVector3(arr, collisionScale)) {
+						newObstacle->SetCollisionScale(collisionScale);
+					}
 				}
 
 				// 地形モデルは強制的にメッシュコライダーを使用する

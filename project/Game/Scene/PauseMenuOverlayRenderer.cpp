@@ -5,8 +5,8 @@
 
 #include <algorithm>
 
-void PauseMenuOverlayRenderer::Draw(const PauseMenuState& state, Sprite* overlaySprite,
-	Sprite* panelSprite, Sprite* labelsSprite, float screenWidth, float screenHeight) const {
+void PauseMenuOverlayRenderer::Draw(const PauseMenuState& state, CG2::Engine::Sprite* overlaySprite,
+	CG2::Engine::Sprite* panelSprite, CG2::Engine::Sprite* labelsSprite, float screenWidth, float screenHeight) const {
 	if (!state.IsPaused() || !overlaySprite || !panelSprite) {
 		return;
 	}

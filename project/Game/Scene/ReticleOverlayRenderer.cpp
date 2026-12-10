@@ -34,13 +34,13 @@ float LengthSqVector3(const Vector3& v) {
 }
 
 bool GetReticleOverlayBounds(float& minX, float& minY, float& maxX, float& maxY) {
-	if (FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
+	if (CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY) && maxX > minX && maxY > minY) {
 		return true;
 	}
 	minX = 0.0f;
 	minY = 0.0f;
-	maxX = static_cast<float>(WinApp::GetClientWidth());
-	maxY = static_cast<float>(WinApp::GetClientHeight());
+	maxX = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	maxY = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	return maxX > minX && maxY > minY;
 }
 } // namespace
@@ -48,26 +48,26 @@ bool GetReticleOverlayBounds(float& minX, float& minY, float& maxX, float& maxY)
 void ReticleOverlayRenderer::Initialize() {
 	markerOrbitAngle_ = 0.0f;
 	specialLockMarkerSprites_.clear();
-	TextureManager::GetInstance()->LoadTexture(kLockOnReticleTexturePath);
-	TextureManager::GetInstance()->LoadTexture(kMissileLockOnReticleTexturePath);
-	TextureManager::GetInstance()->LoadTexture(kAimCursorTexturePath);
-	TextureManager::GetInstance()->LoadTexture(kMultiLockMarkerTexturePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(kLockOnReticleTexturePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(kMissileLockOnReticleTexturePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(kAimCursorTexturePath);
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(kMultiLockMarkerTexturePath);
 
-	SpriteCommon* spriteCommon = SpriteCommon::GetInstance();
-	aimCursorSprite_ = std::make_unique<Sprite>();
+	CG2::Engine::SpriteCommon* spriteCommon = CG2::Engine::SpriteCommon::GetInstance();
+	aimCursorSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	aimCursorSprite_->Initialize(spriteCommon, kAimCursorTexturePath);
 	aimCursorSprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
-	lockOnReticleSprite_ = std::make_unique<Sprite>();
+	lockOnReticleSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	lockOnReticleSprite_->Initialize(spriteCommon, kLockOnReticleTexturePath);
 	lockOnReticleSprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
-	missileLockOnReticleSprite_ = std::make_unique<Sprite>();
+	missileLockOnReticleSprite_ = std::make_unique<CG2::Engine::Sprite>();
 	missileLockOnReticleSprite_->Initialize(spriteCommon, kMissileLockOnReticleTexturePath);
 	missileLockOnReticleSprite_->SetAnchorPoint({ 0.5f, 0.5f });
 
 	for (auto& markerSprite : multiLockMarkerSprites_) {
-		markerSprite = std::make_unique<Sprite>();
+		markerSprite = std::make_unique<CG2::Engine::Sprite>();
 		markerSprite->Initialize(spriteCommon, kMultiLockMarkerTexturePath);
 		markerSprite->SetAnchorPoint({ 0.5f, 0.5f });
 	}
@@ -100,15 +100,15 @@ void ReticleOverlayRenderer::DrawLockOnSprite(
 
 	const float width = maxX - minX;
 	const float height = maxY - minY;
-	const Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+	const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 	if (screenPosition.z < 0.0f || screenPosition.z > 1.0f ||
 		screenPosition.x < 0.0f || screenPosition.x > width ||
 		screenPosition.y < 0.0f || screenPosition.y > height) {
 		return;
 	}
 
-	const float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float winAppWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float winAppHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	float spriteX = screenPosition.x * winAppWidth / width;
 	float spriteY = screenPosition.y * winAppHeight / height;
 	if (isJammed) {
@@ -130,7 +130,7 @@ void ReticleOverlayRenderer::DrawLockOnSprite(
 void ReticleOverlayRenderer::DrawMissileLockOnMarker(
 	const Enemy* target,
 	const Matrix4x4& viewProjectionMatrix,
-	Sprite* markerSprite,
+	CG2::Engine::Sprite* markerSprite,
 	bool isJammed,
 	int lockIndex,
 	int totalLockCount,
@@ -155,15 +155,15 @@ void ReticleOverlayRenderer::DrawMissileLockOnMarker(
 
 	const float width = maxX - minX;
 	const float height = maxY - minY;
-	Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+	Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 	if (screenPosition.z < 0.0f) {
 		return;
 	}
 	screenPosition.x = std::clamp(screenPosition.x, 20.0f, width - 20.0f);
 	screenPosition.y = std::clamp(screenPosition.y, 20.0f, height - 20.0f);
 
-	const float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float winAppWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float winAppHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	float spriteX = screenPosition.x * winAppWidth / width;
 	float spriteY = screenPosition.y * winAppHeight / height;
 	if (isJammed) {
@@ -201,8 +201,8 @@ void ReticleOverlayRenderer::DrawCenterAimCursor(bool isJammed, float opacity, f
 		return;
 	}
 
-	const float winAppWidth = static_cast<float>(WinApp::GetClientWidth());
-	const float winAppHeight = static_cast<float>(WinApp::GetClientHeight());
+	const float winAppWidth = static_cast<float>(CG2::Engine::WinApp::GetClientWidth());
+	const float winAppHeight = static_cast<float>(CG2::Engine::WinApp::GetClientHeight());
 	const float width = maxX - minX;
 	const float height = maxY - minY;
 	float spriteX = winAppWidth * 0.5f;
@@ -236,7 +236,7 @@ void ReticleOverlayRenderer::DrawMouseAimCursor(bool isJammed) const {
 	const float width = maxX - minX;
 	const float height = maxY - minY;
 	POINT mousePosition{};
-	if (!Input::GetInstance()->GetMouseAimClientPosition(mousePosition)) {
+	if (!CG2::Engine::Input::GetInstance()->GetMouseAimClientPosition(mousePosition)) {
 		DrawCenterAimCursor(isJammed, 0.32f, 30.0f);
 		return;
 	}
@@ -249,7 +249,7 @@ void ReticleOverlayRenderer::DrawMouseAimCursor(bool isJammed) const {
 	}
 
 	const float aspectScaleX = (height / width) *
-		(static_cast<float>(WinApp::GetClientWidth()) / static_cast<float>(WinApp::GetClientHeight()));
+		(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 	aimCursorSprite_->SetPosition({ spriteX, spriteY });
 	aimCursorSprite_->SetSize({ 36.0f * aspectScaleX, 36.0f });
 	aimCursorSprite_->SetColor({ 0.35f, 0.92f, 1.0f, 0.90f });
@@ -277,22 +277,22 @@ void ReticleOverlayRenderer::DrawTargetTrackingCursor(
 	const float width = maxX - minX;
 	const float height = maxY - minY;
 	const Vector3 worldPosition = targetPoint ? *targetPoint : target->GetAimPosition();
-	Vector3 screenPosition = MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
+	Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(worldPosition, viewProjectionMatrix, width, height);
 	if (screenPosition.z < 0.0f) {
 		return;
 	}
 
 	screenPosition.x = std::clamp(screenPosition.x, 22.0f, width - 22.0f);
 	screenPosition.y = std::clamp(screenPosition.y, 22.0f, height - 22.0f);
-	float spriteX = screenPosition.x * static_cast<float>(WinApp::GetClientWidth()) / width;
-	float spriteY = screenPosition.y * static_cast<float>(WinApp::GetClientHeight()) / height;
+	float spriteX = screenPosition.x * static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / width;
+	float spriteY = screenPosition.y * static_cast<float>(CG2::Engine::WinApp::GetClientHeight()) / height;
 	if (isJammed) {
 		spriteX += (std::rand() % 11 - 5) * 1.5f;
 		spriteY += (std::rand() % 11 - 5) * 1.5f;
 	}
 
 	const float aspectScaleX = (height / width) *
-		(static_cast<float>(WinApp::GetClientWidth()) / static_cast<float>(WinApp::GetClientHeight()));
+		(static_cast<float>(CG2::Engine::WinApp::GetClientWidth()) / static_cast<float>(CG2::Engine::WinApp::GetClientHeight()));
 	aimCursorSprite_->SetPosition({ spriteX, spriteY });
 	aimCursorSprite_->SetSize({ 32.0f * aspectScaleX, 32.0f });
 	aimCursorSprite_->SetColor({ 0.35f, 0.92f, 1.0f, 0.90f });
@@ -300,13 +300,13 @@ void ReticleOverlayRenderer::DrawTargetTrackingCursor(
 	aimCursorSprite_->Draw();
 }
 
-void ReticleOverlayRenderer::DrawTitleBackgroundLockOn(const Enemy* lockedEnemy, const Camera* activeCamera) const {
+void ReticleOverlayRenderer::DrawTitleBackgroundLockOn(const Enemy* lockedEnemy, const CG2::Engine::Camera* activeCamera) const {
 	if (lockedEnemy && !lockedEnemy->IsDead() && activeCamera) {
 		DrawLockOnSprite(lockedEnemy, activeCamera->GetViewProjectionMatrix(), false, false);
 	}
 }
 
-void ReticleOverlayRenderer::DrawDebugPreviewTargetCircle(const Enemy* target, const Camera* activeCamera) const {
+void ReticleOverlayRenderer::DrawDebugPreviewTargetCircle(const Enemy* target, const CG2::Engine::Camera* activeCamera) const {
 	if (target && !target->IsDead() && activeCamera) {
 		DrawLockOnSprite(target, activeCamera->GetViewProjectionMatrix(), false, false);
 	}
@@ -317,7 +317,7 @@ void ReticleOverlayRenderer::DrawLockAndAimCursor(
 	const Enemy* lockedEnemy,
 	const Enemy* aimAssistEnemy,
 	LockOnManager* lockOnManager,
-	Camera* activeCamera,
+	CG2::Engine::Camera* activeCamera,
 	bool isJammed) const {
 	if (!activeCamera) {
 		return;
@@ -359,7 +359,7 @@ void ReticleOverlayRenderer::DrawLockAndAimCursor(
 void ReticleOverlayRenderer::DrawMultiLockMarkers(
 	const MultiLockChargeState& multiLockChargeState,
 	const MissileManager* missileManager,
-	const Camera* activeCamera,
+	const CG2::Engine::Camera* activeCamera,
 	bool isJammed) {
 	if (!activeCamera) {
 		return;
@@ -430,12 +430,12 @@ void ReticleOverlayRenderer::DrawMultiLockMarkers(
 
 void ReticleOverlayRenderer::DrawSpecialMultiLockMarkers(
 	const std::vector<MultiLockTarget>& targets,
-	const Camera* activeCamera,
+	const CG2::Engine::Camera* activeCamera,
 	bool isJammed) {
 	if (!activeCamera || targets.empty()) return;
 	while (specialLockMarkerSprites_.size() < targets.size()) {
-		auto sprite = std::make_unique<Sprite>();
-		sprite->Initialize(SpriteCommon::GetInstance(), kMultiLockMarkerTexturePath);
+		auto sprite = std::make_unique<CG2::Engine::Sprite>();
+		sprite->Initialize(CG2::Engine::SpriteCommon::GetInstance(), kMultiLockMarkerTexturePath);
 		sprite->SetAnchorPoint({ 0.5f, 0.5f });
 		specialLockMarkerSprites_.push_back(std::move(sprite));
 	}

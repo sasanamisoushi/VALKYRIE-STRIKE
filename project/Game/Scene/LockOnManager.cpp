@@ -34,8 +34,8 @@ bool CanFrameGerwalkTarget(const Player& player, const Vector3& target, float as
 		flatDirection = { forward.x, 0.0f, forward.z };
 	}
 	if (LengthSqVector3(flatDirection) <= 0.0001f) return false;
-	flatDirection = MyMath::Normalize(flatDirection);
-	const Vector3 cameraDirection = MyMath::Normalize(Vector3{
+	flatDirection = CG2::Engine::MyMath::Normalize(flatDirection);
+	const Vector3 cameraDirection = CG2::Engine::MyMath::Normalize(Vector3{
 		flatDirection.x, std::clamp(toTarget.y / 50.0f, -0.28f, 0.28f), flatDirection.z });
 	const Vector3 eye{
 		center.x - cameraDirection.x * 12.0f,
@@ -47,32 +47,32 @@ bool CanFrameGerwalkTarget(const Player& player, const Vector3& target, float as
 		const float scale = 15.0f / std::sqrt(offsetLengthSq);
 		lookOffset = { lookOffset.x * scale, lookOffset.y * scale, lookOffset.z * scale };
 	}
-	const Vector3 viewForward = MyMath::Normalize(Vector3{
+	const Vector3 viewForward = CG2::Engine::MyMath::Normalize(Vector3{
 		center.x + lookOffset.x - eye.x,
 		center.y + lookOffset.y - eye.y,
 		center.z + lookOffset.z - eye.z });
-	Vector3 viewRight = MyMath::Cross({ 0.0f, 1.0f, 0.0f }, viewForward);
+	Vector3 viewRight = CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, viewForward);
 	if (LengthSqVector3(viewRight) <= 0.0001f) return false;
-	viewRight = MyMath::Normalize(viewRight);
-	const Vector3 viewUp = MyMath::Cross(viewForward, viewRight);
+	viewRight = CG2::Engine::MyMath::Normalize(viewRight);
+	const Vector3 viewUp = CG2::Engine::MyMath::Cross(viewForward, viewRight);
 	const float halfHeightTangent = std::tan(0.60f * 0.5f);
 	const float halfWidthTangent = halfHeightTangent * aspectRatio;
 	const auto fits = [&](const Vector3& point, float margin) {
 		const Vector3 fromEye = SubtractVector3(point, eye);
-		const float depth = MyMath::Dot(fromEye, viewForward);
+		const float depth = CG2::Engine::MyMath::Dot(fromEye, viewForward);
 		if (depth <= 0.1f) return false;
-		const float x = MyMath::Dot(fromEye, viewRight) / (depth * halfWidthTangent);
-		const float y = MyMath::Dot(fromEye, viewUp) / (depth * halfHeightTangent);
+		const float x = CG2::Engine::MyMath::Dot(fromEye, viewRight) / (depth * halfWidthTangent);
+		const float y = CG2::Engine::MyMath::Dot(fromEye, viewUp) / (depth * halfHeightTangent);
 		return std::isfinite(x) && std::isfinite(y) && std::abs(x) <= margin && std::abs(y) <= margin;
 	};
 	return fits(center, 0.70f) && fits(target, 0.80f);
 }
 
-bool AreBothVisibleInCamera(const Camera& camera, const Vector3& playerCenter,
+bool AreBothVisibleInCamera(const CG2::Engine::Camera& camera, const Vector3& playerCenter,
 	const Vector3& target, float width, float height) {
 	if (width <= 0.0f || height <= 0.0f) return false;
 	const auto isVisible = [&](const Vector3& point, float margin) {
-		const Vector3 screen = MyMath::WorldToScreen(
+		const Vector3 screen = CG2::Engine::MyMath::WorldToScreen(
 			point, camera.GetViewProjectionMatrix(), width, height);
 		const float halfWidth = width * 0.5f;
 		const float halfHeight = height * 0.5f;
@@ -101,7 +101,7 @@ void LockOnManager::ReleaseCurrentLock(bool preventImmediateReacquire) {
 	isFighterLockDanger_ = false;
 }
 
-bool LockOnManager::ShouldKeepCurrentLock(Camera *activeCamera, bool &outTooClose) {
+bool LockOnManager::ShouldKeepCurrentLock(CG2::Engine::Camera *activeCamera, bool &outTooClose) {
 	outTooClose = false;
 	isFighterLockDanger_ = false;
 	if (!context_.player || !activeCamera || !context_.targetSelection->HasLockedEnemy() || context_.player->IsDead()) {
@@ -125,8 +125,8 @@ bool LockOnManager::ShouldKeepCurrentLock(Camera *activeCamera, bool &outTooClos
 		return false;
 	}
 
-	const Vector3 playerForward = MyMath::Normalize(context_.player->GetForwardVector());
-	const float forwardDot = MyMath::Dot(playerForward, MyMath::Normalize(toEnemy));
+	const Vector3 playerForward = CG2::Engine::MyMath::Normalize(context_.player->GetForwardVector());
+	const float forwardDot = CG2::Engine::MyMath::Dot(playerForward, CG2::Engine::MyMath::Normalize(toEnemy));
 	if (mode == PlayerMode::Fighter ? forwardDot <= kFighterLockReleaseFrontDot
 		: forwardDot < kLockOnReleaseRearDot) {
 		return false;
@@ -145,8 +145,8 @@ bool LockOnManager::ShouldKeepCurrentLock(Camera *activeCamera, bool &outTooClos
 	return !outTooClose;
 }
 
-void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
-	Input *input = Input::GetInstance();
+void LockOnManager::UpdateLockOn(CG2::Engine::Camera *activeCamera, bool shouldUpdateGame) {
+	CG2::Engine::Input *input = CG2::Engine::Input::GetInstance();
 	if (!input) return;
 
 	// タイトル画面のキー・マウス操作はメニュー専用。本編背景のロックオンへ渡さない。
@@ -159,7 +159,7 @@ void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
 		}
 	}
 
-	if (canUsePlayerInput && input->TriggerAction(PlayerAction::LockToggle)) {
+	if (canUsePlayerInput && input->TriggerAction(CG2::Engine::PlayerAction::LockToggle)) {
 		autoLockOnEnabled_ = !autoLockOnEnabled_;
 		if (!autoLockOnEnabled_) {
 			ReleaseCurrentLock(false);
@@ -227,7 +227,7 @@ void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
 		return;
 	}
 
-	if (canUsePlayerInput && input->TriggerAction(PlayerAction::LockRelease)) {
+	if (canUsePlayerInput && input->TriggerAction(CG2::Engine::PlayerAction::LockRelease)) {
 		// 自動ロックが保持している対象は、明示操作時だけ次の候補へ変更する。
 		// それ以外のフレームで有効な対象を切り替えることはない。
 		if (context_.targetSelection->HasLockedEnemy() && IsLockedEnemyAlive()) {
@@ -242,7 +242,7 @@ void LockOnManager::UpdateLockOn(Camera *activeCamera, bool shouldUpdateGame) {
 }
 
 void LockOnManager::SwitchSpecialAttackTarget() {
-	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 	std::vector<const Enemy*> candidates;
 	for (const auto& enemy : enemies) {
 		if (enemy && !enemy->IsDead()) candidates.push_back(enemy);
@@ -257,8 +257,8 @@ void LockOnManager::SwitchSpecialAttackTarget() {
 	if (context_.notifyEnemyLocked) context_.notifyEnemyLocked(*nextIt);
 }
 
-void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
-	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+void LockOnManager::SwitchLockOnTarget(CG2::Engine::Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		ReleaseCurrentLock(false);
@@ -268,7 +268,7 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 	PlayerModeParams p = context_.player->GetModeParams(context_.player->GetCurrentMode());
 	const bool isFighter = context_.player->GetCurrentMode() == PlayerMode::Fighter;
 	const Vector3 playerPosition = context_.player->GetPosition();
-	const Vector3 playerForward = MyMath::Normalize(context_.player->GetForwardVector());
+	const Vector3 playerForward = CG2::Engine::MyMath::Normalize(context_.player->GetForwardVector());
 
 	float maxDistSq = p.maxLockOnDistance * p.maxLockOnDistance;
 	const bool isJammed = IsPlayerJammed(activeCamera);
@@ -318,8 +318,8 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 			if (distSq <= minimumDistance * minimumDistance) return;
 		}
 
-		const Vector3 direction = MyMath::Normalize(toTarget);
-		const float forwardDot = MyMath::Dot(playerForward, direction);
+		const Vector3 direction = CG2::Engine::MyMath::Normalize(toTarget);
+		const float forwardDot = CG2::Engine::MyMath::Dot(playerForward, direction);
 		const float minimumForwardDot = isFighter
 			? (std::max)(p.lockOnAngleDot - 0.25f, 0.0f)
 			: p.lockOnAngleDot - 0.25f;
@@ -327,7 +327,7 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 			return;
 		}
 
-		Vector3 screenPos = MyMath::WorldToScreen(
+		Vector3 screenPos = CG2::Engine::MyMath::WorldToScreen(
 			worldPos,
 			activeCamera->GetViewProjectionMatrix(),
 			screenWidth,
@@ -415,14 +415,14 @@ void LockOnManager::SwitchLockOnTarget(Camera *activeCamera) {
 	if (context_.resetCinematicLockOnCamera) { context_.resetCinematicLockOnCamera(); }
 }
 
-const Enemy*LockOnManager::FindLockOnTarget(Camera *activeCamera) {
-	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+const Enemy*LockOnManager::FindLockOnTarget(CG2::Engine::Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		return nullptr;
 	}
 	const Vector3 playerPosition = context_.player->GetPosition();
-	const Vector3 playerForward = MyMath::Normalize(context_.player->GetForwardVector());
+	const Vector3 playerForward = CG2::Engine::MyMath::Normalize(context_.player->GetForwardVector());
 	const bool isFighter = context_.player->GetCurrentMode() == PlayerMode::Fighter;
 	const Enemy*nearestAliveEnemy = nullptr;
 	float nearestAliveDistSq = (std::numeric_limits<float>::max)();
@@ -469,8 +469,8 @@ const Enemy*LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 			if (distSq <= minimumDistance * minimumDistance) continue;
 		}
 
-		const Vector3 direction = MyMath::Normalize(toEnemy);
-		const float forwardDot = MyMath::Dot(playerForward, direction);
+		const Vector3 direction = CG2::Engine::MyMath::Normalize(toEnemy);
+		const float forwardDot = CG2::Engine::MyMath::Dot(playerForward, direction);
 		// ファイターは機首前方のロック角度内だけを自動取得する。
 		// 角度設定が負でも背後の敵を候補に入れない。
 		if (isFighter && forwardDot < (std::max)(p.lockOnAngleDot, 0.0f)) continue;
@@ -492,7 +492,7 @@ const Enemy*LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 			Vector3 targetPosition = enemy->GetAimPosition();
 			const float collisionRadius = enemy->GetCollisionRadius();
 			if (!enemy->IsBoss()) targetPosition.y += collisionRadius * 0.3f;
-			Vector3 screenPosition = MyMath::WorldToScreen(
+			Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(
 				targetPosition,
 				activeCamera->GetViewProjectionMatrix(),
 				screenWidth,
@@ -528,7 +528,7 @@ const Enemy*LockOnManager::FindLockOnTarget(Camera *activeCamera) {
 }
 
 bool LockOnManager::IsLockedEnemyAlive() const {
-	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
 	if (!lockedEnemy) {
@@ -549,7 +549,7 @@ bool LockOnManager::IsLockedEnemyAlive() const {
 	return false;
 }
 
-void LockOnManager::SelectBossTurretForLock(Camera *activeCamera) {
+void LockOnManager::SelectBossTurretForLock(CG2::Engine::Camera *activeCamera) {
 	context_.targetSelection->SetLockedBossTurretIndex(-1);
 	const Enemy* lockedEnemy = context_.targetSelection->GetLockedEnemy();
 	if (!lockedEnemy || lockedEnemy->GetLockOnPartCount() == 0 || !activeCamera) return;
@@ -571,7 +571,7 @@ void LockOnManager::SelectBossTurretForLock(Camera *activeCamera) {
 			(!CanFrameGerwalkTarget(*context_.player, partPosition, width / height) ||
 			 !AreBothVisibleInCamera(*activeCamera, context_.player->GetOBB().center,
 				 partPosition, width, height))) continue;
-		const Vector3 screenPosition = MyMath::WorldToScreen(partPosition,
+		const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(partPosition,
 			activeCamera->GetViewProjectionMatrix(), width, height);
 		if (screenPosition.z < 0.0f || screenPosition.z > 1.0f ||
 			screenPosition.x < 0.0f || screenPosition.x > width ||
@@ -616,12 +616,12 @@ int LockOnManager::GetLockedBossTurretIndex() const {
 	return HasLockedBossTurret() ? context_.targetSelection->GetLockedBossTurretIndex() : -1;
 }
 
-bool LockOnManager::IsPlayerJammed(Camera* activeCamera) const {
+bool LockOnManager::IsPlayerJammed(CG2::Engine::Camera* activeCamera) const {
 	return context_.player && context_.player->IsJammed();
 }
 
-const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
-	const auto enemies = context_.readEnemies ? context_.readEnemies() : ObjectView<const Enemy>{};
+const Enemy*LockOnManager::FindAimAssistTarget(CG2::Engine::Camera *activeCamera) {
+	const auto enemies = context_.readEnemies ? context_.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	if (!context_.player || !activeCamera || context_.player->IsDead()) {
 		return nullptr;
@@ -644,7 +644,7 @@ const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 	PlayerModeParams p = context_.player->GetModeParams(context_.player->GetCurrentMode());
 	const bool isFighter = context_.player->GetCurrentMode() == PlayerMode::Fighter;
 	const Vector3 playerPosition = context_.player->GetPosition();
-	const Vector3 playerForward = MyMath::Normalize(context_.player->GetForwardVector());
+	const Vector3 playerForward = CG2::Engine::MyMath::Normalize(context_.player->GetForwardVector());
 	float maxDistanceSq = p.maxLockOnDistance * p.maxLockOnDistance;
 	if (IsPlayerJammed(activeCamera)) {
 		maxDistanceSq *= 0.04f; // 距離を20%に制限 (0.2 * 0.2 = 0.04)
@@ -670,8 +670,8 @@ const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 			if (distSq <= minimumDistance * minimumDistance) continue;
 		}
 
-		const Vector3 direction = MyMath::Normalize(toEnemy);
-		const float forwardDot = MyMath::Dot(playerForward, direction);
+		const Vector3 direction = CG2::Engine::MyMath::Normalize(toEnemy);
+		const float forwardDot = CG2::Engine::MyMath::Dot(playerForward, direction);
 		const float minimumForwardDot = isFighter
 			? (std::max)(p.lockOnAngleDot, 0.0f)
 			: (std::min)(p.lockOnAngleDot, -0.3f);
@@ -687,7 +687,7 @@ const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 			 !AreBothVisibleInCamera(*activeCamera, context_.player->GetOBB().center,
 				 targetPosition, screenWidth, screenHeight))) continue;
 
-		Vector3 screenPosition = MyMath::WorldToScreen(
+		Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(
 			targetPosition,
 			activeCamera->GetViewProjectionMatrix(),
 			screenWidth,
@@ -717,7 +717,7 @@ const Enemy*LockOnManager::FindAimAssistTarget(Camera *activeCamera) {
 	return bestTarget;
 }
 
-bool LockOnManager::FindNextMultiLockTarget(Camera *activeCamera, MultiLockTarget &outTarget) const {
+bool LockOnManager::FindNextMultiLockTarget(CG2::Engine::Camera *activeCamera, MultiLockTarget &outTarget) const {
 	return MultiLockController{}.FindNextTarget(context_, activeCamera, outTarget);
 }
 
@@ -729,7 +729,7 @@ void LockOnManager::PruneMultiLockTargets() {
 	MultiLockController{}.PruneTargets(context_);
 }
 
-void LockOnManager::UpdateMultiLock(Camera *activeCamera) {
+void LockOnManager::UpdateMultiLock(CG2::Engine::Camera *activeCamera) {
 	MultiLockController{}.Update(context_, activeCamera);
 }
 

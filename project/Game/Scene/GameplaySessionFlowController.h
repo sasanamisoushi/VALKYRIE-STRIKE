@@ -10,20 +10,20 @@
 
 class BossClearSequenceController;
 class BossEncounterState;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class CombatAlertState;
 class DamageFeedbackState;
 class Enemy;
 class EnemyBulletManager;
 class EnemyDefeatEffectController;
 class EnemySpawnManager;
-class ExplosionManager;
+namespace CG2::Engine { class ExplosionManager; }
 class GameOverSequence;
 class GameplayAudioController;
 class LockOnManager;
 class MissileManager;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class PauseMenuState;
 class Player;
 class ReturnToTitleTransition;
@@ -40,12 +40,12 @@ struct EditorPreviewResetContext {
 	const char* playerModelName = nullptr;
 	bool isDebugCameraActive = false;
 	std::function<void()> stopPreview;
-	Camera* camera = nullptr;
+	CG2::Engine::Camera* camera = nullptr;
 	Player* player = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	MissileManager* missileManager = nullptr;
 	EnemyBulletManager* enemyBulletManager = nullptr;
-	ExplosionManager* explosionManager = nullptr;
+	CG2::Engine::ExplosionManager* explosionManager = nullptr;
 	LockOnManager* lockOnManager = nullptr;
 	const TargetSelectionState* targetSelection = nullptr;
 	const TutorialPhaseController* tutorialController = nullptr;
@@ -72,7 +72,7 @@ struct TutorialSessionContext {
 	int defeatedEnemyCount = 0;
 	int gameplayElapsedFrames = 0;
 	Player* player = nullptr;
-	ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
 	const TargetSelectionState* targetSelection = nullptr;
 	TutorialPhaseController* tutorialController = nullptr;
 	TutorialProgressTracker* tutorialProgress = nullptr;
@@ -104,7 +104,7 @@ struct InitialStageTransitionContext {
 };
 
 struct WarpActivationContext {
-	Camera* camera = nullptr;
+	CG2::Engine::Camera* camera = nullptr;
 	Player* player = nullptr;
 	std::function<void()> prepareStageObstacles;
 	TitleLaunchState* titleLaunchState = nullptr;

@@ -1,11 +1,11 @@
 #pragma once
 #include <memory>
 #include "Framework.h"
-#include "engine/Scene/SceneFactory.h"
+#include "Game/base/SceneFactory.h"
 #include "engine/Graphics/RenderTexture.h"
 #include "engine/Graphics/PostEffect.h"
 
-class Game : public Framework {
+class Game : public CG2::Engine::Framework {
 public:
 
 	//初期化
@@ -28,13 +28,13 @@ private:
 	std::unique_ptr<AbstractSceneFactory> sceneFactory_;
 
 	// オフスクリーンレンダリング用のテクスチャ
-	std::unique_ptr<RenderTexture> renderTexture_;
+	std::unique_ptr<CG2::Engine::RenderTexture> renderTexture_;
 
 	// ポストエフェクト描画用のテクスチャ (ImGuiのGame Viewに貼る用)
-	std::unique_ptr<RenderTexture> postEffectTexture_;
+	std::unique_ptr<CG2::Engine::RenderTexture> postEffectTexture_;
 
 	// ポストエフェクト
-	std::unique_ptr<PostEffect> postEffect_;
+	std::unique_ptr<CG2::Engine::PostEffect> postEffect_;
 
 	// 深度バッファのSRVの番号を覚えておく変数
 	uint32_t depthSrvIndex_ = 0;

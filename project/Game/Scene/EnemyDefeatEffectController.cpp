@@ -11,13 +11,13 @@
 #include <cmath>
 
 void EnemyDefeatEffectController::InitializeModel() {
-	ModelManager::GetInstance()->CreateBoxModel("NormalEnemyDebris");
-	if (Model* model = ModelManager::GetInstance()->FindModel("NormalEnemyDebris")) {
+	CG2::Engine::ModelManager::GetInstance()->CreateBoxModel("NormalEnemyDebris");
+	if (CG2::Engine::Model* model = CG2::Engine::ModelManager::GetInstance()->FindModel("NormalEnemyDebris")) {
 		model->SetColor({ 0.38f, 0.64f, 0.78f, 1.0f });
 	}
 }
 
-void EnemyDefeatEffectController::SpawnNormalEnemyDebris(Enemy& enemy, ParticleManager* particleManager) {
+void EnemyDefeatEffectController::SpawnNormalEnemyDebris(Enemy& enemy, CG2::Engine::ParticleManager* particleManager) {
 	constexpr int kPieceCount = 5;
 	constexpr int kLifetimeFrames = 52;
 
@@ -34,8 +34,8 @@ void EnemyDefeatEffectController::SpawnNormalEnemyDebris(Enemy& enemy, ParticleM
 		const float sizeVariation = 0.26f + static_cast<float>((index * 5) % 3) * 0.06f;
 
 		NormalEnemyDebrisPiece debris;
-		debris.object = std::make_unique<Object3d>();
-		debris.object->Initialize(Object3dCommon::GetInstance());
+		debris.object = std::make_unique<CG2::Engine::Object3d>();
+		debris.object->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		debris.object->SetModel("NormalEnemyDebris");
 		debris.baseScale = {
 			(std::max)(0.18f, halfExtents.x * sizeVariation),
@@ -87,7 +87,7 @@ void EnemyDefeatEffectController::SpawnHomingEnemyImplosion(Enemy& enemy) {
 	enemy.SetPresentationVisible(false);
 }
 
-void EnemyDefeatEffectController::Update(ParticleManager* particleManager) {
+void EnemyDefeatEffectController::Update(CG2::Engine::ParticleManager* particleManager) {
 	UpdateNormalEnemyDebris();
 	UpdateHomingEnemyImplosions(particleManager);
 }
@@ -124,7 +124,7 @@ void EnemyDefeatEffectController::UpdateNormalEnemyDebris() {
 	}
 }
 
-void EnemyDefeatEffectController::UpdateHomingEnemyImplosions(ParticleManager* particleManager) {
+void EnemyDefeatEffectController::UpdateHomingEnemyImplosions(CG2::Engine::ParticleManager* particleManager) {
 	constexpr int kDurationFrames = 30;
 	for (auto it = homingEnemyImplosions_.begin(); it != homingEnemyImplosions_.end();) {
 		HomingEnemyImplosion& implosion = *it;
@@ -162,8 +162,8 @@ void EnemyDefeatEffectController::Draw(const Vector4 frustumPlanes[6]) const {
 		}
 		Sphere debrisSphere;
 		debrisSphere.center = debris.object->GetTranslate();
-		debrisSphere.radius = MyMath::Length(debris.object->GetScale());
-		if (MyMath::IsInFrustum(debrisSphere, frustumPlanes)) {
+		debrisSphere.radius = CG2::Engine::MyMath::Length(debris.object->GetScale());
+		if (CG2::Engine::MyMath::IsInFrustum(debrisSphere, frustumPlanes)) {
 			debris.object->Draw();
 		}
 	}
@@ -173,8 +173,8 @@ void EnemyDefeatEffectController::Draw(const Vector4 frustumPlanes[6]) const {
 		}
 		Sphere implosionSphere;
 		implosionSphere.center = implosion.object->GetTranslate();
-		implosionSphere.radius = MyMath::Length(implosion.object->GetScale());
-		if (MyMath::IsInFrustum(implosionSphere, frustumPlanes)) {
+		implosionSphere.radius = CG2::Engine::MyMath::Length(implosion.object->GetScale());
+		if (CG2::Engine::MyMath::IsInFrustum(implosionSphere, frustumPlanes)) {
 			implosion.object->Draw();
 		}
 	}

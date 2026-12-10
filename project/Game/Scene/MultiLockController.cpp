@@ -18,9 +18,9 @@ constexpr int kMultiLockTargetAcquireIntervalFrames = 30;
 
 bool MultiLockController::FindNextTarget(
 	const LockOnSceneContext& context,
-	Camera* activeCamera,
+	CG2::Engine::Camera* activeCamera,
 	MultiLockTarget& outTarget) const {
-	const auto enemies = context.readEnemies ? context.readEnemies() : ObjectView<const Enemy>{};
+	const auto enemies = context.readEnemies ? context.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	if (!context.player || !activeCamera || context.player->IsDead()) {
 		return false;
@@ -66,12 +66,12 @@ bool MultiLockController::FindNextTarget(
 		}
 
 		const Vector3 direction = NormalizeOrVector3(toTarget, playerForward);
-		const float forwardDot = MyMath::Dot(playerForward, direction);
+		const float forwardDot = CG2::Engine::MyMath::Dot(playerForward, direction);
 		if (forwardDot < -0.3f) {
 			return;
 		}
 
-		const Vector3 screenPos = MyMath::WorldToScreen(
+		const Vector3 screenPos = CG2::Engine::MyMath::WorldToScreen(
 			worldPos,
 			activeCamera->GetViewProjectionMatrix(),
 			screenWidth,
@@ -131,7 +131,7 @@ void MultiLockController::Begin(const LockOnSceneContext& context) const {
 }
 
 void MultiLockController::PruneTargets(const LockOnSceneContext& context) const {
-	const auto enemies = context.readEnemies ? context.readEnemies() : ObjectView<const Enemy>{};
+	const auto enemies = context.readEnemies ? context.readEnemies() : CG2::Engine::ObjectView<const Enemy>{};
 
 	auto isTargetAlive = [&enemies](const MultiLockTarget& target) {
 		if (!target.enemy) {
@@ -164,7 +164,7 @@ void MultiLockController::PruneTargets(const LockOnSceneContext& context) const 
 	});
 }
 
-void MultiLockController::Update(const LockOnSceneContext& context, Camera* activeCamera) const {
+void MultiLockController::Update(const LockOnSceneContext& context, CG2::Engine::Camera* activeCamera) const {
 	if (!context.multiLockChargeState->IsCharging()) {
 		return;
 	}

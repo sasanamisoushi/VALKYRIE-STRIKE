@@ -3,7 +3,7 @@
 #include "SimulationManager.h"
 #include "Game/enemy/Enemy.h"
 #include "Game/enemy/EnemyEventManager.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #ifdef ENABLE_IMGUI
 #include <externals/imgui/imgui.h>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-void BossEditorPanel::Draw(BossEditorPanelContext context) {
+void BossEditorPanel::Draw(const BossEditorPanelContext& context) {
 #ifdef ENABLE_IMGUI
 	ImGui::Text("敵イベント");
 	ImGui::TextDisabled("敵撃破後に別の敵を出現させる増援イベントを作成します。");
@@ -62,7 +62,7 @@ void BossEditorPanel::Draw(BossEditorPanelContext context) {
 	ImGui::TextDisabled("Game Viewで本体または推進炎を左クリックし、ドラッグで移動します。");
 
 	Boss* activeBoss = context.findActiveBoss ? context.findActiveBoss() : nullptr;
-	int& selectedPart = context.selectedBossEditorPart;
+	int selectedPart = context.selectedBossEditorPart;
 
 	if (!activeBoss) {
 		selectedPart = -1;

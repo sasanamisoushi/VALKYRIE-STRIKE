@@ -4,9 +4,9 @@
 #include <list>
 #include <memory>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class DamageFeedbackState;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class SongFlightTrailRenderer;
 class SongState;
@@ -22,12 +22,12 @@ struct PlayerFlightEffectContext {
 	int gameplayElapsedFrames = 0;
 	const GameplayBalanceSettings* balanceSettings = nullptr;
 	const Player* player = nullptr;
-	Camera* activeCamera = nullptr;
-	ParticleManager* particleManager = nullptr;
+	CG2::Engine::Camera* activeCamera = nullptr;
+	CG2::Engine::ParticleManager* particleManager = nullptr;
 	const SongState* songState = nullptr;
 	SongFlightTrailRenderer* songFlightTrailRenderer = nullptr;
 	WarpExitPresentationState* warpExitPresentation = nullptr;
-	ObjectView<const Obstacle> obstacles = nullptr;
+	CG2::Engine::ObjectView<const Obstacle> obstacles = nullptr;
 };
 
 // 低空高速飛行時のスピードライン、歌発動中の飛行トレイル更新、

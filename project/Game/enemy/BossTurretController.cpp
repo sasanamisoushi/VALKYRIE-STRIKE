@@ -19,18 +19,18 @@ Vector3 NormalizeVector(const Vector3& value) {
 }
 
 Quaternion MakeEulerQuaternion(const Vector3& euler) {
-	const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
-	const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
-	const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
-	return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+	const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
+	const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
+	const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 }
 
 // 行ベクトル規約 (v * R(a * b) = v * R(b) * R(a)) に合わせ、
 // 砲身ローカルのピッチ回転を先に適用し、その後にヨー回転を適用する。
 Quaternion MakePitchYawQuaternion(float pitch, float yaw) {
-	const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
-	const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
-	return MyMath::Normalize(MyMath::Multiply(qy, qx));
+	const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch);
+	const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(qy, qx));
 }
 
 bool IsMuzzleFacingAwayFromPivot(const Vector3& pivotPosition, const Vector3& muzzlePosition,
@@ -279,13 +279,13 @@ void Boss::UpdateTurretModels() {
 		return;
 	}
 	const Quaternion hullQuat = MakeEulerQuaternion(GetRotation());
-	auto updateTurret = [this, &hullQuat](Object3d* turret, const Vector3& pivot, float pitch, float yaw,
+	auto updateTurret = [this, &hullQuat](CG2::Engine::Object3d* turret, const Vector3& pivot, float pitch, float yaw,
 		float modelPitchOffset = 0.0f) {
 		if (!turret) return;
 		turret->SetTranslate(LocalPointToWorld(pivot));
 		const Quaternion localQuat = MakePitchYawQuaternion(pitch + modelPitchOffset, yaw);
 		// 行ベクトル規約では右辺が先に適用されるため、砲台ローカル回転の後に船体回転を掛ける。
-		turret->SetQuaternionRotate(MyMath::Normalize(MyMath::Multiply(hullQuat, localQuat)));
+		turret->SetQuaternionRotate(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(hullQuat, localQuat)));
 		turret->SetScale(kBossScale);
 		turret->Update();
 	};
@@ -307,7 +307,7 @@ void Boss::UpdateTurretModels() {
 	// ミニ砲身: 台座の横旋回に追従しつつ、各自のヒンジで上下へ動く。
 	for (size_t index = 0; index < miniTurretBarrels_.size(); ++index) {
 		if (!IsTurretAlive(kMiniTurretFirst + index)) continue;
-		Object3d* barrel = miniTurretBarrels_[index].get();
+		CG2::Engine::Object3d* barrel = miniTurretBarrels_[index].get();
 		if (!barrel) continue;
 		const Vector3& barrelPivot = kMiniTurretBarrelPivots[index];
 		const Vector3& basePivot = kMiniTurretBasePivots[index];
@@ -316,7 +316,7 @@ void Boss::UpdateTurretModels() {
 			RotatePitchYaw(SubtractVector(barrelPivot, basePivot), 0.0f, yaw));
 		barrel->SetTranslate(LocalPointToWorld(rotatedBarrelPivot));
 		const Quaternion localQuat = MakePitchYawQuaternion(miniTurretPitches_[index], yaw);
-		barrel->SetQuaternionRotate(MyMath::Normalize(MyMath::Multiply(hullQuat, localQuat)));
+		barrel->SetQuaternionRotate(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(hullQuat, localQuat)));
 		barrel->SetScale(kBossScale);
 		barrel->Update();
 	}

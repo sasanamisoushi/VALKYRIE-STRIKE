@@ -1,7 +1,7 @@
 #pragma once
 
 #include "AttractDemoState.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include "engine/math/MyMath.h"
 
 #include <functional>

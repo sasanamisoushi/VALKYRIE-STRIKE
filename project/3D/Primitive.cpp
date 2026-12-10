@@ -1,6 +1,18 @@
 #include "Primitive.h"
 #include "3D/ModelManager.h"
 
+namespace CG2::Engine {
+namespace {
+constexpr int kPrimitiveSphereSubdivision = 16;
+constexpr int kPartialRingSubdivision = 64;
+constexpr float kPartialRingOuterRadius = 1.2f;
+constexpr float kPartialRingInnerRadius = 0.4f;
+constexpr Vector4 kPartialRingInnerColor = { 1.0f, 1.0f, 0.0f, 0.0f };
+constexpr Vector4 kPartialRingOuterColor = { 1.0f, 0.5f, 0.0f, 1.0f };
+constexpr float kPartialRingStartAngleDegree = 0.0f;
+constexpr float kPartialRingEndAngleDegree = 180.0f;
+constexpr float kPartialRingFadeAngleDegree = 30.0f;
+} // namespace
 
 void Primitive::Initialize(Object3dCommon *object3dCommon, PrimitiveType type) {
 	// 1. まずは親クラス(Object3d)の初期化を呼ぶ（これでCBVなどのリソースが作られる）
@@ -19,7 +31,7 @@ void Primitive::Initialize(Object3dCommon *object3dCommon, PrimitiveType type) {
 		break;
 	//------------球体------------
 	case PrimitiveType::Sphere:
-		ModelManager::GetInstance()->CreateSphereModel("Primitive_Sphere", 16);
+		ModelManager::GetInstance()->CreateSphereModel("Primitive_Sphere", kPrimitiveSphereSubdivision);
 		SetModel("Primitive_Sphere");
 		break;
 	//------------ボックス------------
@@ -35,8 +47,10 @@ void Primitive::Initialize(Object3dCommon *object3dCommon, PrimitiveType type) {
 	//------------部分リング (三日月エフェクト)------------
 	case PrimitiveType::PartialRing:
 		// UVはV方向(false)、色は内側が透明(a=0)で外側が不透明(a=1)の黄色系、180度、両端30度フェード
-		ModelManager::GetInstance()->CreateRingModel("Primitive_PartialRing", 64, 1.2f, 0.4f,
-			false, { 1.0f, 1.0f, 0.0f, 0.0f }, { 1.0f, 0.5f, 0.0f, 1.0f }, 0.0f, 180.0f, 30.0f);
+		ModelManager::GetInstance()->CreateRingModel("Primitive_PartialRing",
+			kPartialRingSubdivision, kPartialRingOuterRadius, kPartialRingInnerRadius,
+			false, kPartialRingInnerColor, kPartialRingOuterColor,
+			kPartialRingStartAngleDegree, kPartialRingEndAngleDegree, kPartialRingFadeAngleDegree);
 		SetModel("Primitive_PartialRing");
 		break;
 	//------------円柱------------
@@ -64,3 +78,5 @@ void Primitive::Initialize(Object3dCommon *object3dCommon, PrimitiveType type) {
 		break;
 	}
 }
+
+} // namespace CG2::Engine

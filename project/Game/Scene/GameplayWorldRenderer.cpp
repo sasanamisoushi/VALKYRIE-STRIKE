@@ -25,13 +25,13 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	if (!context.renderCamera) {
 		return;
 	}
-	Object3dCommon::GetInstance()->SetDefaultCamera(context.renderCamera);
+	CG2::Engine::Object3dCommon::GetInstance()->SetDefaultCamera(context.renderCamera);
 
 	// 深度を書き込まない炎やパーティクルを、背景で上書きしない。
 	if (context.showTestStage && context.environmentRenderer) {
 		context.environmentRenderer->DrawBackground();
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	const bool shouldDrawPlayer = context.showTestPlayer && context.player && context.player->GetPresentationAlpha() > 0.001f;
 	if (shouldDrawPlayer) {
@@ -52,16 +52,16 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	}
 
 	Vector4 frustumPlanes[6];
-	MyMath::ExtractFrustumPlanes(context.renderCamera->GetViewProjectionMatrix(), frustumPlanes);
+	CG2::Engine::MyMath::ExtractFrustumPlanes(context.renderCamera->GetViewProjectionMatrix(), frustumPlanes);
 
 	if (context.showTestBoss && context.enemies) {
 		for (const auto& enemy : context.enemies) {
 			Sphere enemySphere;
 			enemySphere.center = enemy->GetPosition();
 			enemySphere.radius = enemy->GetCollisionRadius();
-			if (MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
+			if (CG2::Engine::MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
 				enemy->Draw();
-				Object3dCommon::GetInstance()->SetCommonDrawSettings();
+				CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 			}
 		}
 	}
@@ -69,7 +69,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	if (context.showTestParticles && context.enemyDefeatEffectController) {
 		context.enemyDefeatEffectController->Draw(frustumPlanes);
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	if (context.showTestStage && context.obstacles) {
 		for (const auto& obstacle : context.obstacles) {
@@ -77,26 +77,26 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 				// 当たり判定用の地形は固定したまま、見た目だけを周囲へ循環配置する。
 				const Vector3 focusPosition = context.player ? context.player->GetPosition() : obstacle->GetPosition();
 				obstacle->DrawTiledTerrain(focusPosition, frustumPlanes);
-				Object3dCommon::GetInstance()->SetCommonDrawSettings();
+				CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 				continue;
 			}
 			Sphere obsSphere;
 			obsSphere.center = obstacle->GetPosition();
-			obsSphere.radius = MyMath::Length(obstacle->GetWorldHalfExtents());
-			if (MyMath::IsInFrustum(obsSphere, frustumPlanes)) {
+			obsSphere.radius = CG2::Engine::MyMath::Length(obstacle->GetWorldHalfExtents());
+			if (CG2::Engine::MyMath::IsInFrustum(obsSphere, frustumPlanes)) {
 				obstacle->Draw();
-				Object3dCommon::GetInstance()->SetCommonDrawSettings();
+				CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 			}
 		}
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	if (context.showPlane && context.objects) {
-		for (Object3d* object3d : *context.objects) {
+		for (CG2::Engine::Object3d* object3d : *context.objects) {
 			object3d->Draw();
 		}
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	if (context.showModel && context.myModelObject) {
 		context.myModelObject->Draw();
@@ -116,12 +116,12 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 			float effectRadius = enemy->GetJammingRadius();
 			if (const auto* jammer = dynamic_cast<const JammerEnemy*>(enemy)) effectRadius = jammer->GetJammingVisualRadius();
 			enemySphere.radius = (std::max)(enemy->GetCollisionRadius(), effectRadius);
-			if (MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
+			if (CG2::Engine::MyMath::IsInFrustum(enemySphere, frustumPlanes)) {
 				enemy->DrawTransparent();
 			}
 		}
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 
 	// 訓練中は敵も危険地帯も存在しないため、境界シールドを出さない。
 	if (context.showTestStage && context.boundaryShieldRenderer && context.boundaryShieldSettings) {
@@ -129,7 +129,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 	}
 
 	if (context.showBones) {
-		Object3dCommon::GetInstance()->SetCommonDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 		if (context.skeletonLinesObject && context.skeletonLinesObject->GetModel()) {
 			context.skeletonLinesObject->Draw();
 		}
@@ -139,7 +139,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 		context.debugColliderRenderer->Draw(context.showDebugColliders);
 	}
 
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	if (context.showTestProjectiles && context.missileManager) {
 		// 地形の深度が完成してからビームの外側の光を加算する。
 		context.missileManager->DrawEffects(context.renderCamera);
@@ -161,7 +161,7 @@ void GameplayWorldRenderer::Draw(const GameplayWorldDrawContext& context) {
 		context.player->DrawEffects(context.renderCamera);
 	}
 
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	if (context.showTestParticles && context.explosionManager) {
 		context.explosionManager->Draw();
 	}

@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Player;
 class TutorialGoalMarker;
 class TutorialPhaseController;
@@ -15,6 +15,6 @@ class TutorialOverlayRenderer {
 public:
 	void Draw(const TutorialPhaseController& controller, const TutorialProgressTracker& progress,
 		const TutorialRequirements& requirements, const TutorialGoalMarker& goalMarker,
-		const Player* player, Camera* navigationCamera, std::size_t remainingEnemyCount,
+		const Player* player, CG2::Engine::Camera* navigationCamera, std::size_t remainingEnemyCount,
 		float screenWidth, float screenHeight) const;
 };

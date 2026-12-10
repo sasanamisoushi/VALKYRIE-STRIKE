@@ -3,6 +3,8 @@
 #include <string>
 #include <memory>
 #include <3D/Model.h>
+
+namespace CG2::Engine {
 class ModelManager {
 public:
 	//シングルトンインスタンスの取得
@@ -11,7 +13,7 @@ public:
 	void Finalize();
 
 	//初期化
-	void Initialize(DirectXCommon *dxCommon);
+	void Initialize(CG2::Engine::DirectXCommon *dxCommon);
 
 	//モデルファイルの読み込み
 	void LoadModel(const std::string &filePath);
@@ -76,3 +78,4 @@ private:
 
 };
 
+} // namespace CG2::Engine

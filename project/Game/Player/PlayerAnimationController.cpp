@@ -44,8 +44,8 @@ namespace {
 		return name.substr(0, underscore);
 	}
 
-	int32_t FindJointByBaseName(const Skeleton& skeleton, const std::string& baseName) {
-		for (const Joint& joint : skeleton.joints) {
+	int32_t FindJointByBaseName(const CG2::Engine::Skeleton& skeleton, const std::string& baseName) {
+		for (const CG2::Engine::Joint& joint : skeleton.joints) {
 			if (StripNodeIndexSuffix(joint.name) == baseName) {
 				return joint.index;
 			}
@@ -53,29 +53,29 @@ namespace {
 		return -1;
 	}
 
-	void AddJointLocalRotation(Skeleton& skeleton, const std::string& baseName, const Vector3& axis, float angle) {
+	void AddJointLocalRotation(CG2::Engine::Skeleton& skeleton, const std::string& baseName, const Vector3& axis, float angle) {
 		const int32_t jointIndex = FindJointByBaseName(skeleton, baseName);
 		if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
 			return;
 		}
 
-		Quaternion extraRotation = MyMath::MakeAxisAngle(axis, angle);
-		Joint& joint = skeleton.joints[jointIndex];
-		joint.transform.rotate = MyMath::Normalize(MyMath::Multiply(joint.transform.rotate, extraRotation));
+		Quaternion extraRotation = CG2::Engine::MyMath::MakeAxisAngle(axis, angle);
+		CG2::Engine::Joint& joint = skeleton.joints[jointIndex];
+		joint.transform.rotate = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(joint.transform.rotate, extraRotation));
 	}
 
-	void AddJointLocalTranslation(Skeleton& skeleton, const std::string& baseName, const Vector3& translation) {
+	void AddJointLocalTranslation(CG2::Engine::Skeleton& skeleton, const std::string& baseName, const Vector3& translation) {
 		const int32_t jointIndex = FindJointByBaseName(skeleton, baseName);
 		if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
 			return;
 		}
 
-		Joint& joint = skeleton.joints[jointIndex];
+		CG2::Engine::Joint& joint = skeleton.joints[jointIndex];
 		joint.transform.translate = Add(joint.transform.translate, translation);
 	}
 
-	int32_t FindJointByExactName(const Skeleton& skeleton, const char* name) {
-		for (const Joint& joint : skeleton.joints) {
+	int32_t FindJointByExactName(const CG2::Engine::Skeleton& skeleton, const char* name) {
+		for (const CG2::Engine::Joint& joint : skeleton.joints) {
 			if (joint.name == name) {
 				return joint.index;
 			}
@@ -83,7 +83,7 @@ namespace {
 		return -1;
 	}
 
-	Vector3 GetJointTranslation(const Skeleton& skeleton, const char* name) {
+	Vector3 GetJointTranslation(const CG2::Engine::Skeleton& skeleton, const char* name) {
 		const int32_t jointIndex = FindJointByExactName(skeleton, name);
 		if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
 			return { 0.0f, 0.0f, 0.0f };
@@ -94,7 +94,7 @@ namespace {
 	// vf-15c は手足の装甲が別メッシュの剛体モデルなので、関係するノードを
 	// 同じ支点で回転させて、ボーン親子付けと同じ追従を作る。
 	void RotateJointGroupAroundPivot(
-		Skeleton& skeleton,
+		CG2::Engine::Skeleton& skeleton,
 		std::initializer_list<const char*> jointNames,
 		const Vector3& pivot,
 		const Vector3& axis,
@@ -103,25 +103,25 @@ namespace {
 			return;
 		}
 
-		const Quaternion rotation = MyMath::MakeAxisAngle(axis, angle);
+		const Quaternion rotation = CG2::Engine::MyMath::MakeAxisAngle(axis, angle);
 		for (const char* name : jointNames) {
 			const int32_t jointIndex = FindJointByExactName(skeleton, name);
 			if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
 				continue;
 			}
 
-			Joint& joint = skeleton.joints[jointIndex];
+			CG2::Engine::Joint& joint = skeleton.joints[jointIndex];
 			const Vector3 offset = {
 				joint.transform.translate.x - pivot.x,
 				joint.transform.translate.y - pivot.y,
 				joint.transform.translate.z - pivot.z,
 			};
-			joint.transform.translate = Add(pivot, MyMath::RotateVector(offset, rotation));
-			joint.transform.rotate = MyMath::Normalize(MyMath::Multiply(rotation, joint.transform.rotate));
+			joint.transform.translate = Add(pivot, CG2::Engine::MyMath::RotateVector(offset, rotation));
+			joint.transform.rotate = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(rotation, joint.transform.rotate));
 		}
 	}
 
-	void TranslateJointGroup(Skeleton& skeleton, std::initializer_list<const char*> jointNames, const Vector3& translation) {
+	void TranslateJointGroup(CG2::Engine::Skeleton& skeleton, std::initializer_list<const char*> jointNames, const Vector3& translation) {
 		for (const char* name : jointNames) {
 			const int32_t jointIndex = FindJointByExactName(skeleton, name);
 			if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
@@ -135,15 +135,15 @@ namespace {
 void Player::UpdateModel(bool allowInput, bool advanceState) {
 	// 入力をUIへ渡している間も、ゲーム時間が進んでいれば妨害は解除へ進む。
 	if (advanceState) jammingStatus_.Advance();
-	auto input = Input::GetInstance();
+	auto input = CG2::Engine::Input::GetInstance();
 	bool modeChanged = false;
 	// 編集停止中も、移動・戦闘処理を進めずに形態だけは確認できるようにする。
 	if (allowInput) {
 		const PlayerMode previousMode = currentMode_;
-		if (input->TriggerAction(PlayerAction::TransformFighter)) ChangeMode(PlayerMode::Fighter);
-		if (input->TriggerAction(PlayerAction::TransformGerwalk) ||
+		if (input->TriggerAction(CG2::Engine::PlayerAction::TransformFighter)) ChangeMode(PlayerMode::Fighter);
+		if (input->TriggerAction(CG2::Engine::PlayerAction::TransformGerwalk) ||
 			input->TriggerControllerButton(XINPUT_GAMEPAD_DPAD_LEFT)) ChangeMode(PlayerMode::Gerwalk);
-		if (input->TriggerAction(PlayerAction::TransformBattroid)) ChangeMode(PlayerMode::Battroid);
+		if (input->TriggerAction(CG2::Engine::PlayerAction::TransformBattroid)) ChangeMode(PlayerMode::Battroid);
 		if (input->TriggerControllerButton(XINPUT_GAMEPAD_Y)) {
 			PlayerMode nextMode = static_cast<PlayerMode>((static_cast<int>(currentMode_) + 1) % 3);
 			ChangeMode(nextMode);
@@ -169,7 +169,7 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 	if (advanceState) {
 		const bool canGuardInCurrentMode = currentMode_ == PlayerMode::Battroid &&
 			GetModeParams(currentMode_).canGuard;
-		isGuarding_ = allowInput && canGuardInCurrentMode && input->PushAction(PlayerAction::Guard) && !isSpecialAttackActive_;
+		isGuarding_ = allowInput && canGuardInCurrentMode && input->PushAction(CG2::Engine::PlayerAction::Guard) && !isSpecialAttackActive_;
 		const float guardPoseTarget = isGuarding_ ? 1.0f : 0.0f;
 		guardPoseWeight_ += (guardPoseTarget - guardPoseWeight_) * 0.22f;
 	}
@@ -216,10 +216,10 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 		}
 
 		// 1. まずベースのアニメーション（変形アニメーション等）を全体に適用し、リセットする
-		ApplyAnimation(skeleton_, animationData_, animationTime_);
+		CG2::Engine::ApplyAnimation(skeleton_, animationData_, animationTime_);
 
 		// 2. その上から、アクションやカスタムアニメーション（一部のボーンのみ等）を上書きで適用する
-		const Animation* overrideAnimToApply = nullptr;
+		const CG2::Engine::Animation* overrideAnimToApply = nullptr;
 		float timeToApply = animationTime_;
 
 		if (overrideAnimation_) {
@@ -233,7 +233,7 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 		}
 
 		if (overrideAnimToApply && overrideAnimToApply->duration > 0.0f) {
-			ApplyAnimation(skeleton_, *overrideAnimToApply, timeToApply);
+			CG2::Engine::ApplyAnimation(skeleton_, *overrideAnimToApply, timeToApply);
 		}
 
 		if (!isAnimDebugActive_ && currentMode_ == PlayerMode::Battroid && isBattroidWalking_) {
@@ -242,7 +242,7 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 		if (!isAnimDebugActive_ && guardPoseWeight_ > 0.001f) {
 			ApplyGuardPose(guardPoseWeight_);
 		}
-		::Update(skeleton_);
+		CG2::Engine::Update(skeleton_);
 
 		if (enableSkinning_ && object_ && object_->GetModel()) {
 			object_->UpdateSkinCluster(skeleton_);
@@ -261,15 +261,15 @@ void Player::UpdateModel(bool allowInput, bool advanceState) {
 		const float brakeFrames = (std::max)(1.0f, std::ceil(transformPhysicsParams_.fgBrakeDuration * 60.0f));
 		const float t = std::clamp(1.0f - static_cast<float>(transformBrakeFramesRemaining_) / brakeFrames, 0.0f, 1.0f);
 		const float pitchUp = -0.14f * std::sin(t * 3.14159265f);
-		visualQuaternion = MyMath::Normalize(MyMath::Multiply(quaternion_,
-			MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitchUp)));
+		visualQuaternion = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(quaternion_,
+			CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, pitchUp)));
 	}
 	const Quaternion transformVisualQuaternion = visualQuaternion;
 	if (dodgeTimer_ > 0) {
 		const float progress = 1.0f - static_cast<float>(dodgeTimer_) / static_cast<float>(Player::kDodgeDurationFrames);
 		const float rollAngle = progress * 6.2831853f * dodgeDirection_;
-		visualQuaternion = MyMath::Normalize(MyMath::Multiply(
-			quaternion_, MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rollAngle)));
+		visualQuaternion = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(
+			quaternion_, CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rollAngle)));
 	}
 	if (IsTransformPlayerModel() && (advanceState || modeChanged)) {
 		presentationController_.UpdateTransformMech(

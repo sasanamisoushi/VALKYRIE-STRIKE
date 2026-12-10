@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d12.h>
 
+namespace CG2::Engine {
 class ResourceObject {
 public:
 	ResourceObject(ID3D12Resource* resource)
@@ -16,4 +17,5 @@ public:
 private:
 	ID3D12Resource *resource_;
 };
+}
 

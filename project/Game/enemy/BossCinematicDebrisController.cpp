@@ -15,10 +15,10 @@ Vector3 NormalizeVector(const Vector3& value) {
 }
 
 Quaternion MakeEulerQuaternion(const Vector3& euler) {
-	const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
-	const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
-	const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
-	return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+	const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
+	const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
+	const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 }
 }
 
@@ -37,7 +37,7 @@ void Boss::SetCinematicWreckPresentation(float burnRatio) {
 		0.48f * (1.0f - burn) + 0.018f * burn,
 		1.0f,
 	};
-	if (Object3d* obj = GetObject3d(); obj && obj->GetModel()) obj->GetModel()->SetColor(hullColor);
+	if (CG2::Engine::Object3d* obj = GetObject3d(); obj && obj->GetModel()) obj->GetModel()->SetColor(hullColor);
 	for (const auto& hullPart : cinematicHullDebris_) {
 		if (hullPart && hullPart->GetModel()) hullPart->GetModel()->SetColor(hullColor);
 	}
@@ -78,7 +78,7 @@ void Boss::BeginCinematicDebris() {
 
 	const size_t thrusterCount = GetRearThrusterCount();
 	for (size_t i = 0; i < cinematicSmallDebris_.size(); ++i) {
-		Object3d* part = cinematicSmallDebris_[i].get();
+		CG2::Engine::Object3d* part = cinematicSmallDebris_[i].get();
 		if (!part) continue;
 
 		// 半数はエンジン付近、残りは船体各所の内部から飛び散らせる
@@ -139,7 +139,7 @@ void Boss::BeginCinematicDebris() {
 	cinematicDebrisActive_ = true;
 
 	// 船体および砲塔をすべて非表示にし、細かい破片のみを描画する。
-	if (Object3d* obj = GetObject3d()) {
+	if (CG2::Engine::Object3d* obj = GetObject3d()) {
 		obj->SetScale({ 0.0f, 0.0f, 0.0f });
 		obj->Update();
 	}
@@ -155,7 +155,7 @@ void Boss::StepCinematicDebris(float deltaTime) {
 	// 高速で飛び散る細かいデブリへ重力を適用し、爆発後に自然な放物線で落下させる。
 	constexpr float kDebrisGravity = 16.0f;
 	for (size_t index = 0; index < cinematicDebrisParts_.size(); ++index) {
-		Object3d* part = cinematicDebrisParts_[index];
+		CG2::Engine::Object3d* part = cinematicDebrisParts_[index];
 		if (!part) continue;
 		Vector3 position = part->GetTranslate();
 		cinematicDebrisVelocities_[index].y -= kDebrisGravity * deltaTime;
@@ -168,12 +168,12 @@ void Boss::StepCinematicDebris(float deltaTime) {
 			cinematicDebrisAngularVelocities_[index].z * deltaTime,
 		};
 		part->SetTranslate(position);
-		part->SetQuaternionRotate(MyMath::Normalize(
-			MyMath::Multiply(MakeEulerQuaternion(deltaEuler), part->GetQuaternionRotate())));
+		part->SetQuaternionRotate(CG2::Engine::MyMath::Normalize(
+			CG2::Engine::MyMath::Multiply(MakeEulerQuaternion(deltaEuler), part->GetQuaternionRotate())));
 		part->Update();
 	}
 	for (size_t index = 0; index < cinematicSmallDebris_.size(); ++index) {
-		Object3d* part = cinematicSmallDebris_[index].get();
+		CG2::Engine::Object3d* part = cinematicSmallDebris_[index].get();
 		if (!part) continue;
 		if (cinematicSmallDebrisResting_[index]) continue;
 		Vector3 position = part->GetTranslate();
@@ -186,8 +186,8 @@ void Boss::StepCinematicDebris(float deltaTime) {
 			cinematicSmallDebrisAngularVelocities_[index].y * deltaTime,
 			cinematicSmallDebrisAngularVelocities_[index].z * deltaTime,
 		};
-		const Quaternion nextRot = MyMath::Normalize(
-			MyMath::Multiply(MakeEulerQuaternion(deltaEuler), part->GetQuaternionRotate()));
+		const Quaternion nextRot = CG2::Engine::MyMath::Normalize(
+			CG2::Engine::MyMath::Multiply(MakeEulerQuaternion(deltaEuler), part->GetQuaternionRotate()));
 		if (hasCinematicDebrisRestPlane_ && (index % 7) == 0 &&
 			cinematicSmallDebrisVelocities_[index].y < 0.0f && position.y <= cinematicDebrisRestPlaneY_) {
 			position.y = cinematicDebrisRestPlaneY_;
@@ -217,11 +217,11 @@ std::vector<Vector3> Boss::GetCinematicDebrisWorldPositions() const {
 	std::vector<Vector3> positions;
 	if (!cinematicDebrisActive_) return positions;
 	positions.reserve(cinematicDebrisParts_.size() + 14);
-	for (const Object3d* part : cinematicDebrisParts_) {
+	for (const CG2::Engine::Object3d* part : cinematicDebrisParts_) {
 		if (part) positions.push_back(part->GetTranslate());
 	}
 	for (size_t i = 0; i < cinematicSmallDebris_.size(); i += 3) {
-		Object3d* part = cinematicSmallDebris_[i].get();
+		CG2::Engine::Object3d* part = cinematicSmallDebris_[i].get();
 		if (part) {
 			positions.push_back(part->GetTranslate());
 		}

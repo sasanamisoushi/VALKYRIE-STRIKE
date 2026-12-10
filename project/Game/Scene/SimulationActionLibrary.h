@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include "externals/json.hpp"
 #include <functional>
 #include <list>
@@ -8,17 +8,17 @@
 #include <string>
 #include <vector>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
 class EnemyBulletManager;
 class EnemySpawnManager;
-class ExplosionManager;
-class FlyCamera;
+namespace CG2::Engine { class ExplosionManager; }
+namespace CG2::Engine { class FlyCamera; }
 class GameOverSequence;
 class LockOnManager;
 class MissileManager;
 class Obstacle;
-class ParticleManager;
+namespace CG2::Engine { class ParticleManager; }
 class Player;
 class TargetSelectionState;
 struct EnemySpawnData;
@@ -47,7 +47,7 @@ struct SimulationActionContext {
 	std::vector<const Enemy*> enemies;
 	std::vector<const Obstacle*> obstacles;
 	std::vector<EnemySpawnData> enemySpawns;
-	const ExplosionManager* explosionManager = nullptr;
+	const CG2::Engine::ExplosionManager* explosionManager = nullptr;
 	SimulationActionMissileParams missileParams{};
 	std::function<void(const std::string&)> setStatus;
 	std::function<void(const std::string&)> refreshActionNames;

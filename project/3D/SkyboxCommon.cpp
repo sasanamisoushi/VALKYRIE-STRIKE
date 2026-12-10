@@ -1,12 +1,14 @@
 #include "SkyboxCommon.h"
 #include <cassert>
 
+namespace CG2::Engine {
+
 SkyboxCommon *SkyboxCommon::GetInstance() {
     static SkyboxCommon instance;
     return &instance;
 }
 
-void SkyboxCommon::Initialize(DirectXCommon *dxCommon) {
+void SkyboxCommon::Initialize(CG2::Engine::DirectXCommon *dxCommon) {
     dxCommon_ = dxCommon;
 
     // ルートシグネチャの生成
@@ -108,3 +110,5 @@ void SkyboxCommon::CreateGraphicsPipeline() {
     HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace CG2::Engine

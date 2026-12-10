@@ -10,6 +10,8 @@
 #include "engine/Camera/Camera.h"
 
 
+namespace CG2::Engine {
+
 class ParticleManager {
 public://構造体定義
 	~ParticleManager();
@@ -116,10 +118,10 @@ public://構造体定義
 public://メンバ関数
 
 	//初期化
-	void Initialize(DirectXCommon *dxCommon);
+	void Initialize(CG2::Engine::DirectXCommon *dxCommon);
 
 	//更新
-	void Update(Camera* camera);
+	void Update(CG2::Engine::Camera* camera);
 
 	//描画
 	void Draw();
@@ -199,7 +201,7 @@ public://メンバ関数
 	bool HasGpuEmitter() const { return emitterDataPtr_ != nullptr; }
 	GpuEmitterSettings GetEmitterSettings() const;
 	void SetEmitterSettings(const GpuEmitterSettings& settings);
-	void RequestGpuInitialize() { requestGpuInitialize = true; }
+	void RequestGpuInitialize() { requestGpuInitialize_ = true; }
 
 private://メンバ関数
 	//パイプライン生成関数
@@ -209,7 +211,7 @@ private://メンバ関数
 
 private://メンバ変数
 
-	DirectXCommon *dxCommon_ = nullptr;
+	CG2::Engine::DirectXCommon *dxCommon_ = nullptr;
 
 
 	//ランダムエンジン
@@ -244,7 +246,7 @@ private://メンバ変数
 	PerFrame *perFrameDataPtr_ = nullptr;
 
 	// --- GPU Particle 操作用 ---
-	bool requestGpuInitialize = false;
+	bool requestGpuInitialize_ = false;
 
 	//パーティクル管理用リスト
 	std::list<Particle> particles_;
@@ -252,4 +254,6 @@ private://メンバ変数
 	//パーティクルグループコンテナ
 	std::unordered_map<std::string, ParticleGroup> particleGroups_;
 };
+
+} // namespace CG2::Engine
 

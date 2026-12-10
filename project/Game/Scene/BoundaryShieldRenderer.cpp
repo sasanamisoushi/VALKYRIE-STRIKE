@@ -21,9 +21,9 @@ float SmoothStep01(float value) {
 
 void BoundaryShieldRenderer::Initialize() {
 	pulseTime_ = 0.0f;
-	TextureManager::GetInstance()->LoadTexture(kBoundaryShieldTexturePath);
-	ModelManager::GetInstance()->CreatePlaneModel("BoundaryHexShield");
-	Model* alertModel = ModelManager::GetInstance()->FindModel("BoundaryHexShield");
+	CG2::Engine::TextureManager::GetInstance()->LoadTexture(kBoundaryShieldTexturePath);
+	CG2::Engine::ModelManager::GetInstance()->CreatePlaneModel("BoundaryHexShield");
+	CG2::Engine::Model* alertModel = CG2::Engine::ModelManager::GetInstance()->FindModel("BoundaryHexShield");
 	if (alertModel) {
 		alertModel->SetTextureFilePath(kBoundaryShieldTexturePath);
 		// テクスチャの透明部分は捨て、六角形の発光線だけを半透明で重ねる。
@@ -31,16 +31,16 @@ void BoundaryShieldRenderer::Initialize() {
 		alertModel->SetEnableLighting(false);
 		alertModel->SetShininess(0.0f);
 	}
-	boundaryAlertObject_ = std::make_unique<Object3d>();
-	boundaryAlertObject_->Initialize(Object3dCommon::GetInstance());
+	boundaryAlertObject_ = std::make_unique<CG2::Engine::Object3d>();
+	boundaryAlertObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	boundaryAlertObject_->SetModel("BoundaryHexShield");
-	ceilingBoundaryAlertObject_ = std::make_unique<Object3d>();
-	ceilingBoundaryAlertObject_->Initialize(Object3dCommon::GetInstance());
+	ceilingBoundaryAlertObject_ = std::make_unique<CG2::Engine::Object3d>();
+	ceilingBoundaryAlertObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	ceilingBoundaryAlertObject_->SetModel("BoundaryHexShield");
 }
 
 void BoundaryShieldRenderer::DrawAlertSurface(
-	Object3d* alertObject,
+	CG2::Engine::Object3d* alertObject,
 	const Vector3& position,
 	const Vector3& normal,
 	float intensity,
@@ -60,7 +60,7 @@ void BoundaryShieldRenderer::DrawAlertSurface(
 		rotate = { -1.570796f, 0.0f, 0.0f };
 	}
 
-	if (Model* m = alertObject->GetModel()) {
+	if (CG2::Engine::Model* m = alertObject->GetModel()) {
 		const float fade = SmoothStep01(intensity);
 		m->SetColor({
 			settings.color.x,
@@ -78,7 +78,7 @@ void BoundaryShieldRenderer::DrawAlertSurface(
 
 	alertObject->SetRotate(rotate);
 	alertObject->Update();
-	Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
 	alertObject->Draw();
 }
 
@@ -111,6 +111,6 @@ void BoundaryShieldRenderer::Draw(bool enabled, const Player* player, const Boun
 			settings);
 	}
 	if (player->IsNearBoundary()) {
-		Object3dCommon::GetInstance()->SetCommonDrawSettings();
+		CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 	}
 }

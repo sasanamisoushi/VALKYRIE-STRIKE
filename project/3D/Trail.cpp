@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace CG2::Engine {
+
 void Trail::Initialize(int maxPoints) {
 	maxPoints_ = maxPoints;
 	points_.clear();
@@ -71,7 +73,7 @@ void Trail::SetOrigin(const Vector3& localOrigin) {
     distanceSinceLastSample_ = 0.0f;
 }
 
-std::vector<VertexData> Trail::GenerateVertices(Camera *camera, float thickness) {
+std::vector<VertexData> Trail::GenerateVertices(CG2::Engine::Camera *camera, float thickness) {
     std::vector<VertexData> vertices;
     if (points_.size() < 2) return vertices;
     const Vector3 camPos = camera->GetTranslate();
@@ -126,7 +128,7 @@ std::vector<VertexData> Trail::GenerateVertices(Camera *camera, float thickness)
     return vertices;
 }
 
-std::vector<VertexData> Trail::GenerateSmokeTrailVertices(Camera* camera, float thickness, float alphaScale) const {
+std::vector<VertexData> Trail::GenerateSmokeTrailVertices(CG2::Engine::Camera* camera, float thickness, float alphaScale) const {
     std::vector<VertexData> vertices;
     if (!camera || points_.size() < 2) return vertices;
     const Vector3 camPos = camera->GetTranslate();
@@ -206,7 +208,7 @@ std::vector<VertexData> Trail::GenerateSmokeTrailVertices(Camera* camera, float 
 
 // 前世代の距離制限型帯。現在は寿命付き履歴リボンへ置き換えたため参照しない。
 #if 0
-std::vector<VertexData> Trail::GenerateSpeedTrailVertices(Camera* camera, float thickness,
+std::vector<VertexData> Trail::GenerateSpeedTrailVertices(CG2::Engine::Camera* camera, float thickness,
     const Vector3& fixedFlameStart, const Vector3& exhaustDirection,
     float intensity, float maximumLength) {
     std::vector<VertexData> vertices;
@@ -438,7 +440,7 @@ std::vector<Trail::TrailPoint> Trail::BuildSpeedTrailCurve(const Vector3& nozzle
     return curvePoints;
 }
 
-std::vector<VertexData> Trail::GenerateSpeedTrailVertices(Camera* camera, float thickness,
+std::vector<VertexData> Trail::GenerateSpeedTrailVertices(CG2::Engine::Camera* camera, float thickness,
     const Vector3& fixedFlameStart, const Vector3& exhaustDirection,
     float intensity, float lifeTime, const Vector4& outerColor, const Vector4& coreColor) {
     std::vector<VertexData> vertices;
@@ -596,7 +598,7 @@ std::vector<VertexData> Trail::GenerateSpeedTrailVertices(Camera* camera, float 
     return vertices;
 }
 
-std::vector<VertexData> Trail::GenerateCurvedThrusterVertices(Camera* camera, float thickness,
+std::vector<VertexData> Trail::GenerateCurvedThrusterVertices(CG2::Engine::Camera* camera, float thickness,
     const Vector3& nozzlePosition, const Vector3& exhaustDirection, float plumeLength,
     float phase, float intensity, float coreLengthRatio, float glowScale) const {
     if (!camera || thickness <= 0.0f || plumeLength <= 0.0f || intensity <= 0.01f) {
@@ -613,12 +615,12 @@ std::vector<VertexData> Trail::GenerateCurvedThrusterVertices(Camera* camera, fl
         phase, intensity, coreLengthRatio, glowScale);
 }
 
-std::vector<VertexData> Trail::GenerateThrusterFlareVertices(Camera* camera,
+std::vector<VertexData> Trail::GenerateThrusterFlareVertices(CG2::Engine::Camera* camera,
     const Vector3& center, float radius, float intensity) const {
     return ThrusterTrailMeshBuilder::GenerateThrusterFlareVertices(camera, center, radius, intensity);
 }
 
-std::vector<VertexData> Trail::GenerateThrusterVertices(Camera* camera, float thickness,
+std::vector<VertexData> Trail::GenerateThrusterVertices(CG2::Engine::Camera* camera, float thickness,
     const Vector3& exhaustDirection, float plumeLength, float phase, float intensity,
     float coreLengthRatio, float glowScale) {
     if (points_.empty()) {
@@ -628,3 +630,5 @@ std::vector<VertexData> Trail::GenerateThrusterVertices(Camera* camera, float th
         camera, points_.front().position, thickness, exhaustDirection, plumeLength,
         phase, intensity, coreLengthRatio, glowScale);
 }
+
+} // namespace CG2::Engine

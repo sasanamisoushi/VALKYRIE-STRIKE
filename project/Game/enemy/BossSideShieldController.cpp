@@ -26,6 +26,48 @@ constexpr int kSideShieldDeployFrames = 72;
 constexpr int kSideShieldActiveFrames = 300;
 constexpr int kSideShieldWarningFrames = 60;
 constexpr int kSideShieldCooldownFrames = 420;
+constexpr float kFixedFrameDeltaSeconds = 1.0f / 60.0f;
+constexpr float kSideShieldInitialArcStartDegree = 45.0f;
+constexpr float kSideShieldInitialArcEndDegree = 45.1f;
+constexpr float kSideShieldShininess = 24.0f;
+constexpr float kSideShieldGeneratorShininess = 112.0f;
+constexpr float kSideShieldFresnelStrength = 3.2f;
+constexpr float kSideShieldFresnelPower = 1.65f;
+constexpr float kSideShieldEnergyIntensity = 0.72f;
+constexpr float kSideShieldEnergyGridScale = 9.0f;
+constexpr float kSideShieldMembraneAlphaScale = 0.16f;
+constexpr float kSideShieldMinActiveProgress = 0.001f;
+constexpr float kSideShieldMeshRebuildEpsilon = 0.0001f;
+constexpr float kSideShieldCos45 = 0.70710678f;
+constexpr float kSideShieldRightCenterAngle = 270.0f;
+constexpr float kSideShieldLeftCenterAngle = 90.0f;
+constexpr int kSideShieldVerticalSubdivisions = 6;
+constexpr Vector4 kSideShieldBaseColor = { 0.30f, 0.78f, 1.00f, 0.0f };
+constexpr Vector4 kSideShieldMembraneColor = { 0.08f, 0.26f, 0.34f, 1.0f };
+constexpr Vector4 kSideShieldGeneratorBaseColor = { 0.25f, 0.48f, 0.56f, 1.0f };
+
+struct SideShieldStateTransition {
+	Boss::SideShieldState state;
+	int durationFrames;
+	Boss::SideShieldState nextState;
+};
+
+constexpr std::array<SideShieldStateTransition, 5> kSideShieldTransitions = {{
+	{ Boss::SideShieldState::Charging, kSideShieldChargingFrames, Boss::SideShieldState::Deploying },
+	{ Boss::SideShieldState::Deploying, kSideShieldDeployFrames, Boss::SideShieldState::Active },
+	{ Boss::SideShieldState::Active, kSideShieldActiveFrames, Boss::SideShieldState::Warning },
+	{ Boss::SideShieldState::Warning, kSideShieldWarningFrames, Boss::SideShieldState::Cooldown },
+	{ Boss::SideShieldState::Cooldown, kSideShieldCooldownFrames, Boss::SideShieldState::Charging },
+}};
+
+const SideShieldStateTransition& FindSideShieldTransition(Boss::SideShieldState state) {
+	for (const SideShieldStateTransition& entry : kSideShieldTransitions) {
+		if (entry.state == state) {
+			return entry;
+		}
+	}
+	return kSideShieldTransitions[0];
+}
 constexpr char kSideShieldTexturePath[] = "resources/boss_hex_shield_blue.png";
 constexpr char kSideShieldEnergyMembraneTexturePath[] = "resources/white1x1.png";
 constexpr std::array<const char*, 4> kSideShieldModels = {
@@ -41,10 +83,10 @@ constexpr std::array<const char*, Boss::kSideShieldGeneratorCount> kSideShieldGe
 Vector3 SubtractVector(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 
 Quaternion MakeEulerQuaternion(const Vector3& euler) {
-	const Quaternion qx = MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
-	const Quaternion qy = MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
-	const Quaternion qz = MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
-	return MyMath::Normalize(MyMath::Multiply(MyMath::Multiply(qx, qy), qz));
+	const Quaternion qx = CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, euler.x);
+	const Quaternion qy = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, euler.y);
+	const Quaternion qz = CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, euler.z);
+	return CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::Multiply(qx, qy), qz));
 }
 
 float SmoothStep01(float value) {
@@ -54,7 +96,7 @@ float SmoothStep01(float value) {
 }
 
 void Boss::InitializeSideShields() {
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	const bool useEnergyMembrane = tuning_.sideShieldVisualStyle == 1;
 	const int energyEffects = tuning_.sideShieldEnergyEffects;
 	const float shellThickness = useEnergyMembrane ? kSideShieldEnergyMembraneThickness : kSideShieldShellThickness;
@@ -63,25 +105,26 @@ void Boss::InitializeSideShields() {
 	for (const char* modelName : kSideShieldModels) {
 		// 初期状態はほぼ閉じた円弧。Update() で左右から開く角度へ更新する。
 		modelManager->CreateCylinderArcShellModel(modelName, kSideShieldArcSubdivisions,
-			kSideShieldArcRadius, kSideShieldHeight, shellThickness, 45.0f, 45.1f);
-		Model* model = modelManager->FindModel(modelName);
+			kSideShieldArcRadius, kSideShieldHeight, shellThickness,
+			kSideShieldInitialArcStartDegree, kSideShieldInitialArcEndDegree);
+		CG2::Engine::Model* model = modelManager->FindModel(modelName);
 		if (!model) continue;
 		model->SetTextureFilePath(texturePath);
 		// 曲面の法線へ光を当て、カメラ角度によっても円弧の陰影を見せる。
 		model->SetEnableLighting(true);
 		model->SetDoubleSidedLighting(true);
-		model->SetShininess(24.0f);
+		model->SetShininess(kSideShieldShininess);
 		model->SetAlphaReference(0.0f);
-		model->SetFresnelEmission(useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? 3.2f : 0.0f,
-			useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? 1.65f : 0.0f);
-		model->SetProceduralEnergy(0.0f, useEnergyMembrane ? 0.72f : 0.0f,
-			useEnergyMembrane ? 9.0f : 0.0f, energyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
-		model->SetColor({ 0.30f, 0.78f, 1.00f, 0.0f });
+		model->SetFresnelEmission(useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? kSideShieldFresnelStrength : 0.0f,
+			useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? kSideShieldFresnelPower : 0.0f);
+		model->SetProceduralEnergy(0.0f, useEnergyMembrane ? kSideShieldEnergyIntensity : 0.0f,
+			useEnergyMembrane ? kSideShieldEnergyGridScale : 0.0f, energyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
+		model->SetColor(kSideShieldBaseColor);
 	}
 
 	for (size_t index = 0; index < sideShieldSegments_.size(); ++index) {
-		sideShieldSegments_[index] = std::make_unique<Object3d>();
-		sideShieldSegments_[index]->Initialize(Object3dCommon::GetInstance());
+		sideShieldSegments_[index] = std::make_unique<CG2::Engine::Object3d>();
+		sideShieldSegments_[index]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		sideShieldSegments_[index]->SetModel(kSideShieldModels[index]);
 	}
 
@@ -90,13 +133,13 @@ void Boss::InitializeSideShields() {
 		if (!modelManager->FindModel(modelName)) {
 			modelManager->LoadModel(modelName);
 		}
-		sideShieldGenerators_[face] = std::make_unique<Object3d>();
-		sideShieldGenerators_[face]->Initialize(Object3dCommon::GetInstance());
+		sideShieldGenerators_[face] = std::make_unique<CG2::Engine::Object3d>();
+		sideShieldGenerators_[face]->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		sideShieldGenerators_[face]->SetModel(modelName);
-		if (Model* model = sideShieldGenerators_[face]->GetModel()) {
+		if (CG2::Engine::Model* model = sideShieldGenerators_[face]->GetModel()) {
 			model->SetEnableLighting(true);
-			model->SetShininess(112.0f);
-			model->SetColor({ 0.25f, 0.48f, 0.56f, 1.0f });
+			model->SetShininess(kSideShieldGeneratorShininess);
+			model->SetColor(kSideShieldGeneratorBaseColor);
 		}
 	}
 }
@@ -116,13 +159,13 @@ void Boss::SetSideShieldPreviewDeployProgress(float progress) {
 
 void Boss::AdvanceSideShieldPreviewVisual() {
 	if (!sideShieldManualPreview_ && !sideShieldOnlyPreview_) return;
-	sideShieldVisualTime_ += 1.0f / 60.0f;
+	sideShieldVisualTime_ += kFixedFrameDeltaSeconds;
 	const bool useEnergyMembrane = tuning_.sideShieldVisualStyle == 1;
 	const Vector3 energyCenter = LocalPointToWorld({ 0.0f, kSideShieldPlaneCenters[0].y, kSideShieldPlaneCenters[0].z });
 	for (const char* modelName : kSideShieldModels) {
-		if (Model* model = ModelManager::GetInstance()->FindModel(modelName)) {
-			model->SetProceduralEnergy(sideShieldVisualTime_, useEnergyMembrane ? 0.72f : 0.0f,
-				useEnergyMembrane ? 9.0f : 0.0f, tuning_.sideShieldEnergyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
+		if (CG2::Engine::Model* model = CG2::Engine::ModelManager::GetInstance()->FindModel(modelName)) {
+			model->SetProceduralEnergy(sideShieldVisualTime_, useEnergyMembrane ? kSideShieldEnergyIntensity : 0.0f,
+				useEnergyMembrane ? kSideShieldEnergyGridScale : 0.0f, tuning_.sideShieldEnergyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
 		}
 	}
 }
@@ -164,7 +207,7 @@ bool Boss::GetActiveSideShieldImpact(
 	}
 
 	const float outwardDirection = face == 0 ? 1.0f : -1.0f;
-	outNormal = MyMath::RotateVector({ outwardDirection, 0.0f, 0.0f }, MakeEulerQuaternion(GetRotation()));
+	outNormal = CG2::Engine::MyMath::RotateVector({ outwardDirection, 0.0f, 0.0f }, MakeEulerQuaternion(GetRotation()));
 	return true;
 }
 
@@ -175,7 +218,7 @@ bool Boss::TryGetSideShieldFaceAtWorldPosition(
 	const Vector3 relative = SubtractVector(worldPosition, GetPosition());
 	const Quaternion hull = MakeEulerQuaternion(GetRotation());
 	const Quaternion inverseHull = { -hull.x, -hull.y, -hull.z, hull.w };
-	const Vector3 scaledLocal = MyMath::RotateVector(relative, inverseHull);
+	const Vector3 scaledLocal = CG2::Engine::MyMath::RotateVector(relative, inverseHull);
 	const Vector3 local = {
 		scaledLocal.x / kBossScale.x,
 		scaledLocal.y / kBossScale.y,
@@ -256,29 +299,16 @@ void Boss::AdvanceSideShieldState() {
 	}
 
 	++sideShieldStateTimer_;
-	int duration = kSideShieldChargingFrames;
-	switch (sideShieldState_) {
-	case Boss::SideShieldState::Charging: duration = kSideShieldChargingFrames; break;
-	case Boss::SideShieldState::Deploying: duration = kSideShieldDeployFrames; break;
-	case Boss::SideShieldState::Active: duration = kSideShieldActiveFrames; break;
-	case Boss::SideShieldState::Warning: duration = kSideShieldWarningFrames; break;
-	case Boss::SideShieldState::Cooldown: duration = kSideShieldCooldownFrames; break;
-	}
-	if (sideShieldStateTimer_ < duration) return;
+	const SideShieldStateTransition& transition = FindSideShieldTransition(sideShieldState_);
+	if (sideShieldStateTimer_ < transition.durationFrames) return;
 
 	sideShieldStateTimer_ = 0;
-	switch (sideShieldState_) {
-	case Boss::SideShieldState::Charging: sideShieldState_ = Boss::SideShieldState::Deploying; break;
-	case Boss::SideShieldState::Deploying: sideShieldState_ = Boss::SideShieldState::Active; break;
-	case Boss::SideShieldState::Active: sideShieldState_ = Boss::SideShieldState::Warning; break;
-	case Boss::SideShieldState::Warning: sideShieldState_ = Boss::SideShieldState::Cooldown; break;
-	case Boss::SideShieldState::Cooldown: sideShieldState_ = Boss::SideShieldState::Charging; break;
-	}
+	sideShieldState_ = transition.nextState;
 }
 
 void Boss::UpdateSideShields() {
 	AdvanceSideShieldState();
-	sideShieldVisualTime_ += 1.0f / 60.0f;
+	sideShieldVisualTime_ += kFixedFrameDeltaSeconds;
 	const bool useEnergyMembrane = tuning_.sideShieldVisualStyle == 1;
 	const int energyEffects = tuning_.sideShieldEnergyEffects;
 	const float shellThickness = useEnergyMembrane ? kSideShieldEnergyMembraneThickness : kSideShieldShellThickness;
@@ -308,14 +338,14 @@ void Boss::UpdateSideShields() {
 	}
 
 	float alpha = tuning_.sideShieldOpacity;
-	Vector4 shieldColor = { 0.30f, 0.78f, 1.00f, alpha };
+	Vector4 shieldColor = { kSideShieldBaseColor.x, kSideShieldBaseColor.y, kSideShieldBaseColor.z, alpha };
 	if (useEnergyMembrane) {
 		// 発光膜のベース面は大きく透かし、シェーダー側の格子・走査線・縁だけを見せる。
 		// 面全体が水色になって「半透明の板」に見えるのを避ける。
-		alpha *= 0.16f;
-		shieldColor = { 0.08f, 0.26f, 0.34f, alpha };
+		alpha *= kSideShieldMembraneAlphaScale;
+		shieldColor = { kSideShieldMembraneColor.x, kSideShieldMembraneColor.y, kSideShieldMembraneColor.z, alpha };
 	}
-	Vector4 generatorColor = { 0.25f, 0.48f, 0.56f, 1.0f };
+	Vector4 generatorColor = kSideShieldGeneratorBaseColor;
 	switch (sideShieldState_) {
 	case Boss::SideShieldState::Charging: {
 		const float pulse = 0.62f + 0.38f * std::sin(static_cast<float>(sideShieldStateTimer_) * 0.40f);
@@ -342,9 +372,9 @@ void Boss::UpdateSideShields() {
 		break;
 	}
 
-	const float arcAngle = kSideShieldArcHalfAngle * (std::max)(0.001f, sideShieldDeployProgress_);
-	const float endpointInset = kSideShieldArcRadius * 0.70710678f;
-	const bool needsMeshRebuild = std::abs(sideShieldBuiltProgress_ - sideShieldDeployProgress_) > 0.0001f ||
+	const float arcAngle = kSideShieldArcHalfAngle * (std::max)(kSideShieldMinActiveProgress, sideShieldDeployProgress_);
+	const float endpointInset = kSideShieldArcRadius * kSideShieldCos45;
+	const bool needsMeshRebuild = std::abs(sideShieldBuiltProgress_ - sideShieldDeployProgress_) > kSideShieldMeshRebuildEpsilon ||
 		sideShieldBuiltVisualStyle_ != tuning_.sideShieldVisualStyle;
 	if (needsMeshRebuild) {
 		sideShieldBuiltProgress_ = sideShieldDeployProgress_;
@@ -353,9 +383,9 @@ void Boss::UpdateSideShields() {
 	const Quaternion hullQuaternion = MakeEulerQuaternion(GetRotation());
 
 	for (size_t face = 0; face < Boss::kSideShieldGeneratorCount; ++face) {
-		Object3d* generator = sideShieldGenerators_[face].get();
+		CG2::Engine::Object3d* generator = sideShieldGenerators_[face].get();
 		if (generator && !sideShieldGeneratorDestroyed_[face]) {
-			if (Model* model = generator->GetModel()) {
+			if (CG2::Engine::Model* model = generator->GetModel()) {
 				model->SetColor(generatorColor);
 			}
 			// 切り出した OBJ はボス原点基準の頂点座標を持つため、船体と同じ変換だけを適用する。
@@ -368,31 +398,31 @@ void Boss::UpdateSideShields() {
 		if (sideShieldGeneratorDestroyed_[face]) continue;
 		const float outwardDirection = face == 0 ? 1.0f : -1.0f;
 		for (size_t half = 0; half < 2; ++half) {
-			Object3d* segment = sideShieldSegments_[face * 2 + half].get();
+			CG2::Engine::Object3d* segment = sideShieldSegments_[face * 2 + half].get();
 			if (!segment) continue;
 
 			// 2枚とも中央から外端へ広げる。Warning では progress が 1→0 になるため、
 			// 逆に外端から中央へ収束して消える。
-			const float centerAngle = outwardDirection < 0.0f ? 90.0f : 270.0f;
+			const float centerAngle = outwardDirection < 0.0f ? kSideShieldLeftCenterAngle : kSideShieldRightCenterAngle;
 			const float startAngle = half == 0 ? centerAngle - arcAngle : centerAngle;
 			const float endAngle = half == 0 ? centerAngle : centerAngle + arcAngle;
 
-			Model* model = ModelManager::GetInstance()->FindModel(kSideShieldModels[face * 2 + half]);
+			CG2::Engine::Model* model = CG2::Engine::ModelManager::GetInstance()->FindModel(kSideShieldModels[face * 2 + half]);
 			if (model) {
 				if (needsMeshRebuild) {
-					model->InitializeCylinderShell(model->GetModelCommon(), kSideShieldArcSubdivisions, 6,
+					model->InitializeCylinderShell(model->GetModelCommon(), kSideShieldArcSubdivisions, kSideShieldVerticalSubdivisions,
 						kSideShieldArcRadius, kSideShieldHeight, shellThickness,
 						startAngle, endAngle);
 				}
 				model->SetTextureFilePath(texturePath);
 				model->SetEnableLighting(!useEnergyMembrane);
 				model->SetDoubleSidedLighting(true);
-				model->SetShininess(useEnergyMembrane ? 0.0f : 24.0f);
+				model->SetShininess(useEnergyMembrane ? 0.0f : kSideShieldShininess);
 				model->SetAlphaReference(0.0f);
-				model->SetFresnelEmission(useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? 3.2f : 0.0f,
-					useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? 1.65f : 0.0f);
-				model->SetProceduralEnergy(energyTime, useEnergyMembrane ? 0.72f : 0.0f,
-					useEnergyMembrane ? 9.0f : 0.0f, energyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
+				model->SetFresnelEmission(useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? kSideShieldFresnelStrength : 0.0f,
+					useEnergyMembrane && (energyEffects & Boss::kSideShieldEnergyEffectFresnel) ? kSideShieldFresnelPower : 0.0f);
+				model->SetProceduralEnergy(energyTime, useEnergyMembrane ? kSideShieldEnergyIntensity : 0.0f,
+					useEnergyMembrane ? kSideShieldEnergyGridScale : 0.0f, energyEffects, tuning_.sideShieldEnergyScanStyle, energyCenter);
 				model->SetColor({ shieldColor.x, shieldColor.y, shieldColor.z, alpha });
 			}
 
@@ -410,7 +440,7 @@ void Boss::UpdateSideShields() {
 void Boss::DrawSideShields() {
 	if ((!IsSideShieldVisible() && !sideShieldOnlyPreview_ && !sideShieldManualPreview_) || sideShieldDeployProgress_ <= 0.001f) return;
 
-	Object3dCommon* object3dCommon = Object3dCommon::GetInstance();
+	CG2::Engine::Object3dCommon* object3dCommon = CG2::Engine::Object3dCommon::GetInstance();
 	// 発光膜は加算合成にし、空や地形の上でも光だけが重なるようにする。
 	// 既存の六角形シールドは従来どおり通常の半透明合成を維持する。
 	if (tuning_.sideShieldVisualStyle == 1) {
@@ -421,7 +451,7 @@ void Boss::DrawSideShields() {
 	for (size_t face = 0; face < Boss::kSideShieldGeneratorCount; ++face) {
 		if (sideShieldGeneratorDestroyed_[face]) continue;
 		for (size_t half = 0; half < 2; ++half) {
-			if (const std::unique_ptr<Object3d>& segment = sideShieldSegments_[face * 2 + half]) {
+			if (const std::unique_ptr<CG2::Engine::Object3d>& segment = sideShieldSegments_[face * 2 + half]) {
 				segment->Draw();
 			}
 		}

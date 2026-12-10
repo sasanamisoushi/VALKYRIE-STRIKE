@@ -5,7 +5,7 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7720EEA2-38D7-4CDD-BFC6-05F9882CFE96}</ProjectGuid>
-    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <CG2Root>$(MSBuildThisFileDirectory)..\..\</CG2Root>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -19,16 +19,18 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <DebugInformationFormat>None</DebugInformationFormat>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(CG2Root);$(CG2Root)engine\base;$(CG2Root)engine\math;$(CG2Root)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
-    <Link><SubSystem>Console</SubSystem><OptimizeReferences>true</OptimizeReferences></Link>
+    <Link><SubSystem>Console</SubSystem><OptimizeReferences>true</OptimizeReferences><GenerateDebugInformation>false</GenerateDebugInformation></Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="thruster_attachment_test.cpp" />
     <ClCompile Include="$(CG2Root)3D\Trail.cpp" />
+    <ClCompile Include="$(CG2Root)3D\ThrusterTrailMeshBuilder.cpp" />
     <ClCompile Include="$(CG2Root)Game\Player\BoosterEffectSettings.cpp" />
     <ClCompile Include="$(CG2Root)engine\math\MyMath.cpp" />
   </ItemGroup>

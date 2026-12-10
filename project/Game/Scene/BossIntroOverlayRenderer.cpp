@@ -28,8 +28,8 @@ void BossIntroOverlayRenderer::Draw(const BossEncounterState& state, float scree
 	float gameViewMinY = 0.0f;
 	float gameViewMaxX = screenWidth;
 	float gameViewMaxY = screenHeight;
-	if (ImGuiManager::IsVisible() &&
-		!FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
+	if (CG2::Engine::ImGuiManager::IsVisible() &&
+		!CG2::Engine::FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY)) {
 		return;
 	}
 	const float viewScaleX = (gameViewMaxX - gameViewMinX) / (std::max)(screenWidth, 1.0f);

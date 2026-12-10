@@ -9,6 +9,18 @@
 #include <cmath>
 
 namespace {
+constexpr float kRotationEpsilon = 0.0001f;
+constexpr int kGuardShieldDomeSubdivision = 32;
+constexpr int kGuardShieldRingSubdivision = 48;
+constexpr float kGuardShieldRingOuterRadius = 1.0f;
+constexpr float kGuardShieldRingInnerRadius = 0.82f;
+constexpr Vector4 kGuardShieldDomeColor = { 0.2f, 0.85f, 1.0f, 0.85f };
+constexpr Vector4 kGuardShieldRingColor = { 0.7f, 1.0f, 1.0f, 0.95f };
+constexpr Vector4 kSpecialAttackGlowColor = { 0.40f, 0.55f, 1.0f, 0.65f };
+constexpr float kTransformModeBlendStep = 0.10f;
+constexpr float kFullRotationRadians = 6.2831853f;
+constexpr float kGuardPoseArmForwardOffset = 2.8f;
+
 Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
 	return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
@@ -27,10 +39,10 @@ Vector3 Lerp(const Vector3& a, const Vector3& b, float t) {
 
 Quaternion MakeLocalRotation(float rx, float ry, float rz) {
 	Quaternion q = { 0.0f, 0.0f, 0.0f, 1.0f };
-	if (std::abs(ry) > 0.0001f) q = MyMath::Multiply(MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, ry), q);
-	if (std::abs(rx) > 0.0001f) q = MyMath::Multiply(MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, rx), q);
-	if (std::abs(rz) > 0.0001f) q = MyMath::Multiply(MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rz), q);
-	return MyMath::Normalize(q);
+	if (std::abs(ry) > kRotationEpsilon) q = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 1.0f, 0.0f }, ry), q);
+	if (std::abs(rx) > kRotationEpsilon) q = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeAxisAngle({ 1.0f, 0.0f, 0.0f }, rx), q);
+	if (std::abs(rz) > kRotationEpsilon) q = CG2::Engine::MyMath::Multiply(CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rz), q);
+	return CG2::Engine::MyMath::Normalize(q);
 }
 } // namespace
 
@@ -49,40 +61,41 @@ void PlayerPresentationController::SnapModeTransition() {
 
 void PlayerPresentationController::InitializeGuardBarrier() {
 	// プレイヤーの前方に展開する高視認性3Dエナジーシールドモデル
-	ModelManager::GetInstance()->CreateSphereModel("PlayerGuardShieldDome", 32);
-	if (Model* m = ModelManager::GetInstance()->FindModel("PlayerGuardShieldDome")) {
+	CG2::Engine::ModelManager::GetInstance()->CreateSphereModel("PlayerGuardShieldDome", kGuardShieldDomeSubdivision);
+	if (CG2::Engine::Model* m = CG2::Engine::ModelManager::GetInstance()->FindModel("PlayerGuardShieldDome")) {
 		m->SetTextureFilePath("resources/white1x1.png");
 		m->SetEnableLighting(false);
 		m->SetAlphaReference(0.0f);
-		m->SetColor({ 0.2f, 0.85f, 1.0f, 0.85f });
+		m->SetColor(kGuardShieldDomeColor);
 	}
-	guardBarrier_ = std::make_unique<Object3d>();
-	guardBarrier_->Initialize(Object3dCommon::GetInstance());
+	guardBarrier_ = std::make_unique<CG2::Engine::Object3d>();
+	guardBarrier_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	guardBarrier_->SetModel("PlayerGuardShieldDome");
 
 	// リングは球ではなく、前方（ローカルZ方向）を向く平面リングとして生成する。
-	ModelManager::GetInstance()->CreateRingModel("PlayerGuardShieldRing", 48, 1.0f, 0.82f);
-	if (Model* m = ModelManager::GetInstance()->FindModel("PlayerGuardShieldRing")) {
+	CG2::Engine::ModelManager::GetInstance()->CreateRingModel(
+		"PlayerGuardShieldRing", kGuardShieldRingSubdivision, kGuardShieldRingOuterRadius, kGuardShieldRingInnerRadius);
+	if (CG2::Engine::Model* m = CG2::Engine::ModelManager::GetInstance()->FindModel("PlayerGuardShieldRing")) {
 		m->SetTextureFilePath("resources/white1x1.png");
 		m->SetEnableLighting(false);
 		m->SetAlphaReference(0.0f);
-		m->SetColor({ 0.7f, 1.0f, 1.0f, 0.95f });
+		m->SetColor(kGuardShieldRingColor);
 	}
-	guardBarrierRing_ = std::make_unique<Object3d>();
-	guardBarrierRing_->Initialize(Object3dCommon::GetInstance());
+	guardBarrierRing_ = std::make_unique<CG2::Engine::Object3d>();
+	guardBarrierRing_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	guardBarrierRing_->SetModel("PlayerGuardShieldRing");
 	guardBarrierPulse_ = 0.0f;
 	// 機体中心のソフトなオーラ。画像ではなくシェーダーで光と放射線を生成する。
-	specialAttackGlowModel_ = std::make_unique<Model>();
-	specialAttackGlowModel_->InitializePlane(ModelManager::GetInstance()->GetModelCommon());
+	specialAttackGlowModel_ = std::make_unique<CG2::Engine::Model>();
+	specialAttackGlowModel_->InitializePlane(CG2::Engine::ModelManager::GetInstance()->GetModelCommon());
 	specialAttackGlowModel_->SetEnableLighting(false);
-	specialAttackGlowModel_->SetColor({0.40f, 0.55f, 1.0f, 0.65f});
-	specialAttackGlow_ = std::make_unique<Object3d>();
-	specialAttackGlow_->Initialize(Object3dCommon::GetInstance());
+	specialAttackGlowModel_->SetColor(kSpecialAttackGlowColor);
+	specialAttackGlow_ = std::make_unique<CG2::Engine::Object3d>();
+	specialAttackGlow_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	specialAttackGlow_->SetModelPointer(specialAttackGlowModel_.get());
 }
 
-void PlayerPresentationController::DrawSpecialAttackGlow(Camera* camera, const Vector3& center,
+void PlayerPresentationController::DrawSpecialAttackGlow(CG2::Engine::Camera* camera, const Vector3& center,
 	float radius, float intensity, float time) const {
 	if (!camera || !specialAttackGlow_ || !specialAttackGlowModel_ || intensity <= 0.0f) return;
 	const Vector3 toCamera = {camera->GetTranslate().x - center.x,
@@ -91,22 +104,22 @@ void PlayerPresentationController::DrawSpecialAttackGlow(Camera* camera, const V
 	const Vector3 normal = length > 0.001f ? Scale(toCamera, 1.0f / length) : Vector3{0.0f, 0.0f, -1.0f};
 	const float pitch = -std::asin(std::clamp(normal.y, -1.0f, 1.0f));
 	const float yaw = std::atan2(normal.x, normal.z);
-	specialAttackGlow_->SetQuaternionRotate(MyMath::Multiply(
-		MyMath::MakeAxisAngle({0.0f, 1.0f, 0.0f}, yaw), MyMath::MakeAxisAngle({1.0f, 0.0f, 0.0f}, pitch)));
+	specialAttackGlow_->SetQuaternionRotate(CG2::Engine::MyMath::Multiply(
+		CG2::Engine::MyMath::MakeAxisAngle({0.0f, 1.0f, 0.0f}, yaw), CG2::Engine::MyMath::MakeAxisAngle({1.0f, 0.0f, 0.0f}, pitch)));
 	specialAttackGlow_->SetScale({radius * 1.8f, radius * 1.8f, 1.0f});
 	specialAttackGlow_->SetTranslate(Add(center, Scale(normal, radius * 0.45f)));
 	specialAttackGlowModel_->SetProceduralEnergy(time, intensity * presentationAlpha_, 1.0f, 0, 4);
 	specialAttackGlow_->Update(camera);
-	Object3dCommon::GetInstance()->SetAdditiveFieldDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetAdditiveFieldDrawSettings();
 	specialAttackGlow_->Draw();
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 }
 
-std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechModel() {
-	ModelManager* modelManager = ModelManager::GetInstance();
+std::unique_ptr<CG2::Engine::Object3d> PlayerPresentationController::InitializeTransformMechModel() {
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	const auto prepareBox = [&](const char* name, const Vector4& color) {
 		modelManager->CreateBoxModel(name);
-		if (Model* model = modelManager->FindModel(name)) {
+		if (CG2::Engine::Model* model = modelManager->FindModel(name)) {
 			model->SetTextureFilePath("resources/white1x1.png");
 			model->SetEnableLighting(true);
 			model->SetColor(color);
@@ -114,7 +127,7 @@ std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechM
 	};
 	const auto prepareCylinder = [&](const char* name, const Vector4& color) {
 		modelManager->CreateCylinderModel(name, 12, 0.65f, 0.85f, 2.0f);
-		if (Model* model = modelManager->FindModel(name)) {
+		if (CG2::Engine::Model* model = modelManager->FindModel(name)) {
 			model->SetTextureFilePath("resources/white1x1.png");
 			model->SetEnableLighting(true);
 			model->SetColor(color);
@@ -135,8 +148,8 @@ std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechM
 		};
 	};
 	const auto makeObject = [](const char* modelName) {
-		auto object = std::make_unique<Object3d>();
-		object->Initialize(Object3dCommon::GetInstance());
+		auto object = std::make_unique<CG2::Engine::Object3d>();
+		object->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 		object->SetModel(modelName);
 		return object;
 	};
@@ -157,7 +170,7 @@ std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechM
 		pose(0.0f, 3.8f, 0.0f, 3.8f, 1.6f, 4.8f),
 		pose(0.0f, 5.2f, 0.0f, 2.6f, 2.0f, 1.6f)
 	};
-	std::unique_ptr<Object3d> coreObject = std::move(transformCore_.object);
+	std::unique_ptr<CG2::Engine::Object3d> coreObject = std::move(transformCore_.object);
 
 	// 胴体・頭部
 	addPart("Chest", "TransformMechArmor", pose(0, 0.8f, 1.2f, 4.6f, 1.4f, 3.2f), pose(0, 5.0f, 0.6f, 4.2f, 1.8f, 3.0f), pose(0, 7.2f, 0.0f, 4.2f, 2.1f, 2.2f));
@@ -223,7 +236,7 @@ std::unique_ptr<Object3d> PlayerPresentationController::InitializeTransformMechM
 }
 
 void PlayerPresentationController::UpdateTransformMech(
-	Object3d* coreObject,
+	CG2::Engine::Object3d* coreObject,
 	int toModeIndex,
 	const Vector3& position,
 	const Quaternion& quaternion,
@@ -232,34 +245,34 @@ void PlayerPresentationController::UpdateTransformMech(
 	int dodgeDurationFrames,
 	float dodgeDirection,
 	float guardPoseWeight) {
-	transformModeBlend_ = (std::min)(1.0f, transformModeBlend_ + 0.10f);
+	transformModeBlend_ = (std::min)(1.0f, transformModeBlend_ + kTransformModeBlendStep);
 	const int from = std::clamp(transformFromModeIndex_, 0, 2);
 	const int to = std::clamp(toModeIndex, 0, 2);
 	Quaternion bodyQuaternion = quaternion;
 	if (dodgeTimer > 0 && dodgeDurationFrames > 0) {
 		const float progress = 1.0f - static_cast<float>(dodgeTimer) / static_cast<float>(dodgeDurationFrames);
-		const float rollAngle = progress * 6.2831853f * dodgeDirection;
-		bodyQuaternion = MyMath::Normalize(MyMath::Multiply(
-			quaternion, MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rollAngle)));
+		const float rollAngle = progress * kFullRotationRadians * dodgeDirection;
+		bodyQuaternion = CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(
+			quaternion, CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, rollAngle)));
 	}
 
-	const auto updateObject = [&](Object3d* object, const std::string& name,
+	const auto updateObject = [&](CG2::Engine::Object3d* object, const std::string& name,
 		const std::array<TransformPlayerPose, 3>& poses) {
 		if (!object) return;
 		const TransformPlayerPose& fromPose = poses[from];
 		const TransformPlayerPose& toPose = poses[to];
 		Vector3 localPosition = Lerp(fromPose.translate, toPose.translate, transformModeBlend_);
 		const Vector3 localScale = Lerp(fromPose.scale, toPose.scale, transformModeBlend_);
-		const Quaternion localRotation = MyMath::Slerp(fromPose.rotate, toPose.rotate, transformModeBlend_);
+		const Quaternion localRotation = CG2::Engine::MyMath::Slerp(fromPose.rotate, toPose.rotate, transformModeBlend_);
 
 		if (name == "LeftForearm" || name == "LeftHand") {
-			localPosition.z += 2.8f * guardPoseWeight;
+			localPosition.z += kGuardPoseArmForwardOffset * guardPoseWeight;
 		}
 
-		const Vector3 worldPosition = Add(position, MyMath::RotateVector(Scale(localPosition, modelScale.x), bodyQuaternion));
+		const Vector3 worldPosition = Add(position, CG2::Engine::MyMath::RotateVector(Scale(localPosition, modelScale.x), bodyQuaternion));
 		object->SetTranslate(worldPosition);
 		object->SetScale(Scale(localScale, modelScale.x));
-		object->SetQuaternionRotate(MyMath::Normalize(MyMath::Multiply(localRotation, bodyQuaternion)));
+		object->SetQuaternionRotate(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(localRotation, bodyQuaternion)));
 		object->Update();
 	};
 
@@ -269,7 +282,7 @@ void PlayerPresentationController::UpdateTransformMech(
 	}
 }
 
-void PlayerPresentationController::SetClipPlane(Object3d* coreObject, const Vector3& normal, float distance) {
+void PlayerPresentationController::SetClipPlane(CG2::Engine::Object3d* coreObject, const Vector3& normal, float distance) {
 	if (coreObject) {
 		coreObject->SetWorldClipPlane(normal, distance);
 	}
@@ -280,7 +293,7 @@ void PlayerPresentationController::SetClipPlane(Object3d* coreObject, const Vect
 	}
 }
 
-void PlayerPresentationController::ClearClipPlane(Object3d* coreObject) {
+void PlayerPresentationController::ClearClipPlane(CG2::Engine::Object3d* coreObject) {
 	if (coreObject) {
 		coreObject->ClearWorldClipPlane();
 	}
@@ -306,7 +319,7 @@ void PlayerPresentationController::UpdateGuardBarrier(
 		guardBarrierPulse_ += 0.15f;
 	}
 	const float pulse = 0.5f + 0.5f * std::sin(guardBarrierPulse_);
-	const Vector3 up = MyMath::RotateVector({ 0.0f, 1.0f, 0.0f }, quaternion);
+	const Vector3 up = CG2::Engine::MyMath::RotateVector({ 0.0f, 1.0f, 0.0f }, quaternion);
 
 	float eyeHeight = 0.1f;
 	if (currentModeIndex == 2) {
@@ -347,7 +360,7 @@ void PlayerPresentationController::UpdateGuardBarrier(
 		const float ringDepth = 1.0f;
 		guardBarrierRing_->SetTranslate(shieldPos);
 		guardBarrierRing_->SetScale({ ringRadius, ringRadius, ringDepth });
-		const Quaternion ringRot = MyMath::Multiply(quaternion, MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, guardBarrierPulse_ * 0.6f));
+		const Quaternion ringRot = CG2::Engine::MyMath::Multiply(quaternion, CG2::Engine::MyMath::MakeAxisAngle({ 0.0f, 0.0f, 1.0f }, guardBarrierPulse_ * 0.6f));
 		guardBarrierRing_->SetQuaternionRotate(ringRot);
 		if (guardBarrierRing_->GetModel()) {
 			guardBarrierRing_->GetModel()->SetEnableLighting(false);
@@ -358,7 +371,7 @@ void PlayerPresentationController::UpdateGuardBarrier(
 	}
 }
 
-void PlayerPresentationController::DrawTransformParts(Camera* camera) const {
+void PlayerPresentationController::DrawTransformParts(CG2::Engine::Camera* camera) const {
 	for (const TransformPlayerPart& part : transformParts_) {
 		if (part.object) {
 			part.object->Update(camera);
@@ -367,19 +380,19 @@ void PlayerPresentationController::DrawTransformParts(Camera* camera) const {
 	}
 }
 
-void PlayerPresentationController::DrawGuardBarrier(Camera* camera, float guardScale) const {
+void PlayerPresentationController::DrawGuardBarrier(CG2::Engine::Camera* camera, float guardScale) const {
 	if (guardScale <= 0.01f) {
 		return;
 	}
-	Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetAlphaBlendDrawSettings();
 	if (guardBarrier_) {
 		guardBarrier_->Update(camera);
 		guardBarrier_->Draw();
 	}
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	if (guardBarrierRing_) {
 		guardBarrierRing_->Update(camera);
 		guardBarrierRing_->Draw();
 	}
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 }

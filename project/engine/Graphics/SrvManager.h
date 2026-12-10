@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+namespace CG2::Engine {
 //SRV管理
 class SrvManager {
 public:
@@ -14,9 +15,9 @@ public:
 	void Finalize();
 
 	//初期化
-	void Initialize(DirectXCommon *dxCommon);
+	void Initialize(CG2::Engine::DirectXCommon *dxCommon);
 
-	// デスクリプタヒープの取得（★追加：これをDirectXCommon::PreDrawで使う）
+	// デスクリプタヒープの取得（★追加：これをCG2::Engine::DirectXCommon::PreDrawで使う）
 	ID3D12DescriptorHeap *GetDescriptorHeap() const { return descriptorHeap.Get(); }
 
 	uint32_t Allocate();
@@ -59,7 +60,7 @@ private:
 	SrvManager(const SrvManager &) = delete;
 	SrvManager &operator=(const SrvManager &) = delete;
 
-	DirectXCommon *directXCommon = nullptr;
+	CG2::Engine::DirectXCommon *directXCommon = nullptr;
 
 	//最大SRV数
 	static const uint32_t kMaxSRVCount;
@@ -76,4 +77,5 @@ private:
 	std::vector<bool> isAllocated_;
 
 };
+}
 

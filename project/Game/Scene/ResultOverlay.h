@@ -172,7 +172,7 @@ inline void Draw(const MissionResultData& result, int animationFrame, float uiMa
 	drawList->AddTriangleFilled(ImVec2(markerX, gaugeY - 14.0f), ImVec2(markerX - 7.0f, gaugeY - 4.0f), ImVec2(markerX + 7.0f, gaugeY - 4.0f), accent);
 
 	if (isRankRevealed) {
-		ImFont* rankFont = ImGuiManager::GetResultRankFont();
+		ImFont* rankFont = CG2::Engine::ImGuiManager::GetResultRankFont();
 		const float rankFontSize = 92.0f;
 		const ImVec2 rankSize = rankFont
 			? rankFont->CalcTextSizeA(rankFontSize, 1000.0f, 0.0f, rank)
@@ -195,13 +195,13 @@ inline void Draw(const MissionResultData& result, int animationFrame, float uiMa
 	drawList->AddText(nullptr, 18.0f, ImVec2(rankPanelLeft + 26.0f, panelTop + 338.0f), valueColor, timeText);
 
 	const char* footer = "[ SPACE ]  RETURN TO TITLE";
-	constexpr float footerFontSize = 28.0f;
-	const ImVec2 footerSize = ImGui::GetFont()->CalcTextSizeA(footerFontSize, 1000.0f, 0.0f, footer);
+	constexpr float kFooterFontSize = 28.0f;
+	const ImVec2 footerSize = ImGui::GetFont()->CalcTextSizeA(kFooterFontSize, 1000.0f, 0.0f, footer);
 	const ImVec2 footerMin((width - footerSize.x) * 0.5f - 32.0f, height * 0.835f);
 	const ImVec2 footerMax((width + footerSize.x) * 0.5f + 32.0f, height * 0.835f + 48.0f);
 	drawList->AddRectFilled(footerMin, footerMax, IM_COL32(1, 14, 33, 228), 4.0f);
 	drawList->AddRect(footerMin, footerMax, accentDim, 4.0f, 2.0f, 0);
-	drawList->AddText(nullptr, footerFontSize, ImVec2((width - footerSize.x) * 0.5f, footerMin.y + 10.0f), valueColor, footer);
+	drawList->AddText(nullptr, kFooterFontSize, ImVec2((width - footerSize.x) * 0.5f, footerMin.y + 10.0f), valueColor, footer);
 
 	// ImGuiのリザルトUIはポストエフェクトの後段に描かれる。シャットダウン中に
 	// ランクや数値が静止したまま残らないよう、UIの各領域だけを先に覆う。

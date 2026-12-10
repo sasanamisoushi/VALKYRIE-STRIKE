@@ -25,7 +25,7 @@ class AmmoManager;
 class AttractDemoState;
 class BossClearSequenceController;
 class BossEncounterState;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class CombatAlertState;
 class Enemy;
 class GameOverSequence;
@@ -46,7 +46,7 @@ class WarpExitPresentationState;
 struct TutorialRequirements;
 
 struct GameplayOverlayDrawContext {
-	Camera* activeCamera = nullptr;
+	CG2::Engine::Camera* activeCamera = nullptr;
 	bool isTitleBackgroundMode = false;
 	bool isAttractDemoMode = false;
 	bool showDebugTargetCircle = false;
@@ -54,7 +54,7 @@ struct GameplayOverlayDrawContext {
 	int songDurationFrames = 0;
 	int gameplayElapsedFrames = 0;
 	Player* player = nullptr;
-	ObjectView<const Enemy> enemies = nullptr;
+	CG2::Engine::ObjectView<const Enemy> enemies = nullptr;
 	const AmmoManager* ammoManager = nullptr;
 	const MissileManager* missileManager = nullptr;
 	LockOnManager* lockOnManager = nullptr;
@@ -88,15 +88,15 @@ private:
 	void DrawPauseOverlay(const GameplayOverlayDrawContext& context, float screenWidth, float screenHeight);
 	void DrawWarpFadeIn(float warpFadeInAlpha, float screenWidth, float screenHeight);
 
-	std::unique_ptr<Sprite> warpFadeInSprite_;
-	std::unique_ptr<Sprite> gameOverWhiteoutSprite_;
-	std::unique_ptr<Sprite> bossCinematicTopBarSprite_;
-	std::unique_ptr<Sprite> bossCinematicBottomBarSprite_;
-	std::unique_ptr<Sprite> missionStartOverlaySprite_;
-	std::unique_ptr<Sprite> missionClearOverlaySprite_;
-	std::unique_ptr<Sprite> pauseOverlaySprite_;
-	std::unique_ptr<Sprite> pausePanelSprite_;
-	std::unique_ptr<Sprite> pauseMenuLabelsSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> warpFadeInSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> gameOverWhiteoutSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> bossCinematicTopBarSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> bossCinematicBottomBarSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> missionStartOverlaySprite_;
+	std::unique_ptr<CG2::Engine::Sprite> missionClearOverlaySprite_;
+	std::unique_ptr<CG2::Engine::Sprite> pauseOverlaySprite_;
+	std::unique_ptr<CG2::Engine::Sprite> pausePanelSprite_;
+	std::unique_ptr<CG2::Engine::Sprite> pauseMenuLabelsSprite_;
 
 	MissionStartOverlayRenderer missionStartOverlayRenderer_;
 	BossClearOverlayRenderer bossClearOverlayRenderer_;

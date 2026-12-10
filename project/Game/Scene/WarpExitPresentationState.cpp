@@ -28,7 +28,7 @@ Vector3 LerpVector3(const Vector3& a, const Vector3& b, float t) {
 }
 
 Vector3 NormalizeOrVector3(const Vector3& v, const Vector3& fallback) {
-	const float length = MyMath::Length(v);
+	const float length = CG2::Engine::MyMath::Length(v);
 	if (length <= 0.0001f) {
 		return fallback;
 	}
@@ -40,7 +40,7 @@ float SmoothStep01(float value) {
 	return t * t * (3.0f - 2.0f * t);
 }
 
-void SetCameraLookAt(Camera* camera, const Vector3& position, const Vector3& target) {
+void SetCameraLookAt(CG2::Engine::Camera* camera, const Vector3& position, const Vector3& target) {
 	if (!camera) {
 		return;
 	}
@@ -54,12 +54,12 @@ void SetCameraLookAt(Camera* camera, const Vector3& position, const Vector3& tar
 		return;
 	}
 	const Vector3 direction = { toTarget.x / length, toTarget.y / length, toTarget.z / length };
-	const Quaternion pitch = MyMath::MakeAxisAngle(
+	const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle(
 		{ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
-	const Quaternion yaw = MyMath::MakeAxisAngle(
+	const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle(
 		{ 0.0f, 1.0f, 0.0f }, std::atan2(direction.x, direction.z));
 	camera->SetTranslate(position);
-	camera->SetQuaternion(MyMath::Normalize(MyMath::Multiply(yaw, pitch)));
+	camera->SetQuaternion(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(yaw, pitch)));
 }
 }
 
@@ -113,51 +113,51 @@ void WarpExitPresentationState::InitializeGateObjects() {
 		return;
 	}
 
-	ModelManager* modelManager = ModelManager::GetInstance();
+	CG2::Engine::ModelManager* modelManager = CG2::Engine::ModelManager::GetInstance();
 	modelManager->CreatePlaneModel("warp_exit_ring_quad");
 	modelManager->CreatePlaneModel("warp_exit_fill_quad");
 	modelManager->CreatePlaneModel("warp_exit_core_quad");
 	modelManager->CreatePlaneModel("warp_exit_spiral_outer_quad");
 	modelManager->CreatePlaneModel("warp_exit_spiral_inner_quad");
-	if (Model* ringModel = modelManager->FindModel("warp_exit_ring_quad")) {
+	if (CG2::Engine::Model* ringModel = modelManager->FindModel("warp_exit_ring_quad")) {
 		ringModel->SetTextureFilePath("resources/warp_cloud_ring.png");
 		ringModel->SetEnableLighting(false);
 	}
-	if (Model* fillModel = modelManager->FindModel("warp_exit_fill_quad")) {
+	if (CG2::Engine::Model* fillModel = modelManager->FindModel("warp_exit_fill_quad")) {
 		fillModel->SetTextureFilePath("resources/circle2.png");
 		fillModel->SetEnableLighting(false);
 	}
-	if (Model* coreModel = modelManager->FindModel("warp_exit_core_quad")) {
+	if (CG2::Engine::Model* coreModel = modelManager->FindModel("warp_exit_core_quad")) {
 		coreModel->SetTextureFilePath("resources/warp_flare_core.png");
 		coreModel->SetEnableLighting(false);
 	}
-	if (Model* spiralOuterModel = modelManager->FindModel("warp_exit_spiral_outer_quad")) {
+	if (CG2::Engine::Model* spiralOuterModel = modelManager->FindModel("warp_exit_spiral_outer_quad")) {
 		spiralOuterModel->SetTextureFilePath("resources/fold_cloud_noise.png");
 		spiralOuterModel->SetEnableLighting(false);
 	}
-	if (Model* spiralInnerModel = modelManager->FindModel("warp_exit_spiral_inner_quad")) {
+	if (CG2::Engine::Model* spiralInnerModel = modelManager->FindModel("warp_exit_spiral_inner_quad")) {
 		spiralInnerModel->SetTextureFilePath("resources/fold_cloud_noise.png");
 		spiralInnerModel->SetEnableLighting(false);
 	}
 
-	ringObject_ = std::make_unique<Object3d>();
-	ringObject_->Initialize(Object3dCommon::GetInstance());
+	ringObject_ = std::make_unique<CG2::Engine::Object3d>();
+	ringObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	ringObject_->SetModel("warp_exit_ring_quad");
-	fillObject_ = std::make_unique<Object3d>();
-	fillObject_->Initialize(Object3dCommon::GetInstance());
+	fillObject_ = std::make_unique<CG2::Engine::Object3d>();
+	fillObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	fillObject_->SetModel("warp_exit_fill_quad");
-	coreObject_ = std::make_unique<Object3d>();
-	coreObject_->Initialize(Object3dCommon::GetInstance());
+	coreObject_ = std::make_unique<CG2::Engine::Object3d>();
+	coreObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	coreObject_->SetModel("warp_exit_core_quad");
-	spiralOuterObject_ = std::make_unique<Object3d>();
-	spiralOuterObject_->Initialize(Object3dCommon::GetInstance());
+	spiralOuterObject_ = std::make_unique<CG2::Engine::Object3d>();
+	spiralOuterObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	spiralOuterObject_->SetModel("warp_exit_spiral_outer_quad");
-	spiralInnerObject_ = std::make_unique<Object3d>();
-	spiralInnerObject_->Initialize(Object3dCommon::GetInstance());
+	spiralInnerObject_ = std::make_unique<CG2::Engine::Object3d>();
+	spiralInnerObject_->Initialize(CG2::Engine::Object3dCommon::GetInstance());
 	spiralInnerObject_->SetModel("warp_exit_spiral_inner_quad");
 }
 
-void WarpExitPresentationState::UpdatePlayer(Player& player, ParticleManager* particles) {
+void WarpExitPresentationState::UpdatePlayer(Player& player, CG2::Engine::ParticleManager* particles) {
 	if (!timeline_.IsActive()) {
 		return;
 	}
@@ -220,7 +220,7 @@ void WarpExitPresentationState::UpdatePlayer(Player& player, ParticleManager* pa
 	}
 }
 
-void WarpExitPresentationState::UpdateCamera(Camera* renderCamera, const Player* player) const {
+void WarpExitPresentationState::UpdateCamera(CG2::Engine::Camera* renderCamera, const Player* player) const {
 	if (!timeline_.IsActive() || !renderCamera || !player) {
 		return;
 	}
@@ -265,7 +265,7 @@ void WarpExitPresentationState::UpdateCamera(Camera* renderCamera, const Player*
 	renderCamera->SetFovY(0.80f - handoffProgress * 0.32f);
 }
 
-void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
+void WarpExitPresentationState::UpdateGate(CG2::Engine::Camera* renderCamera) {
 	if (!timeline_.IsGateVisible() || !renderCamera) {
 		return;
 	}
@@ -282,7 +282,7 @@ void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
 		ringObject_->SetRotate({ 0.0f, yaw_, static_cast<float>(timeline_.GetFrame()) * 0.055f });
 		const float scale = 4.4f + animationProgress * 1.5f + pulse * 0.24f;
 		ringObject_->SetScale({ scale, scale, 1.0f });
-		if (Model* ringModel = ringObject_->GetModel()) {
+		if (CG2::Engine::Model* ringModel = ringObject_->GetModel()) {
 			ringModel->SetColor({ 0.56f, 0.90f, 1.0f, fadeOut * (0.72f + pulse * 0.24f) });
 		}
 		ringObject_->Update(renderCamera);
@@ -292,7 +292,7 @@ void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
 		fillObject_->SetRotate({ 0.0f, yaw_, static_cast<float>(timeline_.GetFrame()) * 0.018f });
 		const float fillScale = 4.05f + animationProgress * 1.34f + pulse * 0.14f;
 		fillObject_->SetScale({ fillScale, fillScale, 1.0f });
-		if (Model* fillModel = fillObject_->GetModel()) {
+		if (CG2::Engine::Model* fillModel = fillObject_->GetModel()) {
 			fillModel->SetColor({ 0.30f, 0.72f, 1.0f, fadeOut * (0.56f + pulse * 0.13f) });
 		}
 		fillObject_->Update(renderCamera);
@@ -302,7 +302,7 @@ void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
 		coreObject_->SetRotate({ 0.0f, yaw_, -static_cast<float>(timeline_.GetFrame()) * 0.032f });
 		const float coreScale = 2.25f + animationProgress * 1.25f + pulse * 0.18f;
 		coreObject_->SetScale({ coreScale, coreScale, 1.0f });
-		if (Model* coreModel = coreObject_->GetModel()) {
+		if (CG2::Engine::Model* coreModel = coreObject_->GetModel()) {
 			coreModel->SetColor({ 0.48f, 0.84f, 1.0f, fadeOut * (0.25f + pulse * 0.12f) });
 		}
 		coreObject_->Update(renderCamera);
@@ -317,7 +317,7 @@ void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
 			0.0f, yaw_, -static_cast<float>(timeline_.GetFrame()) * 0.118f + animationProgress * 1.4f });
 		const float outerScale = 4.90f - animationProgress * 1.20f + spiralPulse * 0.18f;
 		spiralOuterObject_->SetScale({ outerScale, outerScale * 0.68f, 1.0f });
-		if (Model* spiralOuterModel = spiralOuterObject_->GetModel()) {
+		if (CG2::Engine::Model* spiralOuterModel = spiralOuterObject_->GetModel()) {
 			spiralOuterModel->SetColor({ 0.24f, 0.72f, 1.0f,
 				fadeOut * (0.30f + (1.0f - animationProgress) * 0.26f) });
 		}
@@ -330,7 +330,7 @@ void WarpExitPresentationState::UpdateGate(Camera* renderCamera) {
 			0.0f, yaw_, static_cast<float>(timeline_.GetFrame()) * 0.164f - animationProgress * 2.1f });
 		const float innerScale = 3.10f - animationProgress * 0.58f + spiralPulse * 0.14f;
 		spiralInnerObject_->SetScale({ innerScale, innerScale * 0.68f, 1.0f });
-		if (Model* spiralInnerModel = spiralInnerObject_->GetModel()) {
+		if (CG2::Engine::Model* spiralInnerModel = spiralInnerObject_->GetModel()) {
 			spiralInnerModel->SetColor({ 0.56f, 0.94f, 1.0f,
 				fadeOut * (0.22f + (1.0f - animationProgress) * 0.24f) });
 		}
@@ -344,7 +344,7 @@ void WarpExitPresentationState::DrawGate() const {
 	if (!timeline_.IsGateVisible()) {
 		return;
 	}
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	if (fillObject_) {
 		fillObject_->Draw();
 	}

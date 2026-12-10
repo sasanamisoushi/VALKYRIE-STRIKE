@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <Windows.h>
 
+namespace CG2::Engine {
 Logger& GetLogger() {
 	static Logger instance;
 	return instance;
@@ -47,4 +48,5 @@ void Logger::Log(const std::string &message) {
 
 	/*logFile << message;
 	logFile.flush();*/
+}
 }

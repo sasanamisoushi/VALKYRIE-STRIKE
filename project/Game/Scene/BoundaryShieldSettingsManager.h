@@ -26,7 +26,7 @@ public:
 	const BoundaryShieldSettings& Get() const { return settings_; }
 
 	// UI が編集した値を一括で受け取り、許容範囲へ丸めて即時反映する。
-	void Set(BoundaryShieldSettings settings, Player* player);
+	void Set(const BoundaryShieldSettings& settings, Player* player);
 	void Reset(Player* player);
 	void Apply(Player* player);
 	bool Load(const std::string& filePath, Player* player);

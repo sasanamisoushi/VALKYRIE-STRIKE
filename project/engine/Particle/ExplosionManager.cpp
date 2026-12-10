@@ -14,6 +14,8 @@ namespace {
 constexpr bool kEnableExplosionMeshes = true;
 }
 
+namespace CG2::Engine {
+
 void ExplosionManager::Initialize(ParticleManager *particleManager) {
     particleManager_ = particleManager;
 
@@ -646,3 +648,5 @@ void ExplosionManager::LoadFromJson(const std::string &filepath) {
 		useCommonConfig_.fill(true);
 	}
 }
+
+} // namespace CG2::Engine

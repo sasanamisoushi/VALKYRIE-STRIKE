@@ -24,6 +24,55 @@
 
 #ifdef CG2_ENABLE_GAME_UI
 namespace {
+constexpr float kFramesPerSecond = 60.0f;
+constexpr float kMaxColorChannel = 255.0f;
+constexpr float kTextMeasureMaxWidth = 1000.0f;
+constexpr float kDirectionEpsilon = 0.001f;
+constexpr float kPanelCornerRadius = 4.0f;
+constexpr float kGuideCornerRadius = 8.0f;
+constexpr float kDefaultHudFontSize = 16.0f;
+
+constexpr float kBoundaryPulseBase = 0.72f;
+constexpr float kBoundaryPulseAmplitude = 0.28f;
+constexpr float kBoundaryPulseSpeed = 0.17f;
+constexpr float kBoundaryAlphaBase = 150.0f;
+constexpr float kBoundaryAlphaRange = 105.0f;
+constexpr float kBoundaryAlertTop = 20.0f;
+
+constexpr float kIncomingAlertDurationFrames = 90.0f;
+constexpr float kIncomingAlertFadeInFrames = 8.0f;
+constexpr float kIncomingAlertFadeOutFrames = 15.0f;
+
+constexpr float kReloadWarningDurationFrames = 72.0f;
+constexpr float kReloadWarningFadeInFrames = 8.0f;
+constexpr float kReloadWarningFadeOutFrames = 12.0f;
+constexpr float kReloadWarningWidth = 360.0f;
+constexpr float kReloadWarningHeight = 78.0f;
+constexpr float kReloadWarningTopRatio = 0.45f;
+
+constexpr float kBoostHighHeatThreshold = 0.75f;
+constexpr float kBoostGaugeOffsetY = 64.0f;
+constexpr float kBoostGaugePanelHeight = 56.0f;
+constexpr float kBoostGaugePaddingX = 12.0f;
+constexpr float kBoostGaugeBarTop = 31.0f;
+constexpr float kBoostGaugeBarBottom = 47.0f;
+constexpr int kBoostGaugeCellCount = 10;
+
+constexpr int kSongActivateDurationFrames = 90;
+constexpr int kSongRingSegmentCount = 10;
+constexpr float kSongRingAngleStep = 6.2831853f / static_cast<float>(kSongRingSegmentCount);
+constexpr float kSongActivateFontSize = 30.0f;
+
+constexpr float kJammingPanelWidth = 220.0f;
+constexpr float kJammingPanelTop = 100.0f;
+constexpr float kJammingPanelBottom = 143.0f;
+constexpr float kJammingPanelTextOffsetX = 14.0f;
+constexpr float kJammingPanelTextTop = 105.0f;
+constexpr float kJammingFontSize = 20.0f;
+constexpr float kJammingBarInsetX = 12.0f;
+constexpr float kJammingBarTop = 134.0f;
+constexpr float kJammingBarBottom = 138.0f;
+
 struct GameViewTransform {
 	float minX = 0.0f;
 	float minY = 0.0f;
@@ -48,13 +97,13 @@ void DrawBoundaryAlert(ImDrawList* hudText, const GameViewTransform& view, const
 	const float ceilingIntensity = ctx.player->IsNearCeilingBoundary()
 		? ctx.player->GetCeilingBoundaryWarningIntensity() : 0.0f;
 	const float boundaryIntensity = std::clamp((std::max)(wallIntensity, ceilingIntensity), 0.0f, 1.0f);
-	const float pulse = 0.72f + 0.28f * std::sin(static_cast<float>(ctx.gameplayElapsedFrames) * 0.17f);
-	const int alertAlpha = static_cast<int>((150.0f + 105.0f * boundaryIntensity) * pulse);
+	const float pulse = kBoundaryPulseBase + kBoundaryPulseAmplitude * std::sin(static_cast<float>(ctx.gameplayElapsedFrames) * kBoundaryPulseSpeed);
+	const int alertAlpha = static_cast<int>((kBoundaryAlphaBase + kBoundaryAlphaRange * boundaryIntensity) * pulse);
 	const ImU32 alertOutline = IM_COL32(255, 128, 38, alertAlpha);
 	const ImU32 alertFill = IM_COL32(98, 24, 4, static_cast<int>(alertAlpha * 0.82f));
 	const ImU32 alertInner = IM_COL32(255, 194, 100, static_cast<int>(alertAlpha * 0.76f));
 	const float centerX = ctx.screenWidth * 0.5f;
-	const float top = 20.0f;
+	const float top = kBoundaryAlertTop;
 
 	const ImVec2 outer[5] = {
 		view.ToGameView(centerX - 72.0f, top), view.ToGameView(centerX + 72.0f, top),
@@ -73,13 +122,13 @@ void DrawBoundaryAlert(ImDrawList* hudText, const GameViewTransform& view, const
 		view.ToGameView(centerX - 46.0f, top + 31.0f), view.ToGameView(centerX + 46.0f, top + 31.0f),
 		alertInner, 1.0f * view.MinScale());
 
-	ImFont* alertFont = ImGuiManager::GetResultRankFont();
-	constexpr float alertFontSize = 23.0f;
+	ImFont* alertFont = CG2::Engine::ImGuiManager::GetResultRankFont();
+	constexpr float kAlertFontSize = 23.0f;
 	const ImVec2 alertTextSize = alertFont
-		? alertFont->CalcTextSizeA(alertFontSize, 1000.0f, 0.0f, "ALERT")
+		? alertFont->CalcTextSizeA(kAlertFontSize, kTextMeasureMaxWidth, 0.0f, "ALERT")
 		: ImGui::CalcTextSize("ALERT");
 	hudText->AddText(
-		alertFont, alertFontSize,
+		alertFont, kAlertFontSize,
 		view.ToGameView(centerX - alertTextSize.x * 0.5f, top + 8.0f),
 		IM_COL32(255, 224, 174, alertAlpha), "ALERT");
 }
@@ -89,11 +138,11 @@ void DrawIncomingAttackAlert(ImDrawList* hudText, const GameViewTransform& view,
 		ctx.combatAlertState->GetEnemyAttackFrames() <= 0) {
 		return;
 	}
-	const float fadeIn = std::clamp((90.0f - static_cast<float>(ctx.combatAlertState->GetEnemyAttackFrames())) / 8.0f, 0.0f, 1.0f);
-	const float fadeOut = std::clamp(static_cast<float>(ctx.combatAlertState->GetEnemyAttackFrames()) / 15.0f, 0.0f, 1.0f);
-	const int alertAlpha = static_cast<int>(255.0f * (std::min)(fadeIn, fadeOut));
+	const float fadeIn = std::clamp((kIncomingAlertDurationFrames - static_cast<float>(ctx.combatAlertState->GetEnemyAttackFrames())) / kIncomingAlertFadeInFrames, 0.0f, 1.0f);
+	const float fadeOut = std::clamp(static_cast<float>(ctx.combatAlertState->GetEnemyAttackFrames()) / kIncomingAlertFadeOutFrames, 0.0f, 1.0f);
+	const int alertAlpha = static_cast<int>(kMaxColorChannel * (std::min)(fadeIn, fadeOut));
 	const ImU32 alertColor = IM_COL32(255, 72, 92, alertAlpha);
-	const Vector3 sourceOnScreen = MyMath::WorldToScreen(
+	const Vector3 sourceOnScreen = CG2::Engine::MyMath::WorldToScreen(
 		ctx.combatAlertState->GetEnemyAttackSource(), ctx.activeCamera->GetViewProjectionMatrix(), ctx.screenWidth, ctx.screenHeight);
 	const float screenCenterX = ctx.screenWidth * 0.5f;
 	const float screenCenterY = ctx.screenHeight * 0.5f;
@@ -105,7 +154,7 @@ void DrawIncomingAttackAlert(ImDrawList* hudText, const GameViewTransform& view,
 		directionY = -directionY;
 	}
 	float directionLength = std::sqrt(directionX * directionX + directionY * directionY);
-	if (directionLength < 0.001f) {
+	if (directionLength < kDirectionEpsilon) {
 		directionY = -1.0f;
 		directionLength = 1.0f;
 	}
@@ -113,33 +162,33 @@ void DrawIncomingAttackAlert(ImDrawList* hudText, const GameViewTransform& view,
 	directionY /= directionLength;
 
 	// 攻撃元のスクリーン方角へ伸ばして、必ず表示領域の端へ配置する。
-	constexpr float alertWidth = 214.0f;
-	constexpr float alertHeight = 46.0f;
-	constexpr float edgeInset = 26.0f;
-	const float horizontalLimit = (std::max)(1.0f, screenCenterX - alertWidth * 0.5f - edgeInset);
-	const float verticalLimit = (std::max)(1.0f, screenCenterY - alertHeight * 0.5f - edgeInset);
-	const float horizontalScale = std::abs(directionX) > 0.001f ? horizontalLimit / std::abs(directionX) : (std::numeric_limits<float>::max)();
-	const float verticalScale = std::abs(directionY) > 0.001f ? verticalLimit / std::abs(directionY) : (std::numeric_limits<float>::max)();
+	constexpr float kAlertWidth = 214.0f;
+	constexpr float kAlertHeight = 46.0f;
+	constexpr float kEdgeInset = 26.0f;
+	const float horizontalLimit = (std::max)(1.0f, screenCenterX - kAlertWidth * 0.5f - kEdgeInset);
+	const float verticalLimit = (std::max)(1.0f, screenCenterY - kAlertHeight * 0.5f - kEdgeInset);
+	const float horizontalScale = std::abs(directionX) > kDirectionEpsilon ? horizontalLimit / std::abs(directionX) : (std::numeric_limits<float>::max)();
+	const float verticalScale = std::abs(directionY) > kDirectionEpsilon ? verticalLimit / std::abs(directionY) : (std::numeric_limits<float>::max)();
 	const float edgeScale = (std::min)(horizontalScale, verticalScale);
 	const float alertCenterX = screenCenterX + directionX * edgeScale;
 	const float alertCenterY = screenCenterY + directionY * edgeScale;
-	const float alertLeft = alertCenterX - alertWidth * 0.5f;
-	const float alertTop = alertCenterY - alertHeight * 0.5f;
+	const float alertLeft = alertCenterX - kAlertWidth * 0.5f;
+	const float alertTop = alertCenterY - kAlertHeight * 0.5f;
 	const float perpendicularX = -directionY;
 	const float perpendicularY = directionX;
 
 	// 中央を塞がず、攻撃元の方角にだけ出す危険インジケーター。
 	hudText->AddRectFilled(
-		view.ToGameView(alertLeft, alertTop), view.ToGameView(alertLeft + alertWidth, alertTop + alertHeight),
-		IM_COL32(37, 4, 12, static_cast<int>(alertAlpha * 0.78f)), 4.0f);
+		view.ToGameView(alertLeft, alertTop), view.ToGameView(alertLeft + kAlertWidth, alertTop + kAlertHeight),
+		IM_COL32(37, 4, 12, static_cast<int>(alertAlpha * 0.78f)), kPanelCornerRadius);
 	hudText->AddRect(
-		view.ToGameView(alertLeft, alertTop), view.ToGameView(alertLeft + alertWidth, alertTop + alertHeight),
-		alertColor, 4.0f, 2.0f * view.MinScale(), 0);
+		view.ToGameView(alertLeft, alertTop), view.ToGameView(alertLeft + kAlertWidth, alertTop + kAlertHeight),
+		alertColor, kPanelCornerRadius, 2.0f * view.MinScale(), 0);
 	hudText->AddTriangleFilled(
 		view.ToGameView(alertCenterX + directionX * 29.0f, alertCenterY + directionY * 29.0f),
 		view.ToGameView(alertCenterX - directionX * 18.0f + perpendicularX * 13.0f, alertCenterY - directionY * 18.0f + perpendicularY * 13.0f),
 		view.ToGameView(alertCenterX - directionX * 18.0f - perpendicularX * 13.0f, alertCenterY - directionY * 18.0f - perpendicularY * 13.0f), alertColor);
-	hudText->AddText(nullptr, 16.0f, view.ToGameView(alertLeft + 16.0f, alertTop + 14.0f), alertColor, "INCOMING");
+	hudText->AddText(nullptr, kDefaultHudFontSize, view.ToGameView(alertLeft + 16.0f, alertTop + 14.0f), alertColor, "INCOMING");
 }
 
 void DrawWeaponAmmoCards(ImDrawList* hudText, const GameViewTransform& view, const CombatHudOverlayContext& ctx) {
@@ -201,35 +250,35 @@ void DrawReloadWarning(ImDrawList* hudText, const GameViewTransform& view, const
 	if (!ctx.combatAlertState || ctx.combatAlertState->GetReloadWarningFrames() <= 0) {
 		return;
 	}
-	const float fadeIn = std::clamp((72.0f - static_cast<float>(ctx.combatAlertState->GetReloadWarningFrames())) / 8.0f, 0.0f, 1.0f);
-	const float fadeOut = std::clamp(static_cast<float>(ctx.combatAlertState->GetReloadWarningFrames()) / 12.0f, 0.0f, 1.0f);
-	const int warningAlpha = static_cast<int>(255.0f * (std::min)(fadeIn, fadeOut));
+	const float fadeIn = std::clamp((kReloadWarningDurationFrames - static_cast<float>(ctx.combatAlertState->GetReloadWarningFrames())) / kReloadWarningFadeInFrames, 0.0f, 1.0f);
+	const float fadeOut = std::clamp(static_cast<float>(ctx.combatAlertState->GetReloadWarningFrames()) / kReloadWarningFadeOutFrames, 0.0f, 1.0f);
+	const int warningAlpha = static_cast<int>(kMaxColorChannel * (std::min)(fadeIn, fadeOut));
 	const ImU32 warningColor = ctx.combatAlertState->IsHomingReloadWarning()
 		? IM_COL32(77, 228, 255, warningAlpha)
 		: IM_COL32(255, 214, 70, warningAlpha);
-	const float warningWidth = 360.0f;
-	const float warningHeight = 78.0f;
+	const float warningWidth = kReloadWarningWidth;
+	const float warningHeight = kReloadWarningHeight;
 	const float warningLeft = (ctx.screenWidth - warningWidth) * 0.5f;
-	const float warningTop = ctx.screenHeight * 0.45f;
+	const float warningTop = ctx.screenHeight * kReloadWarningTopRatio;
 	const char* weaponLabel = ctx.combatAlertState->IsHomingReloadWarning() ? "HOMING MISSILE" : "NORMAL SHOT";
-	ImFont* reloadFont = ImGuiManager::GetResultRankFont();
-	constexpr float reloadFontSize = 38.0f;
+	ImFont* reloadFont = CG2::Engine::ImGuiManager::GetResultRankFont();
+	constexpr float kReloadFontSize = 38.0f;
 	const ImVec2 reloadSize = reloadFont
-		? reloadFont->CalcTextSizeA(reloadFontSize, 1000.0f, 0.0f, "RELOADING")
+		? reloadFont->CalcTextSizeA(kReloadFontSize, kTextMeasureMaxWidth, 0.0f, "RELOADING")
 		: ImGui::CalcTextSize("RELOADING");
 
 	// 照準の中央で、発射できない理由と対象武器を一瞬で伝える警告パネル。
 	hudText->AddRectFilled(
 		view.ToGameView(warningLeft, warningTop), view.ToGameView(warningLeft + warningWidth, warningTop + warningHeight),
-		IM_COL32(3, 16, 33, static_cast<int>(warningAlpha * 0.88f)), 4.0f);
+		IM_COL32(3, 16, 33, static_cast<int>(warningAlpha * 0.88f)), kPanelCornerRadius);
 	hudText->AddRect(
 		view.ToGameView(warningLeft, warningTop), view.ToGameView(warningLeft + warningWidth, warningTop + warningHeight),
-		warningColor, 4.0f, 2.0f * view.MinScale(), 0);
+		warningColor, kPanelCornerRadius, 2.0f * view.MinScale(), 0);
 	hudText->AddLine(
 		view.ToGameView(warningLeft + 18.0f, warningTop + 55.0f), view.ToGameView(warningLeft + warningWidth - 18.0f, warningTop + 55.0f),
 		warningColor, 1.0f * view.MinScale());
 	hudText->AddText(
-		reloadFont, reloadFontSize,
+		reloadFont, kReloadFontSize,
 		view.ToGameView(warningLeft + (warningWidth - reloadSize.x) * 0.5f, warningTop + 6.0f),
 		warningColor, "RELOADING");
 	hudText->AddText(
@@ -242,33 +291,33 @@ void DrawBoostGauge(ImDrawList* hudText, const GameViewTransform& view, const Co
 	const float heat = ctx.player->GetBoostHeatRatio();
 	const bool overheated = ctx.player->IsBoostOverheated();
 	const float left = ctx.statusPanelX;
-	const float top = ctx.statusPanelY - 64.0f;
+	const float top = ctx.statusPanelY - kBoostGaugeOffsetY;
 	const float width = ctx.statusPanelWidth;
 	const ImU32 color = overheated ? IM_COL32(255, 78, 64, 255)
-		: (heat >= 0.75f ? IM_COL32(255, 202, 62, 255) : IM_COL32(65, 225, 255, 255));
-	hudText->AddRectFilled(view.ToGameView(left, top), view.ToGameView(left + width, top + 56.0f),
-		IM_COL32(4, 18, 34, 230), 4.0f * view.MinScale());
-	hudText->AddRect(view.ToGameView(left, top), view.ToGameView(left + width, top + 56.0f),
-		color, 4.0f * view.MinScale(), 1.0f * view.MinScale(), 0);
-	hudText->AddText(ImGui::GetFont(), 16.0f * view.MinScale(), view.ToGameView(left + 12.0f, top + 6.0f),
+		: (heat >= kBoostHighHeatThreshold ? IM_COL32(255, 202, 62, 255) : IM_COL32(65, 225, 255, 255));
+	hudText->AddRectFilled(view.ToGameView(left, top), view.ToGameView(left + width, top + kBoostGaugePanelHeight),
+		IM_COL32(4, 18, 34, 230), kPanelCornerRadius * view.MinScale());
+	hudText->AddRect(view.ToGameView(left, top), view.ToGameView(left + width, top + kBoostGaugePanelHeight),
+		color, kPanelCornerRadius * view.MinScale(), 1.0f * view.MinScale(), 0);
+	hudText->AddText(ImGui::GetFont(), kDefaultHudFontSize * view.MinScale(), view.ToGameView(left + kBoostGaugePaddingX, top + 6.0f),
 		color, "BOOST HEAT");
 	char label[80]{};
 	const char* state = overheated ? "OVERHEAT / COOLING"
 		: (ctx.player->IsBoosting() ? "BOOSTING" : (heat > 0.0f ? "COOLING" : "READY"));
 	std::snprintf(label, sizeof(label), "%s  %d%%", state, static_cast<int>(std::ceil(heat * 100.0f)));
-	const float textWidth = ImGui::GetFont()->CalcTextSizeA(16.0f, 1000.0f, 0.0f, label).x;
-	hudText->AddText(ImGui::GetFont(), 16.0f * view.MinScale(),
-		view.ToGameView(left + width - 12.0f - textWidth, top + 6.0f), color, label);
-	const float gaugeWidth = width - 24.0f;
-	hudText->AddRectFilled(view.ToGameView(left + 12.0f, top + 31.0f),
-		view.ToGameView(left + width - 12.0f, top + 47.0f), IM_COL32(26, 50, 65, 255));
+	const float textWidth = ImGui::GetFont()->CalcTextSizeA(kDefaultHudFontSize, kTextMeasureMaxWidth, 0.0f, label).x;
+	hudText->AddText(ImGui::GetFont(), kDefaultHudFontSize * view.MinScale(),
+		view.ToGameView(left + width - kBoostGaugePaddingX - textWidth, top + 6.0f), color, label);
+	const float gaugeWidth = width - kBoostGaugePaddingX * 2.0f;
+	hudText->AddRectFilled(view.ToGameView(left + kBoostGaugePaddingX, top + kBoostGaugeBarTop),
+		view.ToGameView(left + width - kBoostGaugePaddingX, top + kBoostGaugeBarBottom), IM_COL32(26, 50, 65, 255));
 	if (heat > 0.0f) {
-		hudText->AddRectFilled(view.ToGameView(left + 12.0f, top + 31.0f),
-			view.ToGameView(left + 12.0f + gaugeWidth * heat, top + 47.0f), color);
+		hudText->AddRectFilled(view.ToGameView(left + kBoostGaugePaddingX, top + kBoostGaugeBarTop),
+			view.ToGameView(left + kBoostGaugePaddingX + gaugeWidth * heat, top + kBoostGaugeBarBottom), color);
 	}
-	for (int cell = 1; cell < 10; ++cell) {
-		const float x = left + 12.0f + gaugeWidth * static_cast<float>(cell) / 10.0f;
-		hudText->AddLine(view.ToGameView(x, top + 31.0f), view.ToGameView(x, top + 47.0f),
+	for (int cell = 1; cell < kBoostGaugeCellCount; ++cell) {
+		const float x = left + kBoostGaugePaddingX + gaugeWidth * static_cast<float>(cell) / static_cast<float>(kBoostGaugeCellCount);
+		hudText->AddLine(view.ToGameView(x, top + kBoostGaugeBarTop), view.ToGameView(x, top + kBoostGaugeBarBottom),
 			IM_COL32(4, 18, 34, 230), 2.0f * view.MinScale());
 	}
 }
@@ -396,8 +445,8 @@ void DrawSongOverdriveOverlay(ImDrawList* hudText, const GameViewTransform& view
 		IM_COL32(74, 232, 255, 82), 48, 1.2f * centerScale);
 	hudText->AddCircle(view.ToGameView(centerX, centerY), (ringRadius + 18.0f) * centerScale,
 		IM_COL32(255, 63, 204, 76), 48, 1.0f * centerScale);
-	for (int index = 0; index < 10; ++index) {
-		const float angle = liveTime * 0.042f + static_cast<float>(index) * 0.6283185f;
+	for (int index = 0; index < kSongRingSegmentCount; ++index) {
+		const float angle = liveTime * 0.042f + static_cast<float>(index) * kSongRingAngleStep;
 		const float segmentStart = ringRadius + 6.0f + (index % 2) * 15.0f;
 		const float segmentEnd = segmentStart + 18.0f + livePulse * 10.0f;
 		const ImU32 segmentColor = index % 2 == 0 ? neonCyan : neonPink;
@@ -409,8 +458,8 @@ void DrawSongOverdriveOverlay(ImDrawList* hudText, const GameViewTransform& view
 	}
 
 	// 発動直後は大きい見出しと拡散リングを短く出す。
-	if (ctx.songState->GetFrame() < 90) {
-		const float activateRatio = static_cast<float>(ctx.songState->GetFrame()) / 90.0f;
+	if (ctx.songState->GetFrame() < kSongActivateDurationFrames) {
+		const float activateRatio = static_cast<float>(ctx.songState->GetFrame()) / static_cast<float>(kSongActivateDurationFrames);
 		const float burstRadius = 48.0f + activateRatio * 260.0f;
 		const int burstAlpha = static_cast<int>((1.0f - activateRatio) * 210.0f);
 		hudText->AddCircle(view.ToGameView(centerX, centerY), burstRadius * centerScale,
@@ -420,10 +469,10 @@ void DrawSongOverdriveOverlay(ImDrawList* hudText, const GameViewTransform& view
 		const ImVec2 activateSize = ImGui::CalcTextSize(activateText);
 		const float activateX = centerX - activateSize.x * 0.5f;
 		const float activateY = centerY - 74.0f - activateRatio * 20.0f;
-		const int titleAlpha = static_cast<int>((1.0f - activateRatio * 0.40f) * 255.0f);
-		hudText->AddText(nullptr, 30.0f, view.ToGameView(activateX + 2.0f, activateY + 3.0f),
+		const int titleAlpha = static_cast<int>((1.0f - activateRatio * 0.40f) * kMaxColorChannel);
+		hudText->AddText(nullptr, kSongActivateFontSize, view.ToGameView(activateX + 2.0f, activateY + 3.0f),
 			IM_COL32(20, 0, 32, titleAlpha), activateText);
-		hudText->AddText(nullptr, 30.0f, view.ToGameView(activateX, activateY),
+		hudText->AddText(nullptr, kSongActivateFontSize, view.ToGameView(activateX, activateY),
 			IM_COL32(255, 236, 102, titleAlpha), activateText);
 	}
 
@@ -439,7 +488,7 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 	constexpr float kGuideWidth = 400.0f;
 	const PlayerMode playerMode = ctx.player ? ctx.player->GetCurrentMode() : PlayerMode::Fighter;
 	const bool isGerwalkGuide = playerMode == PlayerMode::Gerwalk;
-	const bool isPad = Input::GetInstance()->IsControllerConnected();
+	const bool isPad = CG2::Engine::Input::GetInstance()->IsControllerConnected();
 
 	struct GuideRow {
 		const char* label;
@@ -488,22 +537,22 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 		pushRow("一時停止", "ESC");
 	}
 
-	const float kGuideHeight = 54.0f + static_cast<float>(rowCount) * 22.0f + 10.0f;
+	const float guideHeight = 54.0f + static_cast<float>(rowCount) * 22.0f + 10.0f;
 	hudText->AddRectFilled(
 		view.ToGameView(kGuideX, kGuideY),
-		view.ToGameView(kGuideX + kGuideWidth, kGuideY + kGuideHeight),
+		view.ToGameView(kGuideX + kGuideWidth, kGuideY + guideHeight),
 		IM_COL32(3, 14, 30, 202),
-		8.0f);
+		kGuideCornerRadius);
 	hudText->AddRect(
 		view.ToGameView(kGuideX, kGuideY),
-		view.ToGameView(kGuideX + kGuideWidth, kGuideY + kGuideHeight),
+		view.ToGameView(kGuideX + kGuideWidth, kGuideY + guideHeight),
 		IM_COL32(60, 205, 245, 210),
-		8.0f);
+		kGuideCornerRadius);
 	hudText->AddRectFilled(
 		view.ToGameView(kGuideX + 1.0f, kGuideY + 1.0f),
 		view.ToGameView(kGuideX + kGuideWidth - 1.0f, kGuideY + 36.0f),
 		IM_COL32(8, 54, 84, 210),
-		8.0f);
+		kGuideCornerRadius);
 	hudText->AddLine(
 		view.ToGameView(kGuideX + 12.0f, kGuideY + 42.0f),
 		view.ToGameView(kGuideX + kGuideWidth - 12.0f, kGuideY + 42.0f),
@@ -527,6 +576,28 @@ void DrawControlGuide(ImDrawList* hudText, const GameViewTransform& view, const 
 		guideRowY += 22.0f;
 	}
 }
+void DrawJammingAlert(ImDrawList* hudText, const GameViewTransform& view, const CombatHudOverlayContext& ctx) {
+	if (!ctx.player || !ctx.player->IsJammed()) {
+		return;
+	}
+	char label[64]{};
+	std::snprintf(label, sizeof(label), "JAMMED  %.1fs", ctx.player->GetJammingRemainingFrames() / kFramesPerSecond);
+	const float left = ctx.screenWidth * 0.5f - kJammingPanelWidth * 0.5f;
+	const float barMaxWidth = kJammingPanelWidth - kJammingBarInsetX * 2.0f;
+	hudText->AddRectFilled(
+		view.ToGameView(left, kJammingPanelTop),
+		view.ToGameView(left + kJammingPanelWidth, kJammingPanelBottom),
+		IM_COL32(5, 22, 32, 200));
+	hudText->AddText(
+		ImGui::GetFont(), kJammingFontSize * view.MinScale(),
+		view.ToGameView(left + kJammingPanelTextOffsetX, kJammingPanelTextTop),
+		IM_COL32(90, 235, 255, 255), label);
+	const float remaining = static_cast<float>(ctx.player->GetJammingRemainingFrames()) / JammingStatus::kDurationFrames;
+	hudText->AddRectFilled(
+		view.ToGameView(left + kJammingBarInsetX, kJammingBarTop),
+		view.ToGameView(left + kJammingBarInsetX + barMaxWidth * remaining, kJammingBarBottom),
+		IM_COL32(65, 205, 245, 240));
+}
 } // namespace
 #endif
 
@@ -538,8 +609,8 @@ void CombatHudOverlayRenderer::Draw(const CombatHudOverlayContext& context) cons
 	float gameViewMinY = 0.0f;
 	float gameViewMaxX = context.screenWidth;
 	float gameViewMaxY = context.screenHeight;
-	const bool hasGameViewBounds = !ImGuiManager::IsVisible() ||
-		FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY);
+	const bool hasGameViewBounds = !CG2::Engine::ImGuiManager::IsVisible() ||
+		CG2::Engine::FlyCamera::GetGameViewBounds(gameViewMinX, gameViewMinY, gameViewMaxX, gameViewMaxY);
 	if (!ImGui::GetCurrentContext() || !hasGameViewBounds) {
 		return;
 	}
@@ -556,17 +627,7 @@ void CombatHudOverlayRenderer::Draw(const CombatHudOverlayContext& context) cons
 	DrawIncomingAttackAlert(hudText, view, context);
 	DrawWeaponAmmoCards(hudText, view, context);
 	DrawReloadWarning(hudText, view, context);
-	if (context.player && context.player->IsJammed()) {
-		char label[64]{};
-		std::snprintf(label, sizeof(label), "JAMMED  %.1fs", context.player->GetJammingRemainingFrames() / 60.0f);
-		const float left = context.screenWidth * 0.5f - 110.0f;
-		hudText->AddRectFilled(view.ToGameView(left, 100.0f), view.ToGameView(left + 220.0f, 143.0f), IM_COL32(5, 22, 32, 200));
-		hudText->AddText(ImGui::GetFont(), 20.0f * view.MinScale(), view.ToGameView(left + 14.0f, 105.0f),
-			IM_COL32(90, 235, 255, 255), label);
-		const float remaining = static_cast<float>(context.player->GetJammingRemainingFrames()) / JammingStatus::kDurationFrames;
-		hudText->AddRectFilled(view.ToGameView(left + 12.0f, 134.0f),
-			view.ToGameView(left + 12.0f + 196.0f * remaining, 138.0f), IM_COL32(65, 205, 245, 240));
-	}
+	DrawJammingAlert(hudText, view, context);
 	DrawStatusPanelOverlay(hudText, view, context);
 	DrawSongOverdriveOverlay(hudText, view, context);
 	DrawBoostGauge(hudText, view, context);

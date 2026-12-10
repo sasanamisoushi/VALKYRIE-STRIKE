@@ -4,15 +4,17 @@
 
 
 
+namespace CG2::Engine {
+
 class SpriteCommon {
 public:
 
 	static SpriteCommon *GetInstance();
 
 	//初期化
-	void Initialize(DirectXCommon* dxCommon);
+	void Initialize(CG2::Engine::DirectXCommon* dxCommon);
 
-	DirectXCommon *GetDxCommon() { return dxCommon_; }
+	CG2::Engine::DirectXCommon *GetDxCommon() { return dxCommon_; }
 
 	//共通描画設定
 	void SetCommonPipelineState();
@@ -36,7 +38,7 @@ private:
 	//グラフィックスパイプライン生成
 	void CreateGraphicsPipeline();
 
-	DirectXCommon *dxCommon_;
+	CG2::Engine::DirectXCommon *dxCommon_;
 
 
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
@@ -45,16 +47,18 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> additivePipelineState_;
 
 	// InputLayout
-	D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
+	D3D12_INPUT_ELEMENT_DESC inputElementDescs_[3] = {};
+	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc_{};
 
 	// Shader blobs
-	Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob;
-	Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob;
+	Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob_;
+	Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob_;
 
 	//BlendStateの設定
-	D3D12_BLEND_DESC blendDesc{};
+	D3D12_BLEND_DESC blendDesc_{};
 
 	//RasiterzerStateの設定
-	D3D12_RASTERIZER_DESC rasterizerDesc{};
+	D3D12_RASTERIZER_DESC rasterizerDesc_{};
 };
+
+} // namespace CG2::Engine

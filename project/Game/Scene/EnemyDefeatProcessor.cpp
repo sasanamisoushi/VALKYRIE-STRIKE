@@ -8,7 +8,7 @@
 
 void EnemyDefeatProcessor::ProcessStandardDefeat(const Enemy& defeatedEnemy,
 	std::vector<EnemySpawnData>& spawnData, const EnemyEventManager& eventManager,
-	EnemySpawnManager& spawnManager, ObjectView<const Enemy> activeEnemies,
+	EnemySpawnManager& spawnManager, CG2::Engine::ObjectView<const Enemy> activeEnemies,
 	SongState& songState) const {
 	const size_t spawnPointIndex = defeatedEnemy.GetSpawnPointIndex();
 	if (spawnPointIndex < spawnData.size()) {

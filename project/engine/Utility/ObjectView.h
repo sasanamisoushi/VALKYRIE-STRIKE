@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+namespace CG2::Engine {
+
 // Non-owning snapshot. Collection ownership cannot be changed through this view.
 // Use ObjectView<const T> for queries and ObjectView<T> only for object operations.
 template<class T>
@@ -47,3 +49,5 @@ private:
     }
     std::shared_ptr<const std::vector<T*>> pointers_;
 };
+
+} // namespace CG2::Engine

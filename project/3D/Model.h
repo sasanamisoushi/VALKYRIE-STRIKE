@@ -8,8 +8,11 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "engine/Camera/Camera.h"
 
 struct aiNode;
+
+namespace CG2::Engine {
 
 
 struct VertexData {
@@ -56,30 +59,30 @@ public:
 	static SkinCluster Create(const ModelData& modelData, const Skeleton& skeleton, ModelCommon* modelCommon, ID3D12Resource* inputVertexResource, ID3D12Resource* vertexResource);
 	void UpdatePose(const Skeleton& skeleton);
 	bool Dispatch();
-	bool IsValid() const { return isValid; }
-	D3D12_GPU_VIRTUAL_ADDRESS GetPaletteAddress() const { return isValid ? paletteAddress : 0; }
+	bool IsValid() const { return isValid_; }
+	D3D12_GPU_VIRTUAL_ADDRESS GetPaletteAddress() const { return isValid_ ? paletteAddress_ : 0; }
 
 private:
 	ModelCommon* modelCommon_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> outputVertexResource_;
 	uint32_t vertexCount_ = 0;
-	std::vector<Matrix4x4> inverseBindMatrices;
-	Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
-	WellKnownPalette* mappedPalette = nullptr;
-	D3D12_GPU_VIRTUAL_ADDRESS paletteAddress = 0;
+	std::vector<Matrix4x4> inverseBindMatrices_;
+	Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource_;
+	WellKnownPalette* mappedPalette_ = nullptr;
+	D3D12_GPU_VIRTUAL_ADDRESS paletteAddress_ = 0;
 
 	// GPU Skinning用
-	Microsoft::WRL::ComPtr<ID3D12Resource> skinningInfoResource;
-	SkinningInformation* mappedSkinningInfo = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> skinningInfoResource_;
+	SkinningInformation* mappedSkinningInfo_ = nullptr;
 
 	// 入力頂点SRV、出力頂点UAV
-	uint32_t srvIndexInputVertex = UINT32_MAX;
-	uint32_t srvIndexPalette = UINT32_MAX;
-	uint32_t uavIndexOutputVertex = UINT32_MAX;
+	uint32_t srvIndexInputVertex_ = UINT32_MAX;
+	uint32_t srvIndexPalette_ = UINT32_MAX;
+	uint32_t uavIndexOutputVertex_ = UINT32_MAX;
 
-	std::vector<int32_t> boneIndexToJointIndex; // モデルのボーンIndexからSkeletonのJointIndexへのマッピング
-	bool isValid = false;
-	bool isUpdated = false; // フレーム内更新フラグ
+	std::vector<int32_t> boneIndexToJointIndex_; // モデルのボーンIndexからSkeletonのJointIndexへのマッピング
+	bool isValid_ = false;
+	bool isUpdated_ = false; // フレーム内更新フラグ
 	void ReleaseDescriptorIndices() noexcept;
 };
 
@@ -89,8 +92,6 @@ struct MaterialData {
 	float alphaReference = 0.0f;
 	Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 };
-
-#include "engine/Camera/Camera.h"
 
 struct Node {
 	QuaternionTransform transform;
@@ -231,8 +232,8 @@ public:
 	void SetTextureFilePath(const std::string& path) {
 		textureFilePath_ = path;
 		modelData.material.textureFilePath = path;
-		TextureManager::GetInstance()->LoadTexture(path);
-		modelData.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(path);
+		CG2::Engine::TextureManager::GetInstance()->LoadTexture(path);
+		modelData.material.textureIndex = CG2::Engine::TextureManager::GetInstance()->GetTextureIndexByFilePath(path);
 	}
 
 	void SetAlphaReference(float alphaRef) {
@@ -343,3 +344,4 @@ private:
 
 };
 
+} // namespace CG2::Engine

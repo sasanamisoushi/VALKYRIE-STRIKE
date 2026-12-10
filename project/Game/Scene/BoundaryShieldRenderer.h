@@ -15,14 +15,14 @@ public:
 
 private:
 	void DrawAlertSurface(
-		Object3d* alertObject,
+		CG2::Engine::Object3d* alertObject,
 		const Vector3& position,
 		const Vector3& normal,
 		float intensity,
 		float pulseAlpha,
 		const BoundaryShieldSettings& settings) const;
 
-	std::unique_ptr<Object3d> boundaryAlertObject_;
-	std::unique_ptr<Object3d> ceilingBoundaryAlertObject_;
+	std::unique_ptr<CG2::Engine::Object3d> boundaryAlertObject_;
+	std::unique_ptr<CG2::Engine::Object3d> ceilingBoundaryAlertObject_;
 	float pulseTime_ = 0.0f;
 };

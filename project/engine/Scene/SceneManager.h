@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 
+namespace CG2::Engine {
 class SceneManager {
 public:
 	//シングストンインスタンスの取得
@@ -54,4 +55,5 @@ private:
 
 	MissionResultStore missionResultStore_;
 }; 
+}
 

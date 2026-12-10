@@ -14,49 +14,49 @@ struct DebugDisplayControlsContext;
 class EnvironmentRenderer {
 public:
 	void DrawGeometrySettings();
-	void DrawVisibilityControls(const SimulationControlPanel& panel, DebugDisplayControlsContext controls);
+	void DrawVisibilityControls(const SimulationControlPanel& panel, const DebugDisplayControlsContext& controls);
 
 	EnvironmentRenderer();
 	~EnvironmentRenderer() = default;
 
 	void Initialize();
 	// advanceEffects を false にすると描画用のカメラ行列のみ更新し、環境演出は停止する。
-	void Update(Camera* camera, bool advanceEffects = true);
+	void Update(CG2::Engine::Camera* camera, bool advanceEffects = true);
 	void Draw();
 	// 不透明オブジェクトと半透明エフェクトを描く前に呼ぶ。
 	void DrawBackground();
 
-	Skybox* GetSkybox() { return skybox_.get(); }
+	CG2::Engine::Skybox* GetSkybox() { return skybox_.get(); }
 
-	const Skybox* GetSkybox() const { return skybox_.get(); }
+	const CG2::Engine::Skybox* GetSkybox() const { return skybox_.get(); }
 	bool GetShowSkybox() const { return showSkybox_; }
 	bool GetShowParticles() const { return showParticles_; }
 
-	ParticleManager* GetParticleManager() { return particleManager_.get(); }
+	CG2::Engine::ParticleManager* GetParticleManager() { return particleManager_.get(); }
 
-	const ParticleManager* GetParticleManager() const { return particleManager_.get(); }
-	ParticleEmitter* GetParticleEmitter() { return particleEmitter_.get(); }
-	const ParticleEmitter* GetParticleEmitter() const { return particleEmitter_.get(); }
+	const CG2::Engine::ParticleManager* GetParticleManager() const { return particleManager_.get(); }
+	CG2::Engine::ParticleEmitter* GetParticleEmitter() { return particleEmitter_.get(); }
+	const CG2::Engine::ParticleEmitter* GetParticleEmitter() const { return particleEmitter_.get(); }
 
-	Trail* GetMissileTrail() { return missileTrail_.get(); }
+	CG2::Engine::Trail* GetMissileTrail() { return missileTrail_.get(); }
 
-	const Trail* GetMissileTrail() const { return missileTrail_.get(); }
+	const CG2::Engine::Trail* GetMissileTrail() const { return missileTrail_.get(); }
 
 private:
-	float ringTime = 0.0f;
-	float pRingTime = 0.0f;
-	std::unique_ptr<Skybox> skybox_;
+	float ringTime_ = 0.0f;
+	float pRingTime_ = 0.0f;
+	std::unique_ptr<CG2::Engine::Skybox> skybox_;
 
-	std::unique_ptr<ParticleManager> particleManager_;
-	std::unique_ptr<ParticleEmitter> particleEmitter_;
+	std::unique_ptr<CG2::Engine::ParticleManager> particleManager_;
+	std::unique_ptr<CG2::Engine::ParticleEmitter> particleEmitter_;
 
-	std::unique_ptr<Primitive> boundaryAlertPlane_;
-	std::unique_ptr<Primitive> myPlane_;
-	std::unique_ptr<Primitive> myShere_;
-	std::unique_ptr<Primitive> myBox_;
-	std::unique_ptr<Primitive> myRing_;
-	std::unique_ptr<Primitive> myPartialRing_;
-	std::unique_ptr<Primitive> myCylinder_;
+	std::unique_ptr<CG2::Engine::Primitive> boundaryAlertPlane_;
+	std::unique_ptr<CG2::Engine::Primitive> myPlane_;
+	std::unique_ptr<CG2::Engine::Primitive> myShere_;
+	std::unique_ptr<CG2::Engine::Primitive> myBox_;
+	std::unique_ptr<CG2::Engine::Primitive> myRing_;
+	std::unique_ptr<CG2::Engine::Primitive> myPartialRing_;
+	std::unique_ptr<CG2::Engine::Primitive> myCylinder_;
 
 	bool showNormalRing_ = false;
 	bool showPartialRing_ = false;
@@ -95,6 +95,6 @@ private:
 	float cylinderEndAngle_ = 360.0f;
 	bool cylinderIsUvFlipped_ = false;
 
-	std::unique_ptr<Trail> missileTrail_;
-	std::unique_ptr<Object3d> trailObject_;
+	std::unique_ptr<CG2::Engine::Trail> missileTrail_;
+	std::unique_ptr<CG2::Engine::Object3d> trailObject_;
 };

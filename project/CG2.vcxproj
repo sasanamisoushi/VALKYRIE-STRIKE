@@ -19,7 +19,7 @@
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{4f2ad268-743b-48b9-b43b-02004d2ad90a}</ProjectGuid>
     <RootNamespace>CG2</RootNamespace>
-    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
@@ -96,7 +96,6 @@
            Debug 実行ファイルも外部 PDB を要求せずにリンクする。 -->
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
-      <AdditionalOptions>/ignore:4049 /ignore:4098 /ignore:4099 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Debug;$(SolutionDir)..\generated\outputs\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>assimp-vc143-mtd.lib;imgui.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -121,6 +120,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
       
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir)externals\assimp\include;$(ProjectDir);$(ProjectDir)engine\2d;$(ProjectDir)engine\3d;$(ProjectDir)engine\audio;$(ProjectDir)engine\base;$(ProjectDir)engine\inoutput;$(ProjectDir)engine\math;$(ProjectDir)engine\scene;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -130,7 +130,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
       <!-- Release 実行ファイルでは外部 PDB を生成しない。環境依存の MSPDB140.DLL
            不整合によるリンク失敗を避け、配布用ビルドを安定させる。 -->
       <GenerateDebugInformation>false</GenerateDebugInformation>
-      <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
+      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
       <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Release;$(SolutionDir)..\generated\outputs\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>assimp-vc143-mt.lib;imgui.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -155,6 +155,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
       
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir)externals\assimp\include;$(ProjectDir);$(ProjectDir)engine\2d;$(ProjectDir)engine\3d;$(ProjectDir)engine\audio;$(ProjectDir)engine\base;$(ProjectDir)engine\inoutput;$(ProjectDir)engine\math;$(ProjectDir)engine\scene;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -164,7 +165,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
       <!-- この環境では MSPDB140.DLL のバージョン不整合が起きるため、
            Development 実行ファイルには外部PDBを要求しない。 -->
       <GenerateDebugInformation>false</GenerateDebugInformation>
-      <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
+      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
       <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Release;$(SolutionDir)..\generated\outputs\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>assimp-vc143-mt.lib;imgui.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -316,7 +317,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClCompile Include="3D\Primitive.cpp" />
     <ClCompile Include="engine\Graphics\RenderTexture.cpp" />
     <ClCompile Include="engine\Graphics\PostEffect.cpp" />
-    <ClCompile Include="engine\Scene\SceneFactory.cpp" />
+    <ClCompile Include="Game\base\SceneFactory.cpp" />
     <ClCompile Include="engine\Scene\SceneManager.cpp" />
     <ClCompile Include="2D\Sprite.cpp" />
     <ClCompile Include="2D\SpriteCommon.cpp" />
@@ -343,7 +344,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClCompile Include="Game\bullet\Missile.cpp" />
     <ClCompile Include="Game\bullet\MissileManager.cpp" />
     <ClCompile Include="engine\Utility\JsonHelper.cpp" />
-    <ClCompile Include="engine\Utility\StageLoader.cpp" />
+    <ClCompile Include="Game\Scene\StageLoader.cpp" />
     <ClCompile Include="Game\obstacle\Obstacle.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -558,7 +559,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClInclude Include="3D\Primitive.h" />
     <ClInclude Include="engine\Graphics\RenderTexture.h" />
     <ClInclude Include="engine\Graphics\PostEffect.h" />
-    <ClInclude Include="engine\Scene\SceneFactory.h" />
+    <ClInclude Include="Game\base\SceneFactory.h" />
     <ClInclude Include="engine\Scene\SceneManager.h" />
     <ClInclude Include="2D\Sprite.h" />
     <ClInclude Include="2D\SpriteCommon.h" />
@@ -580,7 +581,7 @@ xcopy "$(ProjectDir)resources\*" "$(TargetDir)resources\" /E /I /Y /D
     <ClInclude Include="Game\bullet\Missile.h" />
     <ClInclude Include="Game\bullet\MissileManager.h" />
     <ClInclude Include="engine\Utility\JsonHelper.h" />
-    <ClInclude Include="engine\Utility\StageLoader.h" />
+    <ClInclude Include="Game\Scene\StageLoader.h" />
     <ClInclude Include="engine\Utility\StageValidation.h" />
     <ClInclude Include="engine\Utility\ObjectView.h" />
     <ClInclude Include="Game\obstacle\Obstacle.h" />

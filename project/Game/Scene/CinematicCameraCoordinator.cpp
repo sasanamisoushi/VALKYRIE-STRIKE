@@ -17,7 +17,7 @@ float SmoothStep01(float value) {
 	return value * value * (3.0f - 2.0f * value);
 }
 
-void SetCameraLookAt(Camera* camera, const Vector3& position, const Vector3& target) {
+void SetCameraLookAt(CG2::Engine::Camera* camera, const Vector3& position, const Vector3& target) {
 	if (!camera) {
 		return;
 	}
@@ -31,17 +31,17 @@ void SetCameraLookAt(Camera* camera, const Vector3& position, const Vector3& tar
 		return;
 	}
 	const Vector3 direction = { toTarget.x / length, toTarget.y / length, toTarget.z / length };
-	const Quaternion pitch = MyMath::MakeAxisAngle(
+	const Quaternion pitch = CG2::Engine::MyMath::MakeAxisAngle(
 		{ 1.0f, 0.0f, 0.0f }, -std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
-	const Quaternion yaw = MyMath::MakeAxisAngle(
+	const Quaternion yaw = CG2::Engine::MyMath::MakeAxisAngle(
 		{ 0.0f, 1.0f, 0.0f }, std::atan2(direction.x, direction.z));
 	camera->SetTranslate(position);
-	camera->SetQuaternion(MyMath::Normalize(MyMath::Multiply(yaw, pitch)));
+	camera->SetQuaternion(CG2::Engine::MyMath::Normalize(CG2::Engine::MyMath::Multiply(yaw, pitch)));
 }
 }
 
 bool CinematicCameraCoordinator::TryUpdate(
-	Camera* renderCamera,
+	CG2::Engine::Camera* renderCamera,
 	bool isDebugCameraActive,
 	const GameOverSequence& gameOverSequence,
 	const BossClearPhaseState& bossClearPhaseState,
@@ -69,7 +69,7 @@ bool CinematicCameraCoordinator::TryUpdate(
 	return false;
 }
 
-void CinematicCameraCoordinator::UpdateGameOverCamera(Camera* renderCamera, const GameOverSequence& gameOverSequence) const {
+void CinematicCameraCoordinator::UpdateGameOverCamera(CG2::Engine::Camera* renderCamera, const GameOverSequence& gameOverSequence) const {
 	if (!renderCamera) {
 		return;
 	}
@@ -95,7 +95,7 @@ void CinematicCameraCoordinator::UpdateGameOverCamera(Camera* renderCamera, cons
 }
 
 void CinematicCameraCoordinator::UpdateBossClearCamera(
-	Camera* renderCamera,
+	CG2::Engine::Camera* renderCamera,
 	const BossClearPhaseState& phaseState,
 	const BossClearTimelineState& timeline,
 	const BossClearFocusState& focusState,

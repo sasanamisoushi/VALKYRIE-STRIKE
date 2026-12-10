@@ -5,16 +5,16 @@
 #include <vector>
 
 class AmmoManager;
-class Camera;
+namespace CG2::Engine { class Camera; }
 class EnemyEventManager;
-class FlyCamera;
+namespace CG2::Engine { class FlyCamera; }
 class TutorialRequirementsManager;
 struct EnemySpawnData;
 
 struct CameraDebugPanelContext {
 	bool isDebugCameraActive = false;
-	FlyCamera* debugFlyCamera = nullptr;
-	Camera* followCamera = nullptr;
+	CG2::Engine::FlyCamera* debugFlyCamera = nullptr;
+	CG2::Engine::Camera* followCamera = nullptr;
 	bool isCinematicLockOnEnabled = false;
 	bool hasLockedEnemy = false;
 	std::function<void(bool)> setDebugCameraActive;

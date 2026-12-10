@@ -2,6 +2,7 @@
 #include <cstdint>
 #include "engine/Graphics/SrvManager.h"
 
+namespace CG2::Engine {
 bool ImGuiManager::sIsVisible_ = false;
 ImFont* ImGuiManager::sResultRankFont_ = nullptr;
 ImFont* ImGuiManager::sGameOverFont_ = nullptr;
@@ -98,6 +99,7 @@ void ImGuiManager::EndFrame(ID3D12GraphicsCommandList *commandList) {
 	//コマンドリストにImGuiの描画コマンドを積む
 	ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
 #endif
+}
 }
 
 

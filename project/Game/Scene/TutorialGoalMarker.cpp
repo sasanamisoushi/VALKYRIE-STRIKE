@@ -24,17 +24,17 @@ bool TutorialGoalMarker::ActivateRing(const Vector3& position, const Vector4& co
 	position_ = position;
 	active_ = true;
 	if (!ring_) {
-		ring_ = std::make_unique<Primitive>();
-		ring_->Initialize(Object3dCommon::GetInstance(), PrimitiveType::Ring);
+		ring_ = std::make_unique<CG2::Engine::Primitive>();
+		ring_->Initialize(CG2::Engine::Object3dCommon::GetInstance(), CG2::Engine::PrimitiveType::Ring);
 	}
-	if (Model* model = ring_->GetModel()) {
+	if (CG2::Engine::Model* model = ring_->GetModel()) {
 		model->SetColor(color);
 		model->SetEnableLighting(false);
 	}
 	return true;
 }
 
-bool TutorialGoalMarker::Activate(Player* player, ObjectView<const Obstacle> obstacles) {
+bool TutorialGoalMarker::Activate(Player* player, CG2::Engine::ObjectView<const Obstacle> obstacles) {
 	if (active_ || !player) {
 		return false;
 	}
@@ -72,7 +72,7 @@ bool TutorialGoalMarker::UpdateTrainingCheckpoint(const Player& player) {
 		player.GetPosition().y - position_.y,
 		player.GetPosition().z - position_.z,
 	};
-	if (MyMath::Length(delta) > kCheckpointReachDistance) {
+	if (CG2::Engine::MyMath::Length(delta) > kCheckpointReachDistance) {
 		return false;
 	}
 	completedCheckpoints_[static_cast<size_t>(activeCheckpoint_)] = true;
@@ -96,7 +96,7 @@ void TutorialGoalMarker::Draw(int phaseFrames) {
 	const float ringScale = 4.6f + pulse * 0.9f;
 	ring_->SetScale({ ringScale, ringScale, 1.0f });
 	ring_->Update();
-	Object3dCommon::GetInstance()->SetEffectDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetEffectDrawSettings();
 	ring_->Draw();
-	Object3dCommon::GetInstance()->SetCommonDrawSettings();
+	CG2::Engine::Object3dCommon::GetInstance()->SetCommonDrawSettings();
 }

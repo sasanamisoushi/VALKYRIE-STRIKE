@@ -24,7 +24,7 @@ Vector3 BossClearCameraState::ComputeForwardDirection() const {
 		explosionCenter_.y - anchorPosition_.y,
 		explosionCenter_.z - anchorPosition_.z,
 	};
-	const float length = MyMath::Length(toExplosion);
+	const float length = CG2::Engine::MyMath::Length(toExplosion);
 	if (length <= kMinDirectionLength) {
 		return { 0.0f, 0.0f, 1.0f };
 	}
@@ -32,19 +32,19 @@ Vector3 BossClearCameraState::ComputeForwardDirection() const {
 }
 
 Vector3 BossClearCameraState::ComputeSlideDirection() const {
-	if (MyMath::Length(slideDirection_) <= kMinDirectionLength) {
+	if (CG2::Engine::MyMath::Length(slideDirection_) <= kMinDirectionLength) {
 		return { 1.0f, 0.0f, 0.0f };
 	}
-	return MyMath::Normalize(slideDirection_);
+	return CG2::Engine::MyMath::Normalize(slideDirection_);
 }
 
 Vector3 BossClearCameraState::RefreshSlideDirectionFromAnchor() {
 	const Vector3 forward = ComputeForwardDirection();
-	Vector3 right = MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward);
-	if (MyMath::Length(right) < kMinDirectionLength) {
+	Vector3 right = CG2::Engine::MyMath::Cross({ 0.0f, 1.0f, 0.0f }, forward);
+	if (CG2::Engine::MyMath::Length(right) < kMinDirectionLength) {
 		right = { 1.0f, 0.0f, 0.0f };
 	} else {
-		right = MyMath::Normalize(right);
+		right = CG2::Engine::MyMath::Normalize(right);
 	}
 	slideDirection_ = right;
 	return slideDirection_;

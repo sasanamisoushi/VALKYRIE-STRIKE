@@ -7,6 +7,10 @@
 #include <memory>
 #include <vector>
 
+class Enemy;
+
+namespace CG2::Engine {
+
 class ExplosionManager {
 public:
 	// 撃破対象ごとに設定を分けられる。通常敵の設定を共通値として初期値にする。
@@ -77,7 +81,7 @@ public:
     void SetUseCommonConfig(EffectTarget target, bool useCommon);
 
 	// 敵の実型から、適用する撃破設定を求める。
-	static EffectTarget ClassifyEnemy(const class Enemy& enemy);
+	static EffectTarget ClassifyEnemy(const ::Enemy& enemy);
 
     // JSON保存/読込
     void SaveToJson(const std::string &filepath);
@@ -112,4 +116,6 @@ private:
     std::array<ExplosionConfig, static_cast<size_t>(EffectTarget::Count)> targetConfigs_{};
     std::array<bool, static_cast<size_t>(EffectTarget::Count)> useCommonConfig_{};
 };
+
+} // namespace CG2::Engine
 

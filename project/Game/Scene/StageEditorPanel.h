@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 #include <array>
 #include <functional>
 #include <list>
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-class Camera;
+namespace CG2::Engine { class Camera; }
 class Enemy;
 class Obstacle;
 class SimulationManager;
@@ -46,11 +46,11 @@ struct StagePlacementPanelContext {
 // ステージ配置（敵・障害物）・Blender起動・レベル検査表示・配布ZIP生成のUIを担う。
 class StageEditorPanel {
 public:
-	void DrawEnemyAndObstaclePanel(StagePlacementPanelContext context) const;
+	void DrawEnemyAndObstaclePanel(const StagePlacementPanelContext& context) const;
 	void DrawBlenderAndPreviewPanel(bool& isEditorPreviewPlaying,
 		const std::function<void()>& resetEditorPreview);
 	void DrawPackageGeneratorPanel();
-	void DrawStageValidationOverlays(Camera* activeCamera) const;
+	void DrawStageValidationOverlays(CG2::Engine::Camera* activeCamera) const;
 
 private:
 	std::string blenderLaunchMessage_;

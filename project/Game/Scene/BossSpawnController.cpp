@@ -7,7 +7,7 @@
 #include <algorithm>
 
 void BossSpawnController::Spawn(const Vector3& requestedPosition, const Boss::Tuning* tuning,
-	ObjectView<const Obstacle> obstacles,
+	CG2::Engine::ObjectView<const Obstacle> obstacles,
 	std::list<std::unique_ptr<Enemy>>& enemies) const {
 	auto boss = std::make_unique<Boss>();
 	boss->Initialize(requestedPosition);

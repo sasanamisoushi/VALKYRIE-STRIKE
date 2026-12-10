@@ -4,6 +4,8 @@
 
 struct aiNode;
 
+namespace CG2::Engine {
+
 class ModelFileLoader {
 public:
 	static MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
@@ -12,3 +14,5 @@ public:
 	static Node ReadNode(aiNode* node);
 	static Node LoadNodeHierarchy(const std::string& directoryPath, const std::string& filename);
 };
+
+} // namespace CG2::Engine

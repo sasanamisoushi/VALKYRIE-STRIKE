@@ -13,7 +13,7 @@
 #include <Windows.h>
 #endif
 
-namespace StageValidation {
+namespace CG2::Engine::StageValidation {
 
 struct CheckItemResult {
 	std::string label;
@@ -337,9 +337,9 @@ inline std::vector<CheckItemResult> BuildCheckItems(const std::vector<std::strin
 	return items;
 }
 
-inline std::string StripCarriageReturn(std::string text) {
+inline std::string StripCarriageReturn(const std::string &text) {
 	if (!text.empty() && text.back() == '\r') {
-		text.pop_back();
+		return text.substr(0, text.size() - 1);
 	}
 	return text;
 }
@@ -451,7 +451,7 @@ inline Vec3 ReadVec3(const nlohmann::json &value) {
 	};
 }
 
-inline Vec3 ToGamePosition(Vec3 blenderPosition) {
+inline Vec3 ToGamePosition(const Vec3 &blenderPosition) {
 	return {
 		blenderPosition.x,
 		blenderPosition.z,
@@ -459,7 +459,7 @@ inline Vec3 ToGamePosition(Vec3 blenderPosition) {
 	};
 }
 
-inline ValidationMarker MakeMarker(const std::string &level, const std::string &message, Vec3 position) {
+inline ValidationMarker MakeMarker(const std::string &level, const std::string &message, const Vec3 &position) {
 	ValidationMarker marker;
 	marker.level = level;
 	marker.message = ShortenText(message, 96);
@@ -502,7 +502,7 @@ inline std::vector<ValidationMarker> BuildMarkers(
 	return markers;
 }
 
-inline Vec3 AbsVec3(Vec3 value) {
+inline Vec3 AbsVec3(const Vec3 &value) {
 	return {
 		std::abs(value.x),
 		std::abs(value.y),
@@ -514,29 +514,29 @@ inline double DegreesToRadians(double degrees) {
 	return degrees * 3.14159265358979323846 / 180.0;
 }
 
-inline Vec3 RotateX(Vec3 value, double radians) {
+inline Vec3 RotateX(const Vec3 &value, double radians) {
 	const double s = std::sin(radians);
 	const double c = std::cos(radians);
 	return { value.x, value.y * c - value.z * s, value.y * s + value.z * c };
 }
 
-inline Vec3 RotateY(Vec3 value, double radians) {
+inline Vec3 RotateY(const Vec3 &value, double radians) {
 	const double s = std::sin(radians);
 	const double c = std::cos(radians);
 	return { value.x * c + value.z * s, value.y, -value.x * s + value.z * c };
 }
 
-inline Vec3 RotateZ(Vec3 value, double radians) {
+inline Vec3 RotateZ(const Vec3 &value, double radians) {
 	const double s = std::sin(radians);
 	const double c = std::cos(radians);
 	return { value.x * c - value.y * s, value.x * s + value.y * c, value.z };
 }
 
-inline Vec3 InverseRotateEulerDegrees(Vec3 value, Vec3 rotationDegrees) {
-	value = RotateZ(value, DegreesToRadians(-rotationDegrees.z));
-	value = RotateY(value, DegreesToRadians(-rotationDegrees.y));
-	value = RotateX(value, DegreesToRadians(-rotationDegrees.x));
-	return value;
+inline Vec3 InverseRotateEulerDegrees(const Vec3 &value, const Vec3 &rotationDegrees) {
+	Vec3 result = RotateZ(value, DegreesToRadians(-rotationDegrees.z));
+	result = RotateY(result, DegreesToRadians(-rotationDegrees.y));
+	result = RotateX(result, DegreesToRadians(-rotationDegrees.x));
+	return result;
 }
 
 inline bool IsInsideStageBounds(const Vec3 &point, const StageBoundsInfo &bounds) {

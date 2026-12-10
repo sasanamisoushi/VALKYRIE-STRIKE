@@ -2,6 +2,8 @@
 #include <cstdint>
 #include "MyMath.h"
 
+namespace CG2::Engine {
+
 // 当たり判定の形状（シェイプ）の種類
 enum class ColliderShape {
     SPHERE, // 球体
@@ -44,4 +46,6 @@ private:
     // 衝突マスク（誰と当たるか。デフォルトは全てと当たる）
     uint32_t collisionMask_ = 0xFFFFFFFF;
 };
+
+} // namespace CG2::Engine
 

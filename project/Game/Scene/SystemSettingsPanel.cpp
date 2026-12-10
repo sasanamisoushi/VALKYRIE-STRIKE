@@ -6,7 +6,7 @@
 #include "engine/Camera/Camera.h"
 #include "engine/Camera/FlyCamera.h"
 #include "engine/Input/Input.h"
-#include "engine/Utility/StageLoader.h"
+#include "Game/Scene/StageLoader.h"
 
 #include <externals/imgui/imgui.h>
 #include <string>
@@ -100,7 +100,7 @@ void SystemSettingsPanel::DrawCameraDebugTab(const CameraDebugPanelContext& cont
 
 void SystemSettingsPanel::DrawPlayerInputBindingsTab() const {
 #if defined(ENABLE_IMGUI)
-	Input* input = Input::GetInstance();
+	CG2::Engine::Input* input = CG2::Engine::Input::GetInstance();
 	ImGui::Text("プレイヤー操作設定");
 	ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "射撃: 左クリック = 通常射撃 / 右クリック = ホーミング射撃");
 	ImGui::TextDisabled("変更後にキー、マウスボタン、またはホイールを操作して割り当てます。");
@@ -121,11 +121,11 @@ void SystemSettingsPanel::DrawPlayerInputBindingsTab() const {
 
 	static int waitingForKeyboardAction = -1;
 	static bool ignoreMouseCaptureUntilReleased = false;
-	for (size_t actionIndex = 0; actionIndex < Input::GetPlayerActionCount(); ++actionIndex) {
-		const PlayerAction action = static_cast<PlayerAction>(actionIndex);
-		const PlayerActionBinding& binding = input->GetActionBinding(action);
+	for (size_t actionIndex = 0; actionIndex < CG2::Engine::Input::GetPlayerActionCount(); ++actionIndex) {
+		const CG2::Engine::PlayerAction action = static_cast<CG2::Engine::PlayerAction>(actionIndex);
+		const CG2::Engine::PlayerActionBinding& binding = input->GetActionBinding(action);
 		ImGui::PushID(static_cast<int>(actionIndex));
-		ImGui::Text("%s", Input::GetPlayerActionName(action));
+		ImGui::Text("%s", CG2::Engine::Input::GetPlayerActionName(action));
 		ImGui::SameLine(155.0f);
 		if (waitingForKeyboardAction == static_cast<int>(actionIndex)) {
 			ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.20f, 1.0f), "キーまたはマウスを操作してください");
@@ -147,25 +147,25 @@ void SystemSettingsPanel::DrawPlayerInputBindingsTab() const {
 			if (waitingForKeyboardAction == static_cast<int>(actionIndex) && !ignoreMouseCaptureUntilReleased) {
 				for (int button = 0; button < 4; ++button) {
 					if (!input->TriggerMouseButton(button)) continue;
-					input->SetMouseBinding(action, static_cast<MouseInput>(static_cast<int>(MouseInput::LeftButton) + button));
+					input->SetMouseBinding(action, static_cast<CG2::Engine::MouseInput>(static_cast<int>(CG2::Engine::MouseInput::LeftButton) + button));
 					input->SavePlayerActionBindings();
 					waitingForKeyboardAction = -1;
 					break;
 				}
 				if (waitingForKeyboardAction == static_cast<int>(actionIndex)) {
 					if (input->GetMouseWheel() > 0) {
-						input->SetMouseBinding(action, MouseInput::WheelUp);
+						input->SetMouseBinding(action, CG2::Engine::MouseInput::WheelUp);
 						input->SavePlayerActionBindings();
 						waitingForKeyboardAction = -1;
 					} else if (input->GetMouseWheel() < 0) {
-						input->SetMouseBinding(action, MouseInput::WheelDown);
+						input->SetMouseBinding(action, CG2::Engine::MouseInput::WheelDown);
 						input->SavePlayerActionBindings();
 						waitingForKeyboardAction = -1;
 					}
 				}
 			}
 		} else {
-			const std::string keyLabel = Input::GetKeyboardKeyName(binding.keyboardKey);
+			const std::string keyLabel = CG2::Engine::Input::GetKeyboardKeyName(binding.keyboardKey);
 			ImGui::Text("キー: %s", keyLabel.c_str());
 			ImGui::SameLine();
 			if (ImGui::SmallButton("変更")) {
@@ -176,11 +176,11 @@ void SystemSettingsPanel::DrawPlayerInputBindingsTab() const {
 
 		ImGui::SameLine(320.0f);
 		ImGui::SetNextItemWidth(155.0f);
-		if (ImGui::BeginCombo("##controller", Input::GetControllerInputName(binding.controllerInput))) {
-			for (size_t controllerIndex = 0; controllerIndex < Input::GetControllerInputCount(); ++controllerIndex) {
-				const ControllerInput controllerInput = static_cast<ControllerInput>(controllerIndex);
+		if (ImGui::BeginCombo("##controller", CG2::Engine::Input::GetControllerInputName(binding.controllerInput))) {
+			for (size_t controllerIndex = 0; controllerIndex < CG2::Engine::Input::GetControllerInputCount(); ++controllerIndex) {
+				const CG2::Engine::ControllerInput controllerInput = static_cast<CG2::Engine::ControllerInput>(controllerIndex);
 				const bool selected = controllerInput == binding.controllerInput;
-				if (ImGui::Selectable(Input::GetControllerInputName(controllerInput), selected)) {
+				if (ImGui::Selectable(CG2::Engine::Input::GetControllerInputName(controllerInput), selected)) {
 					input->SetControllerBinding(action, controllerInput);
 					input->SavePlayerActionBindings();
 				}
@@ -192,11 +192,11 @@ void SystemSettingsPanel::DrawPlayerInputBindingsTab() const {
 		ImGui::TextDisabled("マウス:");
 		ImGui::SameLine(320.0f);
 		ImGui::SetNextItemWidth(155.0f);
-		if (ImGui::BeginCombo("##mouse", Input::GetMouseInputName(binding.mouseInput))) {
-			for (size_t mouseIndex = 0; mouseIndex < Input::GetMouseInputCount(); ++mouseIndex) {
-				const MouseInput mouseInput = static_cast<MouseInput>(mouseIndex);
+		if (ImGui::BeginCombo("##mouse", CG2::Engine::Input::GetMouseInputName(binding.mouseInput))) {
+			for (size_t mouseIndex = 0; mouseIndex < CG2::Engine::Input::GetMouseInputCount(); ++mouseIndex) {
+				const CG2::Engine::MouseInput mouseInput = static_cast<CG2::Engine::MouseInput>(mouseIndex);
 				const bool selected = mouseInput == binding.mouseInput;
-				if (ImGui::Selectable(Input::GetMouseInputName(mouseInput), selected)) {
+				if (ImGui::Selectable(CG2::Engine::Input::GetMouseInputName(mouseInput), selected)) {
 					input->SetMouseBinding(action, mouseInput);
 					input->SavePlayerActionBindings();
 				}

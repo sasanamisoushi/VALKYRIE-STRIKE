@@ -16,6 +16,7 @@
 #include <DbgHelp.h>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
+namespace CG2::Engine {
 int32_t WinApp::currentClientWidth_ = WinApp::kClientWidth;
 int32_t WinApp::currentClientHeight_ = WinApp::kClientHeight;
 bool WinApp::f1Pressed_ = false;
@@ -242,4 +243,5 @@ bool WinApp::ProcessMessage() {
 	}
 
 	return receivedQuit;
+}
 }
