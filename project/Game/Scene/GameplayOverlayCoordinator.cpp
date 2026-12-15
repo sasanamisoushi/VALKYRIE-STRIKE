@@ -6,6 +6,11 @@
 #include "BossClearSequenceController.h"
 #include "BossEncounterState.h"
 #include "Game/enemy/Enemy.h"
+#include "Game/base/GameSettings.h"
+#include "engine/Camera/Camera.h"
+#include "engine/Camera/FlyCamera.h"
+#include "engine/Debug/ImGuiManager.h"
+#include "engine/math/MyMath.h"
 #include "GameOverSequence.h"
 #include "IntroBoostState.h"
 #include "LockOnManager.h"
@@ -19,12 +24,88 @@
 #include "engine/base/WinApp.h"
 
 #include <algorithm>
+#include <cmath>
+
+#ifdef CG2_ENABLE_GAME_UI
+#include <externals/imgui/imgui.h>
+#endif
 
 namespace {
 	float SmoothStep01(float value) {
 		value = std::clamp(value, 0.0f, 1.0f);
 		return value * value * (3.0f - 2.0f * value);
 	}
+
+#ifdef CG2_ENABLE_GAME_UI
+	void DrawEnemyDirectionRing(const GameplayOverlayDrawContext& context, float screenWidth, float screenHeight) {
+		if (!context.player || !ImGui::GetCurrentContext()) {
+			return;
+		}
+
+		float minX = 0.0f, minY = 0.0f, maxX = screenWidth, maxY = screenHeight;
+		if (CG2::Engine::ImGuiManager::IsVisible() &&
+			!CG2::Engine::FlyCamera::GetGameViewBounds(minX, minY, maxX, maxY)) {
+			return;
+		}
+		const float width = maxX - minX;
+		const float height = maxY - minY;
+		if (width <= 0.0f || height <= 0.0f) {
+			return;
+		}
+
+		ImDrawList* drawList = ImGui::GetForegroundDrawList(ImGui::GetMainViewport());
+		const ImVec2 center{ (minX + maxX) * 0.5f, (minY + maxY) * 0.5f };
+		// 設定値を使い、Game View の端から矢印がはみ出さない範囲に収める。
+		const float maxRadius = (std::max)(20.0f, (std::min)(width, height) * 0.5f - 20.0f);
+		const float radius = (std::min)(GameSettings::GetInstance().GetEnemyDirectionRingRadius(), maxRadius);
+		const float markerSize = (std::clamp)(radius * 0.08f, 10.0f, 18.0f);
+		const Enemy* lockedEnemy = context.targetSelection->GetLockedEnemy();
+		
+
+		drawList->PushClipRect(ImVec2(minX, minY), ImVec2(maxX, maxY), true);
+		for (const Enemy* enemy : context.enemies) {
+			if (!enemy || enemy->IsDead()) {
+				continue;
+			}
+			const Vector3 worldPosition = enemy->GetAimPosition();
+			const Vector3 cameraPosition = CG2::Engine::MyMath::Transform(
+				worldPosition, context.activeCamera->GetViewMatrix());
+			const Vector3 screenPosition = CG2::Engine::MyMath::WorldToScreen(
+				worldPosition, context.activeCamera->GetViewProjectionMatrix(), width, height);
+			if (cameraPosition.z > 0.0f && screenPosition.z >= 0.0f && screenPosition.z <= 1.0f &&
+				screenPosition.x >= 0.0f && screenPosition.x <= width &&
+				screenPosition.y >= 0.0f && screenPosition.y <= height) {
+				continue;
+			}
+
+			// 背面では投影座標を使わず、カメラ空間の左右・上下から方向を求める。
+			float directionX = cameraPosition.z > 0.0f ? screenPosition.x - width * 0.5f : cameraPosition.x;
+			float directionY = cameraPosition.z > 0.0f ? screenPosition.y - height * 0.5f : -cameraPosition.y;
+			const float length = std::sqrt(directionX * directionX + directionY * directionY);
+			if (length < 0.001f) {
+				directionY = 1.0f; // 真後ろは下方向へ表示する。
+			} else {
+				directionX /= length;
+				directionY /= length;
+			}
+			
+			const ImVec2 tip{ center.x + directionX * (radius + markerSize),
+				center.y + directionY * (radius + markerSize) };
+			const ImVec2 base{ center.x + directionX * (radius - markerSize * 0.5f),
+				center.y + directionY * (radius - markerSize * 0.5f) };
+			const ImVec2 left{ base.x - directionY * markerSize * 0.65f,
+				base.y + directionX * markerSize * 0.65f };
+			const ImVec2 right{ base.x + directionY * markerSize * 0.65f,
+				base.y - directionX * markerSize * 0.65f };
+			const ImU32 color = enemy == lockedEnemy ? IM_COL32(255, 225, 75, 240)
+				: IM_COL32(255, 90, 72, 225);
+			drawList->AddTriangleFilled(tip, left, right, color);
+		}
+			drawList->AddCircle(center, radius, IM_COL32(90, 215, 235, 115), 64, 1.5f);
+		
+		drawList->PopClipRect();
+	}
+#endif
 }
 
 void GameplayOverlayCoordinator::Initialize() {
@@ -182,6 +263,12 @@ void GameplayOverlayCoordinator::Draw(const GameplayOverlayDrawContext& context)
 		radarRenderer_.Draw(context.player, context.enemies, context.targetSelection->GetLockedEnemy(),
 			*context.multiLockChargeState, context.missileManager);
 	}
+	// 画面外の敵だけを中央の円周上に表示し、既存の照準表示と重ねない。
+#ifdef CG2_ENABLE_GAME_UI
+	if (!isPaused && !isGameOverActive && !context.isAttractDemoMode) {
+		DrawEnemyDirectionRing(context, screenWidth, screenHeight);
+	}
+#endif
 
 	const bool isJammed = context.lockOnManager && context.lockOnManager->IsPlayerJammed(context.activeCamera);
 	if (context.showDebugTargetCircle) {

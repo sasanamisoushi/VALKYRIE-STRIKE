@@ -7,6 +7,7 @@
 #include "SimulationActionLibrary.h"
 #include "MissilePresetManager.h"
 #include "LockOnManager.h"
+#include "Game/base/GameSettings.h"
 #include <externals/imgui/imgui.h>
 #include <cmath>
 
@@ -215,6 +216,13 @@ void GamePlayScene::DrawMissileSettings() {
 #ifdef ENABLE_IMGUI
 
 void GamePlayScene::DrawDisplaySettings(const SimulationControlPanel& panel, const SystemSettingsPanel& settings) {
+	ImGui::TextUnformatted("敵の方向表示");
+	float ringRadius = GameSettings::GetInstance().GetEnemyDirectionRingRadius();
+	if (ImGui::SliderFloat("中央の円の半径 (px)", &ringRadius, 40.0f, 400.0f, "%.0f")) {
+		GameSettings::GetInstance().SetEnemyDirectionRingRadius(ringRadius);
+	}
+	ImGui::TextDisabled("変更は即時反映され、次回起動時も維持されます。");
+	ImGui::Separator();
 	DebugDisplayControlsContext controls{};
 	controls.showPlane = showPlane;
 	controls.showSphere = showSphere;

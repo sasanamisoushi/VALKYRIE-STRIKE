@@ -611,11 +611,6 @@ void GamePlayScene::Update() {
 		OutputDebugStringA("HIt 0\n");
 	}
 
-	if (!pauseMenuState_.IsPaused() && canUseKeyboardInput && CG2::Engine::Input::GetInstance()->TriggerKey(DIK_R)) {
-		CG2::Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
-		return;
-	}
-
 	// ==========================================
 
 	// ==========================================

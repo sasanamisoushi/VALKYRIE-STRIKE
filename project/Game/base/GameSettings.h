@@ -30,6 +30,12 @@ public:
 		Save();
 	}
 
+	float GetEnemyDirectionRingRadius() const { return enemyDirectionRingRadius_; }
+	void SetEnemyDirectionRingRadius(float radius) {
+		enemyDirectionRingRadius_ = std::clamp(radius, 40.0f, 400.0f);
+		Save();
+	}
+
 	// ゲームプレイ中に流すBGM。既定では有効にしておく。
 	bool IsGameplayBgmEnabled() const { return isGameplayBgmEnabled_; }
 	void SetGameplayBgmEnabled(bool enabled) {
@@ -75,6 +81,8 @@ private:
 				mouseSensitivity_ = std::clamp(value, 0.0005f, 0.0100f);
 			} else if (name == "control_guide_visible") {
 				isControlGuideVisible_ = value != 0.0f;
+			} else if (name == "enemy_direction_ring_radius") {
+				enemyDirectionRingRadius_ = std::clamp(value, 40.0f, 400.0f);
 			} else if (name == "gameplay_bgm_enabled") {
 				isGameplayBgmEnabled_ = value != 0.0f;
 			} else if (name == "non_gameplay_bgm_enabled") {
@@ -93,6 +101,7 @@ private:
 			output << "master_volume " << masterVolume_ << '\n';
 			output << "mouse_sensitivity " << mouseSensitivity_ << '\n';
 			output << "control_guide_visible " << (isControlGuideVisible_ ? 1 : 0) << '\n';
+			output << "enemy_direction_ring_radius " << enemyDirectionRingRadius_ << '\n';
 			output << "gameplay_bgm_enabled " << (isGameplayBgmEnabled_ ? 1 : 0) << '\n';
 			output << "non_gameplay_bgm_enabled " << (isNonGameplayBgmEnabled_ ? 1 : 0) << '\n';
 			output << "sound_effects_enabled " << (isSoundEffectsEnabled_ ? 1 : 0) << '\n';
@@ -104,6 +113,7 @@ private:
 	float masterVolume_ = 1.0f;
 	float mouseSensitivity_ = 0.0020f;
 	bool isControlGuideVisible_ = true;
+	float enemyDirectionRingRadius_ = 240.0f;
 	bool isGameplayBgmEnabled_ = true;
 	bool isNonGameplayBgmEnabled_ = false;
 	bool isSoundEffectsEnabled_ = false;
